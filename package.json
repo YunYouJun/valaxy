@@ -64,6 +64,7 @@
     "release": "tsx scripts/release.ts",
     "typecheck": "vue-tsc --noEmit --skipLibCheck",
     "test": "vitest",
+    "test:unit": "cross-env VALAXY_TEST_UNIT=1 vitest run",
     "test:demo": "cross-env VALAXY_TEST_DEMO_DIST=1 vitest run",
     "test:devtools": "tsx scripts/check-devtools-addons.ts",
     "test:onboarding": "tsx scripts/check-onboarding.ts",
