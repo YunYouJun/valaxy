@@ -17,6 +17,7 @@ import { createApp, createSlots, createSSRApp, defineComponent, Fragment, h, nex
 import { createI18n } from 'vue-i18n'
 import { renderToString } from 'vue/server-renderer'
 import ValaxyLazyViewport, { VALAXY_LAZY_INTEGRITY_MAP_KEY } from '../../packages/valaxy/client/components/ValaxyLazyViewport.vue'
+import { captureDocumentImportMapState, provideDefaultLazyIntegrityMap } from '../../packages/valaxy/client/utils/lazy-css-check'
 import { createLazyComponents, patchVitePreloadHelper, resolveLazyViewportPath } from '../../packages/valaxy/node/plugins/lazyComponents'
 import Components from '../../packages/valaxy/vendor/components/index.mjs'
 
@@ -4099,6 +4100,163 @@ describe('valaxyLazyViewport', () => {
       URL.createObjectURL = origCreateObjectURL
       URL.revokeObjectURL = origRevokeObjectURL
       delete (globalThis as Record<string, unknown>).__testLinkRetryH__
+    }
+  })
+
+  it('provideDefaultLazyIntegrityMap enables Retry on normal sites while preserving importmap hashes, user overrides, and uncertain fail-closed state', async () => {
+    const nativeRegisterHooks = (nodeModule as {
+      registerHooks?: (hooks: {
+        resolve?: (specifier: string, context: { parentURL?: string }, nextResolve: (specifier: string, context: { parentURL?: string }) => unknown) => unknown
+        load?: (url: string, context: unknown, nextLoad: (url: string, context: unknown) => unknown) => unknown
+      }) => { deregister: () => void }
+    }).registerHooks
+    if (typeof nativeRegisterHooks !== 'function')
+      return
+
+    const origin = window.location.origin
+    const defaultEntry = `${origin}/assets/default-boot-integrity-entry.js`
+    const recoveredSrc = 'export default { render() { return globalThis.__testDefaultMapH__("div", { class: "default-boot-ok" }, "DefaultBootOk"); } };'
+    const importMapTargetUrl = `${origin}/assets/importmap-boot-target.js`
+    const importMapHash = `sha256-${createHash('sha256').update('export const ok = 1;').digest('base64')}`
+
+    let canonicalFails = 0
+    let retryFetchCalls = 0
+    const dataSources = new Map<string, string>()
+    const blobTextSym = Symbol('defaultBootBlobText')
+    const OrigBlobCtor = globalThis.Blob
+    const origFetch = globalThis.fetch
+    const origCreateObjectURL = URL.createObjectURL
+    const origRevokeObjectURL = URL.revokeObjectURL
+    let blobSeq = 0
+
+    class DefaultBootBlob extends OrigBlobCtor {
+      [blobTextSym]: string
+      constructor(parts?: BlobPart[], options?: BlobPropertyBag) {
+        super(parts, options)
+        this[blobTextSym] = (parts ?? []).map(p => typeof p === 'string' ? p : '').join('')
+      }
+    }
+
+    ;(globalThis as Record<string, unknown>).__testDefaultMapH__ = h
+    const hooks = nativeRegisterHooks({
+      resolve(specifier, context, nextResolve) {
+        if (specifier.startsWith(defaultEntry))
+          return { shortCircuit: true, url: specifier }
+        return nextResolve(specifier, context)
+      },
+      load(url, context, nextLoad) {
+        if (dataSources.has(url))
+          return { shortCircuit: true, format: 'module', source: dataSources.get(url)! }
+        if (url.startsWith(defaultEntry)) {
+          if (url === defaultEntry)
+            canonicalFails += 1
+          throw new TypeError(`Failed to fetch dynamically imported module: ${defaultEntry}`)
+        }
+        return nextLoad(url, context)
+      },
+    })
+
+    globalThis.Blob = DefaultBootBlob as unknown as typeof Blob
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+      if (url.startsWith(`${defaultEntry}?lazy-retry=`)) {
+        retryFetchCalls += 1
+        return new Response(recoveredSrc, { status: 200, headers: { 'content-type': 'text/javascript' } })
+      }
+      return new Response('Not Found', { status: 404, headers: { 'content-type': 'text/html' } })
+    }) as typeof fetch
+    URL.createObjectURL = ((blob: Blob) => {
+      blobSeq += 1
+      const src = (blob as DefaultBootBlob)[blobTextSym] ?? ''
+      const dataUrl = `data:text/javascript;charset=utf-8,${encodeURIComponent(`// default-boot-${blobSeq}\n${src}`)}`
+      dataSources.set(dataUrl, src)
+      return dataUrl
+    }) as typeof URL.createObjectURL
+    URL.revokeObjectURL = (() => {}) as typeof URL.revokeObjectURL
+
+    const importMapScript = document.createElement('script')
+    importMapScript.type = 'importmap'
+    importMapScript.textContent = JSON.stringify({
+      integrity: {
+        [importMapTargetUrl]: importMapHash,
+      },
+    })
+
+    try {
+      // 1) Clean document without importmap/SRI -> empty Map provided, Retry recovers without manual provide.
+      const cleanSnapshot = captureDocumentImportMapState(document, origin)
+      const cleanContainer = document.createElement('div')
+      document.body.append(cleanContainer)
+      containers.push(cleanContainer)
+
+      const cleanLoader = runInThisContext(
+        `() => import(${JSON.stringify(defaultEntry)})`,
+        { importModuleDynamically: vmConstants.USE_MAIN_CONTEXT_DEFAULT_LOADER },
+      ) as () => Promise<Component>
+
+      const cleanApp = createApp({
+        render: () => h(ValaxyLazyViewport, {
+          loader: cleanLoader,
+          loaderBaseUrl: defaultEntry,
+          componentName: 'DefaultBootWidget',
+        }),
+      })
+      cleanApp.use(makeI18n('en'))
+      expect(provideDefaultLazyIntegrityMap(cleanApp, cleanSnapshot)).toBe(true)
+      const providedClean = (cleanApp as unknown as { _context?: { provides?: Record<PropertyKey, unknown> } })._context?.provides?.[VALAXY_LAZY_INTEGRITY_MAP_KEY]
+      expect(providedClean).toBeInstanceOf(Map)
+      expect((providedClean as ReadonlyMap<string, string>).size).toBe(0)
+      cleanApp.mount(cleanContainer)
+      apps.push(cleanApp)
+      await nextTick()
+
+      const cleanHost = cleanContainer.querySelector('.lazy-viewport') as HTMLElement
+      ;(cleanHost.querySelector('.lazy-viewport-load-btn') as HTMLButtonElement).click()
+      await vi.waitFor(() => expect(cleanHost.dataset.lazyState).toBe('error'))
+      expect(canonicalFails).toBe(1)
+      ;(cleanHost.querySelector('.lazy-viewport-retry') as HTMLButtonElement).click()
+      await vi.waitFor(() => expect(cleanHost.dataset.lazyState).toBe('loaded'))
+      expect(retryFetchCalls).toBe(1)
+      expect(cleanHost.querySelector('.default-boot-ok')?.textContent).toBe('DefaultBootOk')
+
+      // 2) Document with <script type="importmap"> integrity -> preserved in Map even after script removal.
+      delete (globalThis as Record<string, unknown>).__valaxyLazyImportMapSnapshots__
+      document.head.append(importMapScript)
+      const importMapSnapshot = captureDocumentImportMapState(document, origin)
+      importMapScript.remove()
+
+      const mapApp = createApp({ render: () => null })
+      expect(provideDefaultLazyIntegrityMap(mapApp, importMapSnapshot)).toBe(true)
+      const providedMap = (mapApp as unknown as { _context?: { provides?: Record<PropertyKey, unknown> } })._context?.provides?.[VALAXY_LAZY_INTEGRITY_MAP_KEY] as ReadonlyMap<string, string>
+      expect(providedMap).toBeInstanceOf(Map)
+      expect(providedMap.get(importMapTargetUrl)).toBe(importMapHash)
+
+      // 3) Uncertain integrity snapshot -> fail-closed (returns false and provides nothing).
+      const uncertainApp = createApp({ render: () => null })
+      expect(provideDefaultLazyIntegrityMap(uncertainApp, {
+        ...importMapSnapshot!,
+        hasUncertainIntegrity: true,
+      })).toBe(false)
+      expect(provideDefaultLazyIntegrityMap(uncertainApp, null)).toBe(false)
+      const uncertainProvides = (uncertainApp as unknown as { _context?: { provides?: Record<PropertyKey, unknown> } })._context?.provides
+      expect(Boolean(uncertainProvides && Object.hasOwn(uncertainProvides, VALAXY_LAZY_INTEGRITY_MAP_KEY))).toBe(false)
+
+      // 4) User setup already provided VALAXY_LAZY_INTEGRITY_MAP_KEY -> does not overwrite custom map.
+      const customMap = { [`${origin}/assets/custom.js`]: 'sha256-CustomHash' }
+      const customApp = createApp({ render: () => null })
+      customApp.provide(VALAXY_LAZY_INTEGRITY_MAP_KEY, customMap)
+      expect(provideDefaultLazyIntegrityMap(customApp, importMapSnapshot)).toBe(false)
+      const preserved = (customApp as unknown as { _context?: { provides?: Record<PropertyKey, unknown> } })._context?.provides?.[VALAXY_LAZY_INTEGRITY_MAP_KEY]
+      expect(preserved).toBe(customMap)
+    }
+    finally {
+      importMapScript.remove()
+      hooks.deregister()
+      globalThis.Blob = OrigBlobCtor
+      globalThis.fetch = origFetch
+      URL.createObjectURL = origCreateObjectURL
+      URL.revokeObjectURL = origRevokeObjectURL
+      delete (globalThis as Record<string, unknown>).__testDefaultMapH__
     }
   })
 })

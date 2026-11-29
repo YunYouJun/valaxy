@@ -16,6 +16,7 @@ import setupMain from './setup/main'
 import { setupRouteChunkRecovery } from './setup/route-chunk-recovery'
 import { useRouterStore } from './stores/router'
 import { setupValaxyDevTools } from './utils/dev'
+import { captureDocumentImportMapState, provideDefaultLazyIntegrityMap } from './utils/lazy-css-check'
 // uno.css 先于 #valaxy/styles 加载，使主题/用户样式可以覆盖 utility
 import 'uno.css'
 import '#valaxy/styles'
@@ -168,7 +169,13 @@ export function createValaxyApp(options: CreateValaxyAppOptions = {}): ValaxySSG
   app.provide(dataSymbol, data)
   app.provide(valaxyConfigSymbol, valaxyConfig)
 
+  const initialIntegritySnapshot = !isSSR && typeof document !== 'undefined'
+    ? captureDocumentImportMapState(document)
+    : null
+
   setupMain(ctx, valaxyConfig)
+  if (!isSSR)
+    provideDefaultLazyIntegrityMap(app, initialIntegritySnapshot)
 
   return ctx
 }
