@@ -145,9 +145,9 @@ const { $tO } = useValaxyI18n()
     gap: 0.375rem;
     flex: 1;
     min-width: 0;
-    font-family: var(--va-font-serif);
+    font-family: var(--va-font-sans);
     font-size: 0.975rem;
-    font-weight: 550;
+    font-weight: 500;
     line-height: 1.5;
     color: var(--va-c-text);
   }

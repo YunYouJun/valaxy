@@ -14,8 +14,8 @@ declare module 'valaxy' {
      */
     outlineCollapsible?: boolean | 'auto'
     /**
-     * @description:en-US Markdown prose typography preset (`'yun'` default mixed headings, `'editorial'` serif headings & relaxed spacing, `'technical'` compact sans docs).
-     * @description:zh-CN 正文排版预设（`'yun'` 默认衬线主标题混排，`'editorial'` 全衬线书卷长文风，`'technical'` 紧凑全无衬线技术文档风）。
+     * @description:en-US Markdown prose typography preset (`'yun'` serif display & post title with clean sans prose headings, `'editorial'` serif headings & relaxed spacing, `'technical'` compact sans docs).
+     * @description:zh-CN 正文排版预设（`'yun'` 默认衬线展示/文章主标题 + 无衬线正文标题，`'editorial'` 全衬线书卷长文风，`'technical'` 紧凑全无衬线技术文档风）。
      */
     prose?: YunTheme.ProsePreset
   }
@@ -205,7 +205,7 @@ export interface ThemeConfig extends DefaultTheme.Config {
    */
   banner: YunTheme.Banner
 
-  /** Where to load the optional serif web fonts (`Newsreader` + `Noto Serif SC`). @default 'all' */
+  /** Where to load the optional serif web fonts (`Source Serif 4` + `Noto Serif SC`). @default 'all' */
   serifFont?: 'all' | 'except-home' | 'off'
 
   /** Default prose typography preset for Markdown articles and pages. @default 'yun' */
