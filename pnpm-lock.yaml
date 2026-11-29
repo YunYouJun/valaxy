@@ -382,8 +382,8 @@ catalogs:
       specifier: ^3.0.3
       version: 3.0.3
     '@waline/client':
-      specifier: ^3.16.2
-      version: 3.16.2
+      specifier: ^3.16.3
+      version: 3.16.3
     animejs:
       specifier: ^4.5.0
       version: 4.5.0
@@ -1618,7 +1618,7 @@ importers:
     dependencies:
       '@waline/client':
         specifier: 'catalog:'
-        version: 3.16.2(typescript@5.9.3)
+        version: 3.16.3(typescript@5.9.3)
     devDependencies:
       valaxy:
         specifier: workspace:*
@@ -4535,12 +4535,12 @@ packages:
     peerDependencies:
       vue: ^3.5.43
 
-  '@waline/api@1.1.2':
-    resolution: {integrity: sha512-r1H+XL+/Ww4qXv8vjq09HJQtMvYqMofgfueuokgsDW1kJ9/6CYY7g6LkksYlDJmWm0aqkLR/9ZTI/bbozL4FBA==}
+  '@waline/api@1.1.3':
+    resolution: {integrity: sha512-UG3qAT5BXVXfqkiGUJuLqIitpM+FHp3LQhZUIQ94L5XTQSLJT/tjrCMP8DwRpD99t//pwvi0oaJRUOQhv3ffgQ==}
     engines: {node: '>=22'}
 
-  '@waline/client@3.16.2':
-    resolution: {integrity: sha512-KXv1rHtCiqRckib5UnSIdk3y5up8Ugw3/723BMUuMM4sH66WFUuTD6z1RoRHQ+BlGr/6YgQ45GIVQnNrUFyzlw==}
+  '@waline/client@3.16.3':
+    resolution: {integrity: sha512-4psOPEkXloMoViLutj0SR1D7mIEhD5OJRYXNs0WQ5JdXvSExx130TyHdygQT02JPiccq1AwZmOcXmknEEiFtMA==}
     engines: {node: '>=22'}
 
   '@webc.site/math@0.1.41':
@@ -12160,12 +12160,12 @@ snapshots:
     dependencies:
       vue: 3.5.43(typescript@5.9.3)
 
-  '@waline/api@1.1.2': {}
+  '@waline/api@1.1.3': {}
 
-  '@waline/client@3.16.2(typescript@5.9.3)':
+  '@waline/client@3.16.3(typescript@5.9.3)':
     dependencies:
       '@vueuse/core': 15.0.0(vue@3.5.43(typescript@5.9.3))
-      '@waline/api': 1.1.2
+      '@waline/api': 1.1.3
       '@webc.site/math': 0.1.41
       autosize: 6.0.1
       marked: 18.3.0
