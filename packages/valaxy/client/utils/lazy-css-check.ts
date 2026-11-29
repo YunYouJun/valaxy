@@ -883,5 +883,26 @@ export function getEffectiveIntegrityPolicyKey(
   return parts.join('\n')
 }
 
+/**
+ * Provide a boot-time authoritative SRI map for `ValaxyLazyViewport` so normal sites
+ * without an importmap remain retryable while preserving fail-closed behavior on uncertain state
+ * and letting user `setupMain` plugins override the key beforehand.
+ */
+export function provideDefaultLazyIntegrityMap(
+  app: {
+    provide: <T>(key: InjectionKey<T>, value: T) => unknown
+    _context?: { provides?: Record<PropertyKey, unknown> }
+  },
+  snapshot: DocumentImportMapSnapshot | null,
+): boolean {
+  if (!snapshot || snapshot.hasUncertainIntegrity)
+    return false
+  const provides = app._context?.provides
+  if (provides && Object.hasOwn(provides, VALAXY_LAZY_INTEGRITY_MAP_KEY))
+    return false
+  app.provide(VALAXY_LAZY_INTEGRITY_MAP_KEY, new Map(snapshot.integrityByUrl))
+  return true
+}
+
 if (typeof document !== 'undefined')
   captureDocumentImportMapState(document)
