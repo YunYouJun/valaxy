@@ -3352,9 +3352,6 @@ export async function probeCanonicalModuleLinkState(
       return 'linked'
     }
     if (isRecoverableModuleLoadError(probeErr)) {
-      const probeMsg = probeErr instanceof Error ? probeErr.message : String(probeErr)
-      if (probeMsg.includes(probeUrl))
-        return 'unknown'
       revokeProbe()
       const sanityUrl = createObjectURL(
         new Blob(['export const __valaxy_blob_probe_ok__ = 1;'], { type: 'text/javascript' }),
@@ -4085,6 +4082,26 @@ export async function importModuleWithRetry(
 
         if (isModuleFetchError(err)) {
           // Fallback for runtimes whose dynamic import error omits the failing specifier URL.
+          let blobImportsWorking: boolean | null = null
+          const checkBlobImportsWorking = async (): Promise<boolean> => {
+            if (blobImportsWorking !== null)
+              return blobImportsWorking
+            const sanityUrl = createObjectURL(
+              new Blob(['export const __valaxy_blob_probe_ok__ = 1;'], { type: 'text/javascript' }),
+            )
+            try {
+              await importModule(sanityUrl)
+              blobImportsWorking = true
+            }
+            catch {
+              blobImportsWorking = false
+            }
+            finally {
+              revokeObjectURL(sanityUrl)
+            }
+            return blobImportsWorking
+          }
+
           let discoveredPoisoned = false
           for (const specUrl of speculativeCanonicalUrls) {
             if (knownPoisonedUrls.has(specUrl))
@@ -4092,6 +4109,13 @@ export async function importModuleWithRetry(
             const probeUrl = createObjectURL(
               new Blob([`import { __valaxy_link_probe_nonexistent__ } from ${JSON.stringify(specUrl)};`], { type: 'text/javascript' }),
             )
+            let probeRevoked = false
+            const revokeProbe = () => {
+              if (!probeRevoked) {
+                probeRevoked = true
+                revokeObjectURL(probeUrl)
+              }
+            }
             try {
               await importModule(probeUrl)
             }
@@ -4103,13 +4127,22 @@ export async function importModuleWithRetry(
                   throw probeErr
                 }
               }
-              else if (isModuleFetchError(probeErr) && !probeMsg.includes(probeUrl)) {
-                knownPoisonedUrls.add(specUrl)
-                discoveredPoisoned = true
+              else if (isModuleFetchError(probeErr)) {
+                if (!probeMsg.includes(probeUrl)) {
+                  knownPoisonedUrls.add(specUrl)
+                  discoveredPoisoned = true
+                }
+                else {
+                  revokeProbe()
+                  if (await checkBlobImportsWorking()) {
+                    knownPoisonedUrls.add(specUrl)
+                    discoveredPoisoned = true
+                  }
+                }
               }
             }
             finally {
-              revokeObjectURL(probeUrl)
+              revokeProbe()
             }
           }
           if (discoveredPoisoned) {
