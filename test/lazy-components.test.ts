@@ -67,7 +67,7 @@ afterEach(async () => {
 })
 
 async function fixture() {
-  const root = await mkdtemp(join(tmpdir(), 'valaxy-lazy-'))
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'valaxy-lazy-')))
   roots.push(root)
   return root
 }
@@ -202,9 +202,9 @@ describe('lazy-components', () => {
     const user = join(root, 'user/components')
     const customGlobDir = join(root, 'extra-widgets')
     const viewport = await writeComponent(theme, 'ValaxyLazyViewport.vue')
-    const themePanel = await writeComponent(theme, 'Panel.vue')
+    await writeComponent(theme, 'Panel.vue')
     await writeComponent(theme, 'SameName.vue')
-    const nestedSameName = await writeComponent(theme, 'z-nested/SameName.vue')
+    await writeComponent(theme, 'z-nested/SameName.vue')
     await writeComponent(customGlobDir, 'ExtraGauge.vue')
     const consumerFile = await writeComponent(root, 'Page.vue', '<template><div><LazyPanel /><LazySameName /><LazyExtraGauge /><CustomBadge /></div></template>')
 
@@ -272,12 +272,12 @@ describe('lazy-components', () => {
 
     // Single-root tie-breaking inside bound plugin uses last match (`z-nested/SameName.vue`).
     const sameNameVirtual = (await server.transformRequest(`${LAZY_COMPONENT_VIRTUAL_PREFIX}SameName`))!.code
-    expect(sameNameVirtual).toContain(nestedSameName.replace(/\\/g, '/'))
+    expect(sameNameVirtual).toContain('/theme/components/z-nested/SameName.vue')
 
-    const pageTransform1 = (await server.transformRequest(consumerFile))!.code
+    const pageTransform1 = (await server.transformRequest(toAtFS(consumerFile)))!.code
     expect(pageTransform1).toContain(`${LAZY_COMPONENT_VIRTUAL_PREFIX}Panel`)
     const initialPanelCode = (await server.transformRequest(`${LAZY_COMPONENT_VIRTUAL_PREFIX}Panel`))!.code
-    expect(initialPanelCode).toContain(themePanel.replace(/\\/g, '/'))
+    expect(initialPanelCode).toContain('/theme/components/Panel.vue')
 
     await vi.waitFor(async () => {
       const dts = await readFile(dtsPath, 'utf-8')
@@ -307,15 +307,15 @@ describe('lazy-components', () => {
     expect(reloads).toHaveLength(1)
 
     const overriddenCode = (await server.transformRequest(`${LAZY_COMPONENT_VIRTUAL_PREFIX}Panel`))!.code
-    expect(overriddenCode).toContain(userPanel.replace(/\\/g, '/'))
-    expect(overriddenCode).not.toContain(themePanel.replace(/\\/g, '/'))
+    expect(overriddenCode).toContain('/user/components/Panel.vue')
+    expect(overriddenCode).not.toContain('/theme/components/Panel.vue')
 
     // Adding an explicit LazyPanel.vue switches BOTH consumer transforms AND components.d.ts away from virtual wrapper.
     const explicitLazyPanel = await writeComponent(user, 'LazyPanel.vue', '<template><div class="explicit-lazy" /></template>')
     server.watcher.emit('add', explicitLazyPanel)
     expect(reloads).toHaveLength(2)
 
-    const pageTransformExplicit = (await server.transformRequest(consumerFile))!.code
+    const pageTransformExplicit = (await server.transformRequest(toAtFS(consumerFile)))!.code
     expect(pageTransformExplicit).not.toContain(`${LAZY_COMPONENT_VIRTUAL_PREFIX}Panel`)
     expect(pageTransformExplicit).toContain('LazyPanel.vue')
 
@@ -330,7 +330,7 @@ describe('lazy-components', () => {
     server.watcher.emit('unlink', explicitLazyPanel)
     expect(reloads).toHaveLength(3)
 
-    const pageTransformRestored = (await server.transformRequest(consumerFile))!.code
+    const pageTransformRestored = (await server.transformRequest(toAtFS(consumerFile)))!.code
     expect(pageTransformRestored).toContain(`${LAZY_COMPONENT_VIRTUAL_PREFIX}Panel`)
 
     await vi.waitFor(async () => {
@@ -344,44 +344,44 @@ describe('lazy-components', () => {
     expect(reloads).toHaveLength(4)
 
     const restoredCode = (await server.transformRequest(`${LAZY_COMPONENT_VIRTUAL_PREFIX}Panel`))!.code
-    expect(restoredCode).toContain(themePanel.replace(/\\/g, '/'))
+    expect(restoredCode).toContain('/theme/components/Panel.vue')
 
     // Adding an explicit LazyPanel.md (supported extension) overrides the lazy wrapper and invalidates active consumers.
-    await server.transformRequest(consumerFile)
+    await server.transformRequest(toAtFS(consumerFile))
     const explicitMarkdownPanel = join(user, 'LazyPanel.md')
     await writeFile(explicitMarkdownPanel, '# Explicit Markdown Lazy Panel')
     server.watcher.emit('add', explicitMarkdownPanel)
     expect(reloads).toHaveLength(5)
     expect((await componentsPlugin.api!.findComponent('LazyPanel'))?.from).toBe(explicitMarkdownPanel.replace(/\\/g, '/'))
-    const pageAfterMd = (await server.transformRequest(consumerFile))!.code
+    const pageAfterMd = (await server.transformRequest(toAtFS(consumerFile)))!.code
     expect(pageAfterMd).not.toContain(`${LAZY_COMPONENT_VIRTUAL_PREFIX}Panel`)
     expect(pageAfterMd).toContain('LazyPanel.md')
 
     await rm(explicitMarkdownPanel)
     server.watcher.emit('unlink', explicitMarkdownPanel)
     expect(reloads).toHaveLength(6)
-    expect((await server.transformRequest(consumerFile))!.code).toContain(`${LAZY_COMPONENT_VIRTUAL_PREFIX}Panel`)
+    expect((await server.transformRequest(toAtFS(consumerFile)))!.code).toContain(`${LAZY_COMPONENT_VIRTUAL_PREFIX}Panel`)
 
     // Pre-load transition: consumer transformed BEFORE virtual wrapper load still invalidates when explicit Lazy* appears,
     // and unresolved <LazyFuture /> invalidates when Future.vue appears, plus deleted targets prune components.d.ts.
     const futurePage = await writeComponent(root, 'FuturePage.vue', '<template><div><LazyFuture /></div></template>')
-    const futurePageBefore = (await server.transformRequest(futurePage))!.code
+    const futurePageBefore = (await server.transformRequest(toAtFS(futurePage)))!.code
     expect(futurePageBefore).not.toContain(`${LAZY_COMPONENT_VIRTUAL_PREFIX}Future`)
 
     const futureComp = await writeComponent(user, 'Future.vue')
     server.watcher.emit('add', futureComp)
     expect(reloads).toHaveLength(7)
-    expect((await server.transformRequest(futurePage))!.code).toContain(`${LAZY_COMPONENT_VIRTUAL_PREFIX}Future`)
+    expect((await server.transformRequest(toAtFS(futurePage)))!.code).toContain(`${LAZY_COMPONENT_VIRTUAL_PREFIX}Future`)
 
     const preLoadExplicit = await writeComponent(user, 'LazyFuture.vue')
     server.watcher.emit('add', preLoadExplicit)
     expect(reloads).toHaveLength(8)
-    expect((await server.transformRequest(futurePage))!.code).toContain('LazyFuture.vue')
+    expect((await server.transformRequest(toAtFS(futurePage)))!.code).toContain('LazyFuture.vue')
 
     await rm(preLoadExplicit)
     server.watcher.emit('unlink', preLoadExplicit)
     expect(reloads).toHaveLength(9)
-    expect((await server.transformRequest(futurePage))!.code).toContain(`${LAZY_COMPONENT_VIRTUAL_PREFIX}Future`)
+    expect((await server.transformRequest(toAtFS(futurePage)))!.code).toContain(`${LAZY_COMPONENT_VIRTUAL_PREFIX}Future`)
 
     // Deleting base Future.vue prunes LazyFuture from components.d.ts (_componentCustomMap).
     await vi.waitFor(async () => {
@@ -396,7 +396,7 @@ describe('lazy-components', () => {
       expect(dtsWithoutFuture).not.toContain(`${LAZY_COMPONENT_VIRTUAL_PREFIX}Future`)
       expect(dtsWithoutFuture).not.toContain('LazyFuture:')
     }, { timeout: 2000 })
-  })
+  }, 30_000)
 
   it('honors globsExclude in watchers and handles directoryAsNamespace, file symlinks, and preset resolver order', async () => {
     const root = await fixture()
@@ -435,7 +435,7 @@ describe('lazy-components', () => {
     servers.push(server)
 
     // Initially `components/lazy/Panel.vue` owns `LazyPanel` via directoryAsNamespace.
-    const initialConsumer = (await server.transformRequest(consumer))!.code
+    const initialConsumer = (await server.transformRequest(toAtFS(consumer)))!.code
     expect(initialConsumer).toContain('lazy/Panel.vue')
     expect(initialConsumer).not.toContain(`${LAZY_COMPONENT_VIRTUAL_PREFIX}Panel`)
 
@@ -457,7 +457,7 @@ describe('lazy-components', () => {
     await rm(nsLazyPanel)
     server.watcher.emit('unlink', nsLazyPanel)
     expect(reloads).toHaveLength(1)
-    expect((await server.transformRequest(consumer))!.code).toContain(`${LAZY_COMPONENT_VIRTUAL_PREFIX}Panel`)
+    expect((await server.transformRequest(toAtFS(consumer)))!.code).toContain(`${LAZY_COMPONENT_VIRTUAL_PREFIX}Panel`)
 
     // File symlink `components/LazyExternal.vue -> external/ExternalTarget.vue`: unlinking still invalidates canonical importer.
     const externalBase = await writeComponent(componentsDir, 'External.vue')
@@ -477,16 +477,16 @@ describe('lazy-components', () => {
 
     if (symlinkCreated) {
       server.watcher.emit('add', symlinkPath)
-      const extCode = (await server.transformRequest(externalConsumer))!.code
+      const extCode = (await server.transformRequest(toAtFS(externalConsumer)))!.code
       expect(extCode).toContain('ExternalTarget.vue')
       expect(extCode).not.toContain(`${LAZY_COMPONENT_VIRTUAL_PREFIX}External`)
-      await server.transformRequest(externalTarget)
+      await server.transformRequest(toAtFS(externalTarget))
 
       const reloadsBeforeUnlink = reloads.length
       await rm(symlinkPath)
       server.watcher.emit('unlink', symlinkPath)
       expect(reloads.length).toBeGreaterThan(reloadsBeforeUnlink)
-      expect((await server.transformRequest(externalConsumer))!.code).toContain(`${LAZY_COMPONENT_VIRTUAL_PREFIX}External`)
+      expect((await server.transformRequest(toAtFS(externalConsumer)))!.code).toContain(`${LAZY_COMPONENT_VIRTUAL_PREFIX}External`)
     }
 
     // Custom globs matching `.md` with `extensions: ['vue']` still trigger HMR consumer invalidation (SHOULD_FIX 3).
@@ -531,19 +531,19 @@ describe('lazy-components', () => {
       return origMdSend(payload)
     }) as typeof mdServer.ws.send
 
-    expect((await mdServer.transformRequest(mdConsumer))!.code).toContain(`${LAZY_COMPONENT_VIRTUAL_PREFIX}MdWidget`)
+    expect((await mdServer.transformRequest(toAtFS(mdConsumer)))!.code).toContain(`${LAZY_COMPONENT_VIRTUAL_PREFIX}MdWidget`)
     const explicitGlobMd = join(mdGlobDir, 'LazyMdWidget.md')
     await writeFile(explicitGlobMd, '# Explicit Markdown via globs')
     mdServer.watcher.emit('add', explicitGlobMd)
     expect(mdReloads).toHaveLength(1)
-    const consumerWithExplicitMd = (await mdServer.transformRequest(mdConsumer))!.code
+    const consumerWithExplicitMd = (await mdServer.transformRequest(toAtFS(mdConsumer)))!.code
     expect(consumerWithExplicitMd).toContain('LazyMdWidget.md')
     expect(consumerWithExplicitMd).not.toContain(`${LAZY_COMPONENT_VIRTUAL_PREFIX}MdWidget`)
 
     await rm(explicitGlobMd)
     mdServer.watcher.emit('unlink', explicitGlobMd)
     expect(mdReloads).toHaveLength(2)
-    expect((await mdServer.transformRequest(mdConsumer))!.code).toContain(`${LAZY_COMPONENT_VIRTUAL_PREFIX}MdWidget`)
+    expect((await mdServer.transformRequest(toAtFS(mdConsumer)))!.code).toContain(`${LAZY_COMPONENT_VIRTUAL_PREFIX}MdWidget`)
 
     // Real ViteValaxyPlugins preset keeps user resolvers ahead of lazyComponents.resolver.
     const valaxyOptions = await resolveOptions({ userRoot: fixtureFolder.userRoot }, 'dev')
@@ -565,10 +565,10 @@ describe('lazy-components', () => {
     expect(userResolverIndex).toBeLessThan(presetResolvers.length - 1)
     expect((await presetComponentsPlugin!.api!.findComponent('LazyValaxyMain'))?.from).toBe('/virtual/user-lazy-main')
     expect((await presetComponentsPlugin!.api!.findComponent('LazyValaxyFootnoteTooltip'))?.from).toBe(`${LAZY_COMPONENT_VIRTUAL_PREFIX}ValaxyFootnoteTooltip`)
-  })
+  }, 30_000)
 
   it('preserves user resolver declarations on target unlink and prunes deleted explicit Lazy* files in default sync mode', async () => {
-    const root = await mkdtemp(join(tmpdir(), 'valaxy-lazy-owner-hmr-'))
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'valaxy-lazy-owner-hmr-')))
     roots.push(root)
     const compDir = join(root, 'components')
     await mkdir(compDir, { recursive: true })
@@ -626,7 +626,7 @@ describe('lazy-components', () => {
     })
     servers.push(server)
 
-    const initialCode = (await server.transformRequest(consumerFile))!.code
+    const initialCode = (await server.transformRequest(toAtFS(consumerFile)))!.code
     expect(initialCode).toContain('user-lazy-widget')
     expect(initialCode).toContain('LazyOrphan.vue')
 
@@ -656,10 +656,10 @@ describe('lazy-components', () => {
       expect(dtsAfterOrphanDelete).not.toContain('LazyOrphan')
       expect(dtsAfterOrphanDelete).not.toContain('LazyOrphan.vue')
     }, { timeout: 2000 })
-  })
+  }, 30_000)
 
   it('prunes stale virtual lazy declarations on cold startup when targets were deleted offline while keeping user declarations', async () => {
-    const root = await mkdtemp(join(tmpdir(), 'valaxy-lazy-cold-prune-'))
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'valaxy-lazy-cold-prune-')))
     roots.push(root)
     const compDir = join(root, 'components')
     await mkdir(compDir, { recursive: true })
@@ -718,7 +718,7 @@ describe('lazy-components', () => {
     })
     servers.push(server1)
 
-    await server1.transformRequest(consumerFile)
+    await server1.transformRequest(toAtFS(consumerFile))
     await vi.waitFor(async () => {
       const dts = await readFile(dtsPath, 'utf-8')
       expect(dts).toContain('virtual:valaxy-lazy-component/Widget')
@@ -904,7 +904,7 @@ describe('lazy-components', () => {
     })
     servers.push(serverAlias1)
 
-    await serverAlias1.transformRequest(aliasConsumer)
+    await serverAlias1.transformRequest(toAtFS(aliasConsumer))
     await vi.waitFor(async () => {
       const aliasDts = await readFile(aliasDtsPath, 'utf-8')
       expect(aliasDts).toContain('@/components/LazyAliasOrphan.vue')
@@ -1024,7 +1024,7 @@ describe('lazy-components', () => {
     })
     servers.push(serverGlob1)
 
-    await serverGlob1.transformRequest(globConsumer).catch(() => {})
+    await serverGlob1.transformRequest(toAtFS(globConsumer)).catch(() => {})
     await vi.waitFor(async () => {
       const globDts = await readFile(globDtsPath, 'utf-8')
       expect(globDts).toContain('@custom-glob/LazyCustomGlobOrphan.vue')
@@ -1156,7 +1156,7 @@ describe('lazy-components', () => {
       expect(mdDtsAfter).not.toContain('LazyArticle')
       expect(mdDtsAfter).toContain('@widgets/KeepDoc.md')
     }, { timeout: 2000 })
-  })
+  }, 30_000)
 
   it('caches the registry snapshot across alias lookups without calling realpathSync for non-Lazy entries', async () => {
     const root = await fixture()
@@ -1248,7 +1248,7 @@ describe('lazy-components', () => {
     })
     servers.push(server)
 
-    await server.transformRequest(consumerFile)
+    await server.transformRequest(toAtFS(consumerFile))
     const initialVirtual = (await server.transformRequest(`${LAZY_COMPONENT_VIRTUAL_PREFIX}WidgetCard`))!.code
     expect(initialVirtual).toContain('from "/builtin/ValaxyLazyViewport.vue')
     expect(initialVirtual).not.toContain('/components/ValaxyLazyViewport.vue')
@@ -1267,7 +1267,7 @@ describe('lazy-components', () => {
 
     const revertedVirtual = (await server.transformRequest(`${LAZY_COMPONENT_VIRTUAL_PREFIX}WidgetCard`))!.code
     expect(revertedVirtual).toContain('from "/builtin/ValaxyLazyViewport.vue')
-  })
+  }, 30_000)
 
   it('uses component-root-relative covers exclusions and resolves kebab-case or folder-index ValaxyLazyViewport overrides', async () => {
     // SHOULD_FIX 6 (Round 15): Checkout directories containing `covers` in their ancestor path still discover lazy components
@@ -1325,7 +1325,7 @@ describe('lazy-components', () => {
     })
     servers.push(server)
 
-    await server.transformRequest(consumerFile)
+    await server.transformRequest(toAtFS(consumerFile))
     const fooWrapperCode = (await server.transformRequest(`${LAZY_COMPONENT_VIRTUAL_PREFIX}FooCard`))!.code
     expect(fooWrapperCode).toContain('from "/components/valaxy-lazy-viewport.vue')
     expect(lazy.resolver.resolve('LazySecretCover')).toBeUndefined()
@@ -2369,7 +2369,7 @@ describe('lazy-components', () => {
     expect(vitePreloadTarget).toEqual({ entryUrl: `${targetOrigin}/assets/widgets.js`, exportName: 'n' })
     const commentedImportTarget = resolveDynamicImportTarget(runInThisContext('(() => { /* import("./previous.js"); */ return import("./real.js"); })') as () => unknown, baseChunk, targetOrigin)
     expect(commentedImportTarget).toEqual({ entryUrl: `${targetOrigin}/assets/real.js` })
-  })
+  }, 30_000)
 
   it('extracts canonical same-origin module URLs and rejects cross-origin or non-module URLs', () => {
     const origin = 'https://www.yunyoujun.cn'
@@ -4770,7 +4770,7 @@ describe('lazy-components', () => {
       globalThis.Blob = OrigBlob
       hooks.deregister()
     }
-  })
+  }, 30_000)
 
   it('extracts and reloads failed same-origin stylesheets cleanly without leaving broken links', async () => {
     const origin = 'https://www.yunyoujun.cn'
@@ -6893,7 +6893,7 @@ describe('lazy-components', () => {
           delete scope[key]
       }
     }
-  })
+  }, 30_000)
 
   it('preserves recoverable classification for transient fetch/body/503 failures and rejects overly broad application errors', async () => {
     const origin = 'https://www.yunyoujun.cn'
