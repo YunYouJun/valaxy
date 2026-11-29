@@ -27,6 +27,7 @@ import {
   isRetryableLinkError,
   isStylesheetLoaded,
   isStylesheetPreloadError,
+  probeCanonicalModuleLinkState,
   RecoveryFallbackToCanonicalError,
   reloadStylesheetWithRetry,
   resolveDynamicImportExportSelector,
@@ -7148,6 +7149,122 @@ describe('lazy-components', () => {
         /Cannot preserve original module URL semantics via Blob recovery/,
       )
       assert.equal(createdBlobs.length, createdBeforeBadImport)
+    }
+    finally {
+      globalThis.Blob = OrigBlob
+    }
+  })
+
+  it('handles Chromium-style outer blob probe TypeErrors across probeCanonicalModuleLinkState and speculative dep probes while preserving CSP detection', async () => {
+    const origin = 'http://127.0.0.1:4193'
+    const OrigBlob = globalThis.Blob
+    const blobSources = new Map<string, string>()
+    let blobSeq = 0
+
+    class FakeBlob {
+      parts: BlobPart[]
+      type: string
+      textSource: string
+
+      constructor(parts: BlobPart[] = [], options?: BlobPropertyBag) {
+        this.parts = parts
+        this.type = options?.type ?? ''
+        this.textSource = parts.map(p => typeof p === 'string' ? p : '').join('')
+      }
+
+      async arrayBuffer() {
+        return new TextEncoder().encode(this.textSource).buffer
+      }
+    }
+
+    const createObjectURL = (blob: Blob) => {
+      blobSeq += 1
+      const url = `blob:${origin}/chromium-probe-${blobSeq}`
+      blobSources.set(url, (blob as unknown as { textSource: string }).textSource)
+      return url
+    }
+    const revokeObjectURL = (url: string) => {
+      blobSources.delete(url)
+    }
+
+    globalThis.Blob = FakeBlob as unknown as typeof Blob
+    try {
+      // 1) probeCanonicalModuleLinkState: Chromium throws TypeError naming outer probeUrl while sanity blob succeeds -> 'unloadable'.
+      const targetUrl = `${origin}/assets/ChromiumTarget.js`
+      const unloadableState = await probeCanonicalModuleLinkState(targetUrl, {
+        origin,
+        createObjectURL,
+        revokeObjectURL,
+        requireSentinelMatch: true,
+        importModule: async (url: string) => {
+          const source = blobSources.get(url) ?? ''
+          if (source.includes('__valaxy_blob_probe_ok__'))
+            return { __valaxy_blob_probe_ok__: 1 }
+          throw new TypeError(`Failed to fetch dynamically imported module: ${url}`)
+        },
+      })
+      assert.equal(unloadableState, 'unloadable')
+
+      // 2) probeCanonicalModuleLinkState: CSP blocks both probeUrl and sanityUrl -> 'unknown'.
+      const cspState = await probeCanonicalModuleLinkState(targetUrl, {
+        origin,
+        createObjectURL,
+        revokeObjectURL,
+        requireSentinelMatch: true,
+        importModule: async (url: string) => {
+          throw new TypeError(`Failed to fetch dynamically imported module: ${url}`)
+        },
+      })
+      assert.equal(cspState, 'unknown')
+
+      // 3) importModuleWithRetry: entry + poisoned dep where Chromium-style errors always name the outer imported URL.
+      const entryUrl = `${origin}/assets/ChromiumEntry.js`
+      const depUrl = `${origin}/assets/ChromiumDep.js`
+      const entrySource = 'import { depVal } from "./ChromiumDep.js"; export const result = depVal;'
+      const depSource = 'export const depVal = "chromium-dep-ok";'
+      const fetchedUrls: string[] = []
+      const importedPersistentBlobs = new Map<string, string>()
+
+      const mod = await importModuleWithRetry(entryUrl, 1, {
+        origin,
+        integrityMap: {},
+        recoveredMap: new Map(),
+        inFlightRecoveries: new Map(),
+        terminalErrors: new Map(),
+        createObjectURL: (blob: Blob) => {
+          const url = createObjectURL(blob)
+          importedPersistentBlobs.set(url, (blob as unknown as { textSource: string }).textSource)
+          return url
+        },
+        revokeObjectURL: (url: string) => {
+          revokeObjectURL(url)
+        },
+        fetchFn: async (input: RequestInfo | URL) => {
+          const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+          fetchedUrls.push(url)
+          if (url === `${entryUrl}?lazy-retry=1`)
+            return new Response(entrySource, { status: 200, headers: { 'content-type': 'text/javascript' } })
+          if (url === `${depUrl}?lazy-retry=1`)
+            return new Response(depSource, { status: 200, headers: { 'content-type': 'text/javascript' } })
+          return new Response('Not Found', { status: 404, headers: { 'content-type': 'text/html' } })
+        },
+        importModule: async (url: string) => {
+          const source = importedPersistentBlobs.get(url) ?? ''
+          if (source.includes('__valaxy_blob_probe_ok__'))
+            return { __valaxy_blob_probe_ok__: 1 }
+          if (source.includes('__valaxy_link_probe_nonexistent__'))
+            throw new TypeError(`Failed to fetch dynamically imported module: ${url}`)
+          if (source.includes('from "./ChromiumDep.js"') || source.includes(`from ${JSON.stringify(depUrl)}`))
+            throw new TypeError(`Failed to fetch dynamically imported module: ${url}`)
+          if (source.includes('export const result = depVal') && !source.includes(depUrl))
+            return { result: 'chromium-dep-ok' }
+          throw new TypeError(`Failed to fetch dynamically imported module: ${url}`)
+        },
+      }) as { result?: string }
+
+      assert.equal(mod.result, 'chromium-dep-ok')
+      assert.ok(fetchedUrls.includes(`${entryUrl}?lazy-retry=1`))
+      assert.ok(fetchedUrls.includes(`${depUrl}?lazy-retry=1`))
     }
     finally {
       globalThis.Blob = OrigBlob
