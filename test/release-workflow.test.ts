@@ -1,5 +1,7 @@
 import { spawnSync } from 'node:child_process'
-import { readdirSync, readFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { load } from 'js-yaml'
 import { describe, expect, it } from 'vitest'
 
@@ -30,6 +32,56 @@ interface Workflow {
 const release = load(sources['release.yml']) as Workflow
 const legacyAddon = load(sources['release-addon.yml']) as Workflow
 const addonDirectory = /^\$\{\{\s*steps\.addon\.outputs\.dir\s*\}\}$/
+
+function runEdgeOneDeployScript(fakePnpmBody: string) {
+  const upload = release.jobs['deploy-mirrors'].steps.find(step => step.run?.includes('makers deploy'))!
+  const tempDir = mkdtempSync(join(tmpdir(), 'valaxy-edgeone-retry-'))
+  const binDir = join(tempDir, 'bin')
+  const callLogPath = join(tempDir, 'calls.log')
+
+  try {
+    mkdirSync(join(tempDir, 'docs', 'dist'), { recursive: true })
+    mkdirSync(join(tempDir, 'demo', 'yun', 'dist'), { recursive: true })
+    mkdirSync(binDir, { recursive: true })
+
+    const fakePnpmPath = join(binDir, 'pnpm')
+    writeFileSync(fakePnpmPath, `#!/usr/bin/env bash
+set -euo pipefail
+name=""
+prev=""
+for arg in "$@"; do
+  if [[ "$prev" == "--name" ]]; then
+    name="$arg"
+    break
+  fi
+  prev="$arg"
+done
+printf '%s\\n' "$name" >> "$CALL_LOG"
+count=$(grep -cFx -- "$name" "$CALL_LOG" || true)
+${fakePnpmBody}
+`, 'utf8')
+    chmodSync(fakePnpmPath, 0o755)
+
+    const result = spawnSync('bash', ['-e', '-o', 'pipefail', '-c', upload.run!], {
+      cwd: tempDir,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        PATH: `${binDir}:${process.env.PATH ?? ''}`,
+        CALL_LOG: callLogPath,
+        EDGEONE_PAGES_API_TOKEN: 'test-token',
+        EDGEONE_DEPLOY_RETRY_DELAY: '0',
+        EDGEONE_DEPLOY_MAX_ATTEMPTS: '3',
+      },
+    })
+
+    const calls = readFileSync(callLogPath, 'utf8').trim().split('\n').filter(Boolean)
+    return { result, calls }
+  }
+  finally {
+    rmSync(tempDir, { recursive: true, force: true })
+  }
+}
 
 describe('npm release workflows', () => {
   it('keeps both trusted publisher entry points OIDC-only with frozen dependencies', () => {
@@ -129,5 +181,44 @@ describe('npm release workflows', () => {
     expect(result.error).toBeUndefined()
     expect(result.status).toBe(1)
     expect(result.stdout).toContain('::error::Meting must use the Release Addon workflow (release-addon.yml).')
+  })
+
+  it.skipIf(process.platform === 'win32')('retries transient EdgeOne 522 errors and redacts query strings', () => {
+    const { result, calls } = runEdgeOneDeployScript(`
+if [[ "$name" == "yunyoujun-valaxy-yun-upload" && "$count" -eq 1 ]]; then
+  echo "Deploy URL: https://example.edgeone.cool?token=secret123"
+  echo "API request failed (522):"
+  exit 1
+fi
+echo "Deploy URL: https://example.edgeone.cool?token=secret123"
+echo '{"status":"success"}'
+`)
+    expect(result.error).toBeUndefined()
+    expect(result.status).toBe(0)
+    expect(calls.filter(c => c === 'yunyoujun-valaxy-upload')).toHaveLength(1)
+    expect(calls.filter(c => c === 'yunyoujun-valaxy-yun-upload')).toHaveLength(2)
+    expect(result.stdout).toContain('[query omitted]')
+    expect(result.stdout).not.toContain('secret123')
+    expect(result.stdout).toContain('::warning::Transient EdgeOne API failure')
+  })
+
+  it.skipIf(process.platform === 'win32')('fails fast on non-transient EdgeOne errors', () => {
+    const { result, calls } = runEdgeOneDeployScript(`
+echo "API request failed (401): Unauthorized"
+exit 1
+`)
+    expect(result.error).toBeUndefined()
+    expect(result.status).toBe(1)
+    expect(calls).toHaveLength(1)
+  })
+
+  it.skipIf(process.platform === 'win32')('fails after exhausting retries on persistent 522 errors', () => {
+    const { result, calls } = runEdgeOneDeployScript(`
+echo "API request failed (522):"
+exit 1
+`)
+    expect(result.error).toBeUndefined()
+    expect(result.status).toBe(1)
+    expect(calls).toHaveLength(3)
   })
 })

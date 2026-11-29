@@ -150,11 +150,44 @@ jobs:
           EDGEONE_PAGES_API_REGION: china
         run: |
           : "${EDGEONE_PAGES_API_TOKEN:?Configure EDGEONE_PAGES_API_TOKEN in the edgeone-production environment}"
-          deploy() (
-            cd "$1"
-            pnpm dlx edgeone@1.7.6 makers deploy . --name "$2" --env production --skip-ai-gateway-sync --json |
-              sed -E 's@\?[^"[:space:]]+@[query omitted]@g'
-          )
+          max_attempts="${EDGEONE_DEPLOY_MAX_ATTEMPTS:-4}"
+          retry_base_delay="${EDGEONE_DEPLOY_RETRY_DELAY:-15}"
+          deploy() {
+            local dir="$1"
+            local name="$2"
+            local attempt=1
+            local exit_code=0
+            local output=""
+
+            while (( attempt <= max_attempts )); do
+              echo "Deploying $name (attempt $attempt/$max_attempts)..."
+              set +e
+              output="$(
+                cd "$dir" &&
+                pnpm dlx edgeone@1.7.6 makers deploy . --name "$name" --env production --skip-ai-gateway-sync --json 2>&1
+              )"
+              exit_code=$?
+              set -e
+
+              printf '%s\n' "$output" | sed -E 's@\?[^"[:space:]]+@[query omitted]@g'
+
+              if (( exit_code == 0 )); then
+                return 0
+              fi
+
+              if (( attempt < max_attempts )) && grep -Eiq 'API request failed \((408|429|5[0-9]{2})\)|ETIMEDOUT|ECONNRESET|ECONNREFUSED|EAI_AGAIN|socket hang up|timeout' <<< "$output"; then
+                local delay=$(( attempt * retry_base_delay ))
+                echo "::warning::Transient EdgeOne API failure deploying $name (attempt $attempt/$max_attempts); retrying in ${delay}s..."
+                if (( delay > 0 )); then
+                  sleep "$delay"
+                fi
+                attempt=$(( attempt + 1 ))
+                continue
+              fi
+
+              return "$exit_code"
+            done
+          }
           deploy docs/dist yunyoujun-valaxy-upload
           deploy demo/yun/dist yunyoujun-valaxy-yun-upload
 
