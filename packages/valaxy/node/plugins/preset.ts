@@ -24,6 +24,7 @@ import { createExcerptAssets } from './excerptAssets'
 import { createConfigPlugin } from './extendConfig'
 import VueI18n from './i18n'
 import { createLayoutsPlugin } from './layouts'
+import { createLazyComponents } from './lazyComponents'
 import { createLlmsPlugin } from './llms'
 import { localSearchPlugin } from './localSearchPlugin'
 
@@ -235,6 +236,45 @@ export async function ViteValaxyPlugins(
     ? [resolve(root, 'src/components'), resolve(root, 'components')]
     : [resolve(root, 'components')])
 
+  const lazyComponents = createLazyComponents(componentsDirs, {
+    lazyViewportPath: resolve(options.clientRoot, 'components/ValaxyLazyViewport.vue'),
+  })
+  const userComponentResolvers = valaxyConfig.components?.resolvers
+  const normalizedComponentResolvers = Array.isArray(userComponentResolvers)
+    ? userComponentResolvers
+    : userComponentResolvers
+      ? [userComponentResolvers]
+      : []
+
+  const componentsPlugin = Components({
+    extensions: ['vue', 'md'],
+
+    // The production Vue compiler can inline a Markdown template into its TypeScript script module.
+    include: [/\.(?:vue|md)(?:$|\?vue)/],
+    /**
+     * 默认排除 components/.exclude
+     * `/[\\/]node_modules[\\/]/, ` 不要排除 node_modules/valaxy/client/components 下的组件
+     */
+    exclude: [/[\\/]\.git[\\/]/, /[\\/]\.exclude[\\/]/],
+
+    // allow override
+    allowOverrides: true,
+    /**
+     * override: user -> theme -> client
+     *
+     * latter override former
+     */
+    dirs: componentsDirs,
+    dts: resolve(options.tempDir, 'components.d.ts'),
+
+    ...valaxyConfig.components,
+    resolvers: [
+      ...normalizedComponentResolvers,
+      lazyComponents.resolver,
+    ],
+  })
+  lazyComponents.bindComponentsPlugin(componentsPlugin)
+
   const plugins: (PluginOption | PluginOption[])[] = [
     MarkdownBasePlugin,
     ...(editorRoutes ? [editorPlugin(options, editorRoutes)] : []),
@@ -248,6 +288,7 @@ export async function ViteValaxyPlugins(
     createConfigPlugin(options),
     createClientSetupPlugin(options),
     createCoverComponentsPlugin(componentsDirs),
+    lazyComponents.plugin,
 
     UnheadVite(),
 
@@ -258,29 +299,7 @@ export async function ViteValaxyPlugins(
     createLayoutsPlugin(options),
 
     // https://github.com/antfu/unplugin-vue-components
-    Components({
-      extensions: ['vue', 'md'],
-
-      // The production Vue compiler can inline a Markdown template into its TypeScript script module.
-      include: [/\.(?:vue|md)(?:$|\?vue)/],
-      /**
-       * 默认排除 components/.exclude
-       * `/[\\/]node_modules[\\/]/, ` 不要排除 node_modules/valaxy/client/components 下的组件
-       */
-      exclude: [/[\\/]\.git[\\/]/, /[\\/]\.exclude[\\/]/],
-
-      // allow override
-      allowOverrides: true,
-      /**
-       * override: user -> theme -> client
-       *
-       * latter override former
-       */
-      dirs: componentsDirs,
-      dts: resolve(options.tempDir, 'components.d.ts'),
-
-      ...valaxyConfig.components,
-    }),
+    componentsPlugin,
 
     // https://github.com/antfu/unocss
     UnocssPlugin,

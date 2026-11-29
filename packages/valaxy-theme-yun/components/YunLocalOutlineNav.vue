@@ -95,6 +95,16 @@ const isGlass = computed(() => themeConfig.value.navbar?.glass === 'always')
   }
 }
 
+@media (width <= 768px), (hover: none) and (pointer: coarse) {
+  .yun-local-outline-nav.play,
+  .yun-local-outline-nav.is-glass {
+    background-color: var(--yun-nav-solid);
+    /* stylelint-disable-next-line property-no-vendor-prefix */
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
 .yun-local-outline-nav.play {
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.06);
 }

@@ -70,7 +70,7 @@ const postTitleClass = computed(() => {
             </div>
           </AppLink>
 
-          <YunPostMeta :frontmatter="post" />
+          <YunPostMeta :frontmatter="post" in-card />
 
           <div class="post-card-excerpt" flex="~ grow col" w="full" justify="center" items="center">
             <div v-if="post.excerpt_type === 'text'" py="1" />

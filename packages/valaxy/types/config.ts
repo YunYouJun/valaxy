@@ -314,6 +314,14 @@ export interface SiteConfig {
    */
   comment: {
     enable: boolean
+    /**
+     * Defer mounting comments until the comment area approaches the viewport (or is activated manually).
+     * Can be overridden per-page via frontmatter `lazyComment`.
+     * @description:en-US Defer mounting comments until the comment area approaches the viewport.
+     * @description:zh-CN 将评论区延后至接近视口（或手动点击）时再加载，可通过页面 frontmatter `lazyComment` 逐页覆盖。
+     * @default false
+     */
+    lazy?: boolean
   }
 
   /**

@@ -138,3 +138,18 @@ blocks:
   danger: DANGER
   info: INFO
   details: DETAILS
+
+lazy:
+  loading: Loading interactive component…
+  loading_short: Loading…
+  placeholder_hint: Scroll here or click to load interactive component
+  rich_placeholder_hint: Static overview (interactive card loads when scrolled into view)
+  load_component: Load interactive component
+  load_named_component: Load {label}
+  load_card: Load interactive card
+  retry: Retry
+  reload_page: Reload page
+  error_hint: Failed to load component. Please try again.
+  error_reload_hint: Component assets may have been updated. Try reloading the page.
+  inline_error_hint: Failed to load, click to retry
+  inline_error_reload_hint: Failed to load, try reloading

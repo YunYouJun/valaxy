@@ -46,6 +46,35 @@ export default defineValaxyConfig({
 })
 ```
 
+### Lazy Loading (Theme Yun)
+
+In `valaxy-theme-yun`, you can defer mounting the comment widget until the user scrolls near the comment section (via `IntersectionObserver`) or activates it manually.
+
+- **Global default**: Set `comment.lazy: true` in `site.config.ts` (defaults to `false`).
+- **Per-page override**: Set `lazyComment: true` or `lazyComment: false` in a page's frontmatter to override the global setting.
+
+```ts [site.config.ts]
+export default defineSiteConfig({
+  comment: {
+    enable: true,
+    lazy: true,
+  },
+})
+```
+
+```md [pages/posts/hello.md]
+---
+title: Hello
+lazyComment: false
+---
+```
+
+When lazy comment loading is enabled:
+
+- Before activation, a lightweight placeholder with a manual load button is rendered; clicking it (or approaching it in the viewport) mounts the comment system.
+- When printing (`@media print`), unloaded comment placeholders are hidden automatically.
+- If using `valaxy-addon-waline`, pageview and comment counters displayed in post metadata (`YunWalineMeta`) still sync on page load and hand off visit ownership to `WalineClient` once mounted, so pageviews are incremented only once per visit.
+
 ## Utterances
 
 > [Utterances](https://utteranc.es/) is a comment system based on GitHub Issues.

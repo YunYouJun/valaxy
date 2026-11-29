@@ -57,6 +57,16 @@
   }
 }
 
+@media (width <= 768px), (hover: none) and (pointer: coarse) {
+  .yun-nav-menu.play::before,
+  .yun-nav-menu.is-glass::before {
+    background-color: var(--yun-nav-solid);
+    /* stylelint-disable-next-line property-no-vendor-prefix */
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
 // Keep the Strato homepage entrance soft and brief; no spring or overshoot.
 .yun-nav-menu.is-home-nav:not(.is-nimbo-nav) {
   animation: yun-nav-arrive 600ms cubic-bezier(0.22, 1, 0.36, 1);

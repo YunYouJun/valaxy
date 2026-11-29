@@ -163,6 +163,13 @@ export interface PageFrontMatter extends BaseFrontMatter {
    */
   comment: boolean
   /**
+   * Defer mounting comments until the comment area approaches the viewport.
+   * Overrides `siteConfig.comment.lazy` when specified (`true` or `false`).
+   * @description:en-US Defer mounting comments until the comment area approaches the viewport.
+   * @description:zh-CN 将评论区延后至接近视口时再加载，设置 `true` 或 `false` 时会覆盖全局 `siteConfig.comment.lazy`。
+   */
+  lazyComment?: boolean
+  /**
    * post is end
    * @description 是否完结，将在末尾添加衬线字体 Q.E.D.
    */

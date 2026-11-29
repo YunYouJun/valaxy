@@ -32,22 +32,414 @@ function resolveTypeImports(imports) {
 }
 //#endregion
 //#region src/core/declaration.ts
-const multilineCommentsRE = /\/\*.*?\*\//gs;
-const singlelineCommentsRE = /\/\/.*$/gm;
-function extractImports(code) {
-	return Object.fromEntries(Array.from(code.matchAll(/['"]?([^\s'"]+)['"]?\s*:\s*(.+?)[,;\r\n]/g)).map((i) => [i[1], i[2]]));
+function scanTemplateEnd(code, start) {
+	let i = start + 1;
+	while (i < code.length) {
+		const ch = code[i];
+		if (ch === "\\") {
+			i += 2;
+			continue;
+		}
+		if (ch === "`") return i + 1;
+		if (ch === "$" && code[i + 1] === "{") {
+			i += 2;
+			let braceDepth = 1;
+			while (i < code.length && braceDepth > 0) {
+				const inner = code[i];
+				if (inner === "\\") {
+					i += 2;
+					continue;
+				}
+				if (inner === "'" || inner === '"' || inner === "`") {
+					i = scanStringEnd(code, i);
+					continue;
+				}
+				if (inner === "/" && code[i + 1] === "/") {
+					const nl = code.indexOf("\n", i + 2);
+					i = nl === -1 ? code.length : nl + 1;
+					continue;
+				}
+				if (inner === "/" && code[i + 1] === "*") {
+					const close = code.indexOf("*/", i + 2);
+					i = close === -1 ? code.length : close + 2;
+					continue;
+				}
+				if (inner === "{") braceDepth += 1;
+				else if (inner === "}") braceDepth -= 1;
+				i += 1;
+			}
+			continue;
+		}
+		i += 1;
+	}
+	return code.length;
+}
+function scanStringEnd(code, start) {
+	const quote = code[start];
+	if (quote === "`") return scanTemplateEnd(code, start);
+	for (let i = start + 1; i < code.length; i += 1) {
+		const ch = code[i];
+		if (ch === "\\") {
+			i += 1;
+			continue;
+		}
+		if (ch === "\n" || ch === "\r") return i;
+		if (ch === quote) return i + 1;
+	}
+	return code.length;
+}
+function stripDeclarationComments(code) {
+	let out = "";
+	for (let i = 0; i < code.length; ) {
+		const ch = code[i];
+		if (ch === "'" || ch === '"' || ch === "`") {
+			const end = scanStringEnd(code, i);
+			out += code.slice(i, end);
+			i = end;
+			continue;
+		}
+		if (ch === "/" && code[i + 1] === "/") {
+			const nl = code.indexOf("\n", i + 2);
+			i = nl === -1 ? code.length : nl;
+			continue;
+		}
+		if (ch === "/" && code[i + 1] === "*") {
+			const close = code.indexOf("*/", i + 2);
+			i = close === -1 ? code.length : close + 2;
+			continue;
+		}
+		out += ch;
+		i += 1;
+	}
+	return out;
+}
+function findInterfaceOpenBrace(code, interfaceName) {
+	const headerRE = new RegExp(`export\\s+interface\\s+${interfaceName}\\s*\\{`, "y");
+	for (let i = 0; i < code.length; ) {
+		const ch = code[i];
+		if (ch === "'" || ch === '"' || ch === "`") {
+			i = scanStringEnd(code, i);
+			continue;
+		}
+		if (ch === "e") {
+			const prev = i > 0 ? code[i - 1] : "";
+			if (!prev || !/[A-Za-z0-9_$]/.test(prev)) {
+				headerRE.lastIndex = i;
+				const match = headerRE.exec(code);
+				if (match) return match.index + match[0].length - 1;
+			}
+		}
+		i += 1;
+	}
+	return -1;
+}
+function extractInterfaceBody(code, interfaceName) {
+	const openBrace = findInterfaceOpenBrace(code, interfaceName);
+	if (openBrace === -1) return void 0;
+	let depth = 0;
+	for (let i = openBrace; i < code.length; ) {
+		const ch = code[i];
+		if (ch === "'" || ch === '"' || ch === "`") {
+			i = scanStringEnd(code, i);
+			continue;
+		}
+		if (ch === "{") depth += 1;
+		else if (ch === "}") {
+			depth -= 1;
+			if (depth === 0) return code.slice(openBrace + 1, i);
+		}
+		i += 1;
+	}
+	return void 0;
+}
+const IDENT_START_RE = /[\p{ID_Start}$_]/u
+const IDENT_CONT_RE = /[\p{ID_Continue}$]/u
+
+function createNullMap(source) {
+	const map = Object.create(null);
+	if (source) {
+		for (const [key, val] of Object.entries(source)) Object.defineProperty(map, key, {
+			value: val,
+			enumerable: true,
+			writable: true,
+			configurable: true
+		});
+	}
+	return map;
+}
+
+function readCodePointAt(str, idx) {
+	const cp = str.codePointAt(idx);
+	if (cp === void 0) return {
+		ch: "",
+		len: 0
+	};
+	const ch = String.fromCodePoint(cp);
+	return {
+		ch,
+		len: ch.length
+	};
+}
+
+function scanBalancedGroup(body, start, openCh, closeCh) {
+	if (body[start] !== openCh) return start;
+	let i = start + 1;
+	let depth = 1;
+	while (i < body.length && depth > 0) {
+		const ch = body[i];
+		if (ch === "'" || ch === '"' || ch === "`") {
+			i = scanStringEnd(body, i);
+			continue;
+		}
+		if (ch === openCh) depth += 1;
+		else if (ch === closeCh && !(closeCh === ">" && body[i - 1] === "=")) depth -= 1;
+		i += 1;
+	}
+	return i;
+}
+
+function decodeQuotedKey(rawKey) {
+	return rawKey.replace(/\\(?:\r\n|[\n\r]|u\{([0-9a-fA-F]+)\}|u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|(.))/gs, (_m, braceHex, uHex, xHex, single) => {
+		if (braceHex !== void 0) return String.fromCodePoint(Number.parseInt(braceHex, 16));
+		if (uHex !== void 0) return String.fromCharCode(Number.parseInt(uHex, 16));
+		if (xHex !== void 0) return String.fromCharCode(Number.parseInt(xHex, 16));
+		if (single === void 0) return "";
+		switch (single) {
+			case "b": return "\b";
+			case "f": return "\f";
+			case "n": return "\n";
+			case "r": return "\r";
+			case "t": return "\t";
+			case "v": return "\v";
+			case "0": return "\0";
+			default: return single;
+		}
+	});
+}
+
+function skipMemberModifier(body, start) {
+	if (!body.startsWith("readonly", start)) return start;
+	let i = start + "readonly".length;
+	if (i >= body.length || !/\s/.test(body[i])) return start;
+	while (i < body.length && /\s/.test(body[i])) i += 1;
+	if (i >= body.length || body[i] === ":" || body[i] === "?" || body[i] === "(" || body[i] === "<") return start;
+	return i;
+}
+
+function skipAccessorKeyword(body, start) {
+	if (!body.startsWith("get", start) && !body.startsWith("set", start)) return start;
+	let i = start + 3;
+	if (i >= body.length || !/\s/.test(body[i])) return start;
+	while (i < body.length && /\s/.test(body[i])) i += 1;
+	if (i >= body.length || body[i] === ":" || body[i] === "?" || body[i] === "(" || body[i] === "<") return start;
+	return i;
+}
+
+function startsInterfaceMember(body, start) {
+	if (start >= body.length) return true;
+	let i = skipMemberModifier(body, start);
+	i = skipAccessorKeyword(body, i);
+	if (body[i] === "(") {
+		i = scanBalancedGroup(body, i, "(", ")");
+		while (i < body.length && /\s/.test(body[i])) i += 1;
+		return body[i] === ":";
+	}
+	if (body[i] === "<") {
+		i = scanBalancedGroup(body, i, "<", ">");
+		while (i < body.length && /\s/.test(body[i])) i += 1;
+		if (body[i] !== "(") return false;
+		i = scanBalancedGroup(body, i, "(", ")");
+		while (i < body.length && /\s/.test(body[i])) i += 1;
+		return body[i] === ":";
+	}
+	if (body.startsWith("new", i) && i + 3 < body.length && (/[\s(<]/.test(body[i + 3]))) {
+		i += 3;
+		while (i < body.length && /\s/.test(body[i])) i += 1;
+		if (body[i] === "<") {
+			i = scanBalancedGroup(body, i, "<", ">");
+			while (i < body.length && /\s/.test(body[i])) i += 1;
+		}
+		if (body[i] !== "(") return false;
+		i = scanBalancedGroup(body, i, "(", ")");
+		while (i < body.length && /\s/.test(body[i])) i += 1;
+		return body[i] === ":";
+	}
+	if (body[i] === "[") {
+		i = scanBalancedGroup(body, i, "[", "]");
+	} else if (body[i] === "'" || body[i] === '"') {
+		i = scanStringEnd(body, i);
+	} else {
+		const first = readCodePointAt(body, i);
+		if (!first.ch || (!IDENT_START_RE.test(first.ch) && !/\d/.test(first.ch))) return false;
+		i += first.len;
+		while (i < body.length) {
+			const next = readCodePointAt(body, i);
+			if (!next.ch || !IDENT_CONT_RE.test(next.ch)) break;
+			i += next.len;
+		}
+	}
+	while (i < body.length && /\s/.test(body[i])) i += 1;
+	if (body[i] === "?") {
+		i += 1;
+		while (i < body.length && /\s/.test(body[i])) i += 1;
+	}
+	if (body[i] === "<") {
+		i = scanBalancedGroup(body, i, "<", ">");
+		while (i < body.length && /\s/.test(body[i])) i += 1;
+		if (body[i] !== "(") return false;
+	}
+	if (body[i] === "(") {
+		i = scanBalancedGroup(body, i, "(", ")");
+		let sawNewline = false;
+		while (i < body.length && /\s/.test(body[i])) {
+			if (body[i] === "\n" || body[i] === "\r") sawNewline = true;
+			i += 1;
+		}
+		return sawNewline || body[i] === ":" || body[i] === ";" || body[i] === "," || body.startsWith("//", i) || i >= body.length;
+	}
+	return body[i] === ":";
+}
+
+function scanSimplePropertyHeader(body, afterModifier) {
+	const len = body.length;
+	let i = afterModifier;
+	let rawKey = null;
+	if (body[i] === "'" || body[i] === '"') {
+		const keyEnd = scanStringEnd(body, i);
+		const inner = body.slice(i + 1, keyEnd > i + 1 && body[keyEnd - 1] === body[i] ? keyEnd - 1 : keyEnd);
+		rawKey = decodeQuotedKey(inner);
+		i = keyEnd;
+	} else if (body[i] && body[i] !== "[" && body[i] !== "(" && body[i] !== "<") {
+		const first = readCodePointAt(body, i);
+		if (first.ch && IDENT_START_RE.test(first.ch)) {
+			const keyStart = i;
+			i += first.len;
+			while (i < len) {
+				const next = readCodePointAt(body, i);
+				if (!next.ch || !IDENT_CONT_RE.test(next.ch)) break;
+				i += next.len;
+			}
+			rawKey = body.slice(keyStart, i);
+		}
+	}
+	if (!rawKey) return null;
+	while (i < len && /\s/.test(body[i])) i += 1;
+	if (body[i] === "?") {
+		i += 1;
+		while (i < len && /\s/.test(body[i])) i += 1;
+	}
+	if (body[i] !== ":") return null;
+	i += 1;
+	while (i < len && /\s/.test(body[i])) i += 1;
+	return {
+		key: rawKey,
+		valStart: i
+	};
+}
+
+function extractImports(body) {
+	const entries = createNullMap();
+	const rawEntries = createNullMap();
+	const members = [];
+	let i = 0;
+	const len = body.length;
+	while (i < len) {
+		while (i < len && /[\s,;]/.test(body[i])) i += 1;
+		if (i >= len) break;
+		const memberStart = i;
+		const afterModifier = skipMemberModifier(body, i);
+		const simpleProp = scanSimplePropertyHeader(body, afterModifier);
+		i = simpleProp ? simpleProp.valStart : memberStart;
+		let braceDepth = 0;
+		let parenDepth = 0;
+		let bracketDepth = 0;
+		let angleDepth = 0;
+		while (i < len) {
+			const ch = body[i];
+			if (ch === "'" || ch === '"' || ch === "`") {
+				i = scanStringEnd(body, i);
+				continue;
+			}
+			if (ch === "{") braceDepth += 1;
+			else if (ch === "}" && braceDepth > 0) braceDepth -= 1;
+			else if (ch === "(") parenDepth += 1;
+			else if (ch === ")" && parenDepth > 0) parenDepth -= 1;
+			else if (ch === "[") bracketDepth += 1;
+			else if (ch === "]" && bracketDepth > 0) bracketDepth -= 1;
+			else if (ch === "<") angleDepth += 1;
+			else if (ch === ">" && angleDepth > 0 && body[i - 1] !== "=") angleDepth -= 1;
+			else if (braceDepth === 0 && parenDepth === 0 && bracketDepth === 0 && angleDepth === 0) {
+				if (ch === ";" || ch === ",") break;
+				if (ch === "\n" || ch === "\r") {
+					let nextIdx = i + 1;
+					while (nextIdx < len && /\s/.test(body[nextIdx])) nextIdx += 1;
+					if (startsInterfaceMember(body, nextIdx)) break;
+				}
+			}
+			i += 1;
+		}
+		const rawSpan = body.slice(memberStart, i).trim();
+		if (simpleProp) {
+			const val = body.slice(simpleProp.valStart, i).trim();
+			if (simpleProp.key && val) {
+				Object.defineProperty(entries, simpleProp.key, {
+					value: val,
+					enumerable: true,
+					writable: true,
+					configurable: true
+				});
+				Object.defineProperty(rawEntries, simpleProp.key, {
+					value: rawSpan,
+					enumerable: true,
+					writable: true,
+					configurable: true
+				});
+				members.push({
+					key: simpleProp.key,
+					val,
+					raw: rawSpan
+				});
+			}
+		} else if (rawSpan) {
+			members.push({
+				key: null,
+				val: null,
+				raw: rawSpan
+			});
+		}
+		if (i < len && (body[i] === ";" || body[i] === ",")) i += 1;
+	}
+	return {
+		entries,
+		rawEntries,
+		members
+	};
 }
 function parseDeclaration(code) {
 	if (!code) return;
-	code = code.replace(multilineCommentsRE, "").replace(singlelineCommentsRE, "");
+	code = stripDeclarationComments(code);
 	const imports = {
-		component: {},
-		directive: {}
+		component: createNullMap(),
+		directive: createNullMap(),
+		rawComponent: createNullMap(),
+		rawDirective: createNullMap(),
+		componentMembers: [],
+		directiveMembers: []
 	};
-	const componentDeclaration = /export\s+interface\s+GlobalComponents\s*\{.*?\}/s.exec(code)?.[0];
-	if (componentDeclaration) imports.component = extractImports(componentDeclaration);
-	const directiveDeclaration = /export\s+interface\s+GlobalDirectives\s*\{.*?\}/s.exec(code)?.[0];
-	if (directiveDeclaration) imports.directive = extractImports(directiveDeclaration);
+	const componentBody = extractInterfaceBody(code, "GlobalComponents");
+	if (componentBody != null) {
+		const parsed = extractImports(componentBody);
+		imports.component = parsed.entries;
+		imports.rawComponent = parsed.rawEntries;
+		imports.componentMembers = parsed.members;
+	}
+	const directiveBody = extractInterfaceBody(code, "GlobalDirectives");
+	if (directiveBody != null) {
+		const parsed = extractImports(directiveBody);
+		imports.directive = parsed.entries;
+		imports.rawDirective = parsed.rawEntries;
+		imports.directiveMembers = parsed.members;
+	}
 	return imports;
 }
 /**
@@ -66,12 +458,22 @@ function stringifyComponentInfo(filepath, { from: path, as: name, name: importNa
 * `{ name: "typeof import(path)[importName]", ... }`
 */
 function stringifyComponentsInfo(filepath, components, importPathTransform) {
-	return Object.fromEntries(components.map((info) => stringifyComponentInfo(filepath, info, importPathTransform)).filter(notNullish));
+	const result = createNullMap();
+	for (const info of components) {
+		const entry = stringifyComponentInfo(filepath, info, importPathTransform);
+		if (entry) Object.defineProperty(result, entry[0], {
+			value: entry[1],
+			enumerable: true,
+			writable: true,
+			configurable: true
+		});
+	}
+	return result;
 }
 function getDeclarationImports(ctx, filepath) {
 	const component = stringifyComponentsInfo(filepath, [...Object.values({
-		...ctx.componentNameMap,
-		...ctx.componentCustomMap
+		...ctx.componentCustomMap,
+		...ctx.componentNameMap
 	}), ...resolveTypeImports(ctx.options.types)], ctx.options.importPathTransform);
 	const directive = stringifyComponentsInfo(filepath, Object.values(ctx.directiveCustomMap), ctx.options.importPathTransform);
 	if (Object.keys(component).length + Object.keys(directive).length === 0) return;
@@ -80,24 +482,132 @@ function getDeclarationImports(ctx, filepath) {
 		directive
 	};
 }
-function stringifyDeclarationImports(imports) {
+function stringifyDeclarationImports(imports, rawSpans) {
 	return Object.entries(imports).sort(([a], [b]) => a.localeCompare(b)).map(([name, v]) => {
-		if (!/^\w+$/.test(name)) name = `'${name}'`;
+		if (rawSpans && Object.prototype.hasOwnProperty.call(rawSpans, name)) return rawSpans[name];
+		if (!/^\w+$/.test(name)) name = `'${name.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'`;
 		return `${name}: ${v}`;
 	});
 }
-function getDeclaration(ctx, filepath, originalImports) {
-	const imports = getDeclarationImports(ctx, filepath);
-	if (!imports) return;
+const TSX_GLOBAL_RESERVED_KEYWORDS = new Set([
+	"break", "case", "catch", "class", "const", "continue", "debugger", "default",
+	"delete", "do", "else", "enum", "export", "extends", "false", "finally",
+	"for", "function", "if", "import", "in", "instanceof", "new", "null",
+	"return", "super", "switch", "this", "throw", "true", "try", "typeof",
+	"var", "void", "while", "with", "implements", "interface", "let", "package",
+	"private", "protected", "public", "static", "yield", "await", "any", "boolean",
+	"number", "string", "symbol", "bigint", "unknown", "never", "object",
+	"undefined"
+]);
+function isValidTsxGlobalIdentifier(name) {
+	return /^[$_\p{ID_Start}][$\u200C\u200D\p{ID_Continue}]*$/u.test(name) && !TSX_GLOBAL_RESERVED_KEYWORDS.has(name);
+}
+function getDeclaration(ctx, filepath, originalImports, forceWriteEmpty = false) {
+	const imports = getDeclarationImports(ctx, filepath) || {
+		component: createNullMap(),
+		directive: createNullMap()
+	};
+	const originalComponent = createNullMap();
+	const survivingRawComponent = createNullMap();
+	const survivingRawDirective = createNullMap();
+	const extraComponentMembers = [];
+	const extraDirectiveMembers = [];
+	let prunedAny = false;
+	if (originalImports?.componentMembers) {
+		for (const member of originalImports.componentMembers) {
+			if (member.key === null) extraComponentMembers.push(member.raw);
+		}
+	}
+	if (originalImports?.directiveMembers) {
+		for (const member of originalImports.directiveMembers) {
+			if (member.key === null) extraDirectiveMembers.push(member.raw);
+		}
+	}
+	if (originalImports?.component) {
+		for (const [key, val] of Object.entries(originalImports.component)) {
+			const prunedFroms = ctx._prunedCustomDeclarations?.get(key);
+			let shouldPrune = Boolean(prunedFroms?.has(null));
+			if (!shouldPrune && prunedFroms && prunedFroms.size > 0) {
+				for (const prunedFrom of prunedFroms) {
+					if (!prunedFrom) continue;
+					const expected = stringifyComponentInfo(filepath, {
+						as: key,
+						from: prunedFrom
+					}, ctx.options.importPathTransform)?.[1];
+					if (expected === val) {
+						shouldPrune = true;
+						break;
+					}
+				}
+			}
+			if (!shouldPrune && ctx._declarationPruners?.size > 0) {
+				for (const pruner of ctx._declarationPruners) {
+					if (pruner(key, val, filepath)) {
+						shouldPrune = true;
+						break;
+					}
+				}
+			}
+			if (shouldPrune) prunedAny = true;
+			else {
+				Object.defineProperty(originalComponent, key, {
+					value: val,
+					enumerable: true,
+					writable: true,
+					configurable: true
+				});
+				if (
+					originalImports.rawComponent
+					&& Object.prototype.hasOwnProperty.call(originalImports.rawComponent, key)
+					&& !Object.prototype.hasOwnProperty.call(imports.component, key)
+				) {
+					Object.defineProperty(survivingRawComponent, key, {
+						value: originalImports.rawComponent[key],
+						enumerable: true,
+						writable: true,
+						configurable: true
+					});
+				}
+			}
+		}
+	}
+	if (originalImports?.directive && originalImports.rawDirective) {
+		for (const key of Object.keys(originalImports.directive)) {
+			if (
+				Object.prototype.hasOwnProperty.call(originalImports.rawDirective, key)
+				&& !Object.prototype.hasOwnProperty.call(imports.directive, key)
+			) {
+				Object.defineProperty(survivingRawDirective, key, {
+					value: originalImports.rawDirective[key],
+					enumerable: true,
+					writable: true,
+					configurable: true
+				});
+			}
+		}
+	}
+	if (Object.keys(imports.component).length === 0 && Object.keys(imports.directive).length === 0 && extraComponentMembers.length === 0 && extraDirectiveMembers.length === 0 && !prunedAny && !forceWriteEmpty) return;
+	const mergedComponent = createNullMap(originalComponent);
+	for (const [key, val] of Object.entries(imports.component)) Object.defineProperty(mergedComponent, key, {
+		value: val,
+		enumerable: true,
+		writable: true,
+		configurable: true
+	});
+	const mergedDirective = createNullMap(originalImports?.directive);
+	for (const [key, val] of Object.entries(imports.directive)) Object.defineProperty(mergedDirective, key, {
+		value: val,
+		enumerable: true,
+		writable: true,
+		configurable: true
+	});
+	const tsxComponentDeclarations = Object.entries(mergedComponent)
+		.filter(([name]) => isValidTsxGlobalIdentifier(name))
+		.sort(([a], [b]) => a.localeCompare(b))
+		.map(([name, v]) => `const ${name}: ${v}`);
 	const declarations = {
-		component: stringifyDeclarationImports({
-			...originalImports?.component,
-			...imports.component
-		}),
-		directive: stringifyDeclarationImports({
-			...originalImports?.directive,
-			...imports.directive
-		})
+		component: [...stringifyDeclarationImports(mergedComponent, survivingRawComponent), ...extraComponentMembers],
+		directive: [...stringifyDeclarationImports(mergedDirective, survivingRawDirective), ...extraDirectiveMembers]
 	};
 	let code = `/* eslint-disable */
 // @ts-nocheck
@@ -121,10 +631,10 @@ declare module 'vue' {`;
   }`;
 	code += "\n}\n";
 	if (ctx.options.dtsTsx) {
-		if (Object.keys(declarations.component).length > 0) code += `
+		if (tsxComponentDeclarations.length > 0) code += `
 // For TSX support
 declare global {
-  ${declarations.component.map((d) => d.replace(/(.+):/, "const $1:")).join("\n  ")}
+  ${tsxComponentDeclarations.join("\n  ")}
 }`;
 	}
 	return code;
@@ -135,7 +645,12 @@ async function writeFile$1(filePath, content) {
 }
 async function writeDeclaration(ctx, filepath, removeUnused = false) {
 	const originalContent = existsSync(filepath) ? await readFile(filepath, "utf-8") : "";
-	const code = getDeclaration(ctx, filepath, removeUnused ? void 0 : parseDeclaration(originalContent));
+	const parsedOriginal = originalContent ? parseDeclaration(originalContent) : void 0;
+	const hasExistingEntries = Boolean(
+		parsedOriginal
+		&& (Object.keys(parsedOriginal.component || {}).length > 0 || Object.keys(parsedOriginal.directive || {}).length > 0)
+	);
+	const code = getDeclaration(ctx, filepath, removeUnused ? void 0 : parsedOriginal, removeUnused && hasExistingEntries);
 	if (!code) return;
 	if (code !== originalContent) await writeFile$1(filepath, code);
 }
@@ -352,6 +867,8 @@ var Context = class {
 	_componentUsageMap = {};
 	_componentCustomMap = {};
 	_directiveCustomMap = {};
+	_prunedCustomDeclarations = /* @__PURE__ */ new Map();
+	_declarationPruners = /* @__PURE__ */ new Set();
 	_removeUnused = false;
 	_server;
 	root = process.cwd();
@@ -388,16 +905,16 @@ var Context = class {
 		this.setupWatcher(server.watcher);
 	}
 	setupWatcher(watcher) {
-		const { globs } = this.options;
+		const { globs, globsExclude } = this.options;
 		this._removeUnused = this.options.syncMode === "overwrite";
 		watcher.on("unlink", (path) => {
-			if (!matchGlobs(path, globs)) return;
+			if (!matchGlobs(path, globs) || (globsExclude?.length && matchGlobs(path, globsExclude))) return;
 			path = slash(path);
 			this.removeComponents(path);
 			this.onUpdate(path);
 		});
 		watcher.on("add", (path) => {
-			if (!matchGlobs(path, globs)) return;
+			if (!matchGlobs(path, globs) || (globsExclude?.length && matchGlobs(path, globsExclude))) return;
 			path = slash(path);
 			this.addComponents(path);
 			this.onUpdate(path);
@@ -407,16 +924,16 @@ var Context = class {
 	* start watcher for webpack
 	*/
 	setupWatcherWebpack(watcher, emitUpdate) {
-		const { globs } = this.options;
+		const { globs, globsExclude } = this.options;
 		this._removeUnused = this.options.syncMode === "overwrite";
 		watcher.on("unlink", (path) => {
-			if (!matchGlobs(path, globs)) return;
+			if (!matchGlobs(path, globs) || (globsExclude?.length && matchGlobs(path, globsExclude))) return;
 			path = slash(path);
 			this.removeComponents(path);
 			emitUpdate(path, "unlink");
 		});
 		watcher.on("add", (path) => {
-			if (!matchGlobs(path, globs)) return;
+			if (!matchGlobs(path, globs) || (globsExclude?.length && matchGlobs(path, globsExclude))) return;
 			path = slash(path);
 			this.addComponents(path);
 			emitUpdate(path, "add");
@@ -444,7 +961,39 @@ var Context = class {
 		return false;
 	}
 	addCustomComponents(info) {
-		if (info.as) this._componentCustomMap[info.as] = info;
+		if (info.as) {
+			this._prunedCustomDeclarations.delete(info.as);
+			this._componentCustomMap[info.as] = info;
+		}
+	}
+	removeCustomComponents(entries) {
+		let changed = false;
+		toArray(entries).forEach((entry) => {
+			const name = typeof entry === "string" ? entry : entry?.name;
+			const from = typeof entry === "string" ? void 0 : entry?.from;
+			if (!name) return;
+			if (name in this._componentCustomMap && (!from || this._componentCustomMap[name]?.from === from)) {
+				delete this._componentCustomMap[name];
+				changed = true;
+			}
+			let prunedFroms = this._prunedCustomDeclarations.get(name);
+			if (!prunedFroms) {
+				prunedFroms = /* @__PURE__ */ new Set();
+				this._prunedCustomDeclarations.set(name, prunedFroms);
+			}
+			const targetKey = from ?? null;
+			if (!prunedFroms.has(targetKey)) {
+				prunedFroms.add(targetKey);
+				changed = true;
+			}
+		});
+		if (changed) {
+			this.generateDeclaration();
+			this.generateComponentsJson();
+		}
+	}
+	addDeclarationPruner(pruner) {
+		if (typeof pruner === "function") this._declarationPruners.add(pruner);
 	}
 	addCustomDirectives(info) {
 		if (info.as) this._directiveCustomMap[info.as] = info;
@@ -504,6 +1053,10 @@ var Context = class {
 				from: path
 			};
 		});
+		for (const name of Object.keys(this._componentNameMap)) {
+			delete this._componentCustomMap[name];
+			this._prunedCustomDeclarations.delete(name);
+		}
 	}
 	async findComponent(name, type, excludePaths = []) {
 		let info = this._componentNameMap[name];
@@ -563,6 +1116,9 @@ var Context = class {
 	get componentNameMap() {
 		return this._componentNameMap;
 	}
+	get componentUsageMap() {
+		return this._componentUsageMap;
+	}
 	get componentCustomMap() {
 		return this._componentCustomMap;
 	}
@@ -573,6 +1129,39 @@ var Context = class {
 //#endregion
 //#region src/core/unplugin.ts
 const PLUGIN_NAME = "unplugin:webpack";
+function matchesViteAlias(pattern, importee) {
+	if (pattern instanceof RegExp) {
+		const re = pattern.global || pattern.sticky
+			? new RegExp(pattern.source, pattern.flags.replace(/[gy]/g, ""))
+			: pattern;
+		return re.test(importee);
+	}
+	if (typeof pattern !== "string" || !pattern || importee.length < pattern.length) return false;
+	if (importee === pattern) return true;
+	const prefix = pattern.endsWith("/") ? pattern : `${pattern}/`;
+	return importee.startsWith(prefix);
+}
+function resolveViteAliasPath(filepath, alias) {
+	const entries = Array.isArray(alias)
+		? alias
+		: alias && typeof alias === "object"
+			? Object.entries(alias).map(([find, replacement]) => ({ find, replacement }))
+			: [];
+	for (const entry of entries) {
+		if (!entry) continue;
+		const { find, replacement, customResolver } = entry;
+		if (!matchesViteAlias(find, filepath)) continue;
+		if (customResolver || typeof replacement !== "string") return null;
+		if (find instanceof RegExp) {
+			const re = find.global || find.sticky
+				? new RegExp(find.source, find.flags.replace(/[gy]/g, ""))
+				: find;
+			return filepath.replace(re, replacement);
+		}
+		return replacement + filepath.slice(find.length);
+	}
+	return filepath;
+}
 var unplugin_default = createUnplugin((options = {}) => {
 	const filter = createFilter(options.include || [
 		/\.vue$/,
@@ -591,6 +1180,45 @@ var unplugin_default = createUnplugin((options = {}) => {
 		api: {
 			async findComponent(name, filename) {
 				return await ctx.findComponent(name, "component", filename ? [filename] : []);
+			},
+			getComponentNameMap() {
+				ctx.searchGlob();
+				return ctx.componentNameMap;
+			},
+			getComponentUsageMap() {
+				return ctx.componentUsageMap;
+			},
+			getComponentCustomMap() {
+				return ctx.componentCustomMap;
+			},
+			removeCustomComponents(names) {
+				ctx.removeCustomComponents(names);
+			},
+			addDeclarationPruner(pruner) {
+				ctx.addDeclarationPruner(pruner);
+			},
+			getOptions() {
+				return {
+					...ctx.options,
+					root: ctx.root
+				};
+			},
+			matchesComponentGlob(path) {
+				const { globs, globsExclude } = ctx.options;
+				return matchGlobs(path, globs) && !(globsExclude?.length && matchGlobs(path, globsExclude));
+			},
+			resolveImportPath(importPath) {
+				return resolveViteAliasPath(importPath, ctx.viteConfig?.resolve?.alias || ctx.viteConfig?.alias || []);
+			},
+			stringifyDeclaration(filepath, info) {
+				return stringifyComponentInfo(filepath, info, ctx.options.importPathTransform)?.[1];
+			},
+			isExcludedName(name) {
+				return isExclude(name, ctx.options.excludeNames);
+			},
+			getComponentNameFromPath(filePath) {
+				const fileName = getNameFromFilePath(filePath, ctx.options);
+				return ctx.options.prefix ? `${pascalCase(ctx.options.prefix)}${pascalCase(fileName)}` : pascalCase(fileName);
 			},
 			stringifyImport(info) {
 				return stringifyComponentImport(info, ctx);
@@ -613,10 +1241,12 @@ var unplugin_default = createUnplugin((options = {}) => {
 		vite: {
 			async configResolved(config) {
 				ctx.setRoot(config.root);
+				ctx.viteConfig = config;
 				ctx.sourcemap = true;
 				if (ctx.options.dts) {
 					ctx.searchGlob();
 					if (!existsSync(ctx.options.dts)) ctx.generateDeclaration();
+					else if (ctx._declarationPruners.size > 0) await ctx._generateDeclaration(ctx.options.syncMode === "overwrite");
 				}
 				if (ctx.options.dumpComponentsInfo && ctx.dumpComponentsInfoPath) {
 					if (!existsSync(ctx.dumpComponentsInfoPath)) ctx.generateComponentsJson();

@@ -49,6 +49,7 @@ test('glass scroll controls and pagination retain their interactions', async ({ 
   await expect(goDown).toHaveCSS('border-radius', '50%')
   await goDown.click()
   await expect(backToTop).toBeVisible()
+  expect(await backToTop.evaluate(el => getComputedStyle(el, '::before').backdropFilter)).toMatch(/blur\(14px\)/)
   await backToTop.click()
   await expect(backToTop).toBeHidden()
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
@@ -146,5 +147,114 @@ test.describe('touch navigation', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     await firstLink.tap()
     await expect(page).toHaveURL(/\/posts\/?$/)
+  })
+
+  test('disables fixed background and stacked backdrop blur filters on mobile post scroll', async ({ page }) => {
+    await page.goto('/posts/long-toc', { waitUntil: 'domcontentloaded' })
+    await waitForHydration(page)
+
+    const bg = page.locator('.yun-bg')
+    await expect(bg).toBeAttached()
+    await expect(bg).toHaveCSS('background-attachment', 'scroll')
+
+    await page.evaluate(() => window.scrollTo({ top: 600, behavior: 'instant' }))
+
+    const navMenu = page.locator('.yun-nav-menu.play')
+    await expect(navMenu).toBeVisible()
+    await expect.poll(() =>
+      navMenu.evaluate(el => getComputedStyle(el, '::before').backdropFilter),
+    ).toBe('none')
+
+    const localOutline = page.locator('.yun-local-outline-nav.play')
+    await expect(localOutline).toBeVisible()
+    await expect.poll(() =>
+      localOutline.evaluate(el => getComputedStyle(el).backdropFilter),
+    ).toBe('none')
+
+    const backToTop = page.locator('.back-to-top.show')
+    await expect(backToTop).toBeVisible()
+    await expect.poll(() =>
+      backToTop.evaluate(el => getComputedStyle(el, '::before').backdropFilter),
+    ).toBe('none')
+  })
+})
+
+test.describe('wide coarse-pointer touch devices', () => {
+  // Viewport width > 768px ensures only `(hover: none) and (pointer: coarse)` triggers touch overrides.
+  test.use({ viewport: { width: 1024, height: 768 }, isMobile: true, hasTouch: true })
+
+  test('disables fixed background and backdrop blur via coarse-pointer media branch', async ({ page }) => {
+    const matchesBranch = await page.evaluate(() => ({
+      narrow: window.matchMedia('(width <= 768px)').matches,
+      coarseTouch: window.matchMedia('(hover: none) and (pointer: coarse)').matches,
+    }))
+    expect(matchesBranch).toEqual({ narrow: false, coarseTouch: true })
+
+    await page.goto('/posts/long-toc', { waitUntil: 'domcontentloaded' })
+    await waitForHydration(page)
+
+    const bg = page.locator('.yun-bg')
+    await expect(bg).toBeAttached()
+    await expect(bg).toHaveCSS('background-attachment', 'scroll')
+
+    await page.evaluate(() => window.scrollTo({ top: 600, behavior: 'instant' }))
+
+    const navMenu = page.locator('.yun-nav-menu.play')
+    await expect(navMenu).toBeVisible()
+    await expect.poll(() =>
+      navMenu.evaluate(el => getComputedStyle(el, '::before').backdropFilter),
+    ).toBe('none')
+
+    const localOutline = page.locator('.yun-local-outline-nav.play')
+    await expect(localOutline).toBeVisible()
+    await expect.poll(() =>
+      localOutline.evaluate(el => getComputedStyle(el).backdropFilter),
+    ).toBe('none')
+
+    const backToTop = page.locator('.back-to-top.show')
+    await expect(backToTop).toBeVisible()
+    await expect.poll(() =>
+      backToTop.evaluate(el => getComputedStyle(el, '::before').backdropFilter),
+    ).toBe('none')
+  })
+})
+
+test.describe('narrow fine-pointer viewports', () => {
+  // Desktop fine pointer at width <= 768px ensures `(width <= 768px)` independently triggers optimizations.
+  test.use({ viewport: { width: 640, height: 844 }, isMobile: false, hasTouch: false })
+
+  test('disables fixed background and backdrop blur via width media branch alone', async ({ page }) => {
+    const matchesBranch = await page.evaluate(() => ({
+      narrow: window.matchMedia('(width <= 768px)').matches,
+      coarseTouch: window.matchMedia('(hover: none) and (pointer: coarse)').matches,
+    }))
+    expect(matchesBranch).toEqual({ narrow: true, coarseTouch: false })
+
+    await page.goto('/posts/long-toc', { waitUntil: 'domcontentloaded' })
+    await waitForHydration(page)
+
+    const bg = page.locator('.yun-bg')
+    await expect(bg).toBeAttached()
+    await expect(bg).toHaveCSS('background-attachment', 'scroll')
+
+    await page.evaluate(() => window.scrollTo({ top: 600, behavior: 'instant' }))
+
+    const navMenu = page.locator('.yun-nav-menu.play')
+    await expect(navMenu).toBeVisible()
+    await expect.poll(() =>
+      navMenu.evaluate(el => getComputedStyle(el, '::before').backdropFilter),
+    ).toBe('none')
+
+    const localOutline = page.locator('.yun-local-outline-nav.play')
+    await expect(localOutline).toBeVisible()
+    await expect.poll(() =>
+      localOutline.evaluate(el => getComputedStyle(el).backdropFilter),
+    ).toBe('none')
+
+    const backToTop = page.locator('.back-to-top.show')
+    await expect(backToTop).toBeVisible()
+    await expect.poll(() =>
+      backToTop.evaluate(el => getComputedStyle(el, '::before').backdropFilter),
+    ).toBe('none')
   })
 })
