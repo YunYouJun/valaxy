@@ -126,6 +126,23 @@ const progressStyle = computed(() => {
     box-shadow: var(--yun-glass-pressed-shadow);
   }
 
+  @media (width <= 768px), (hover: none) and (pointer: coarse) {
+    &::before,
+    &.show:hover::before {
+      background-color: var(--va-c-bg-light);
+      /* stylelint-disable-next-line property-no-vendor-prefix */
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+
+    &.show:active::before {
+      background-color: var(--va-c-bg-soft);
+      /* stylelint-disable-next-line property-no-vendor-prefix */
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+
   @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
     &::before,
     &.show:is(:hover, :active)::before {

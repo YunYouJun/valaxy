@@ -137,3 +137,18 @@ blocks:
   danger: 警告
   info: 信息
   details: 详情
+
+lazy:
+  loading: 正在加载互动组件…
+  loading_short: 加载中…
+  placeholder_hint: 滚动至此或点击加载互动组件
+  rich_placeholder_hint: 基础说明（完整交互卡片将在浏览至此时加载）
+  load_component: 加载互动组件
+  load_named_component: 加载{label}
+  load_card: 加载互动卡片
+  retry: 重试加载
+  reload_page: 刷新页面
+  error_hint: 组件加载失败，请重试
+  error_reload_hint: 组件资源可能已更新，建议刷新页面重试
+  inline_error_hint: 加载失败，点击重试
+  inline_error_reload_hint: 加载失败，建议刷新

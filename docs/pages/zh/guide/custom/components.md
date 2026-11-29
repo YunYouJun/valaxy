@@ -68,6 +68,40 @@ import YunFooter from 'valaxy-theme-yun/components/YunFooter.vue'
 
 ### 更多示例 {#more-examples}
 
+### 懒加载组件 {#lazy-components}
+
+所有自动注册的 `.vue` 组件都可以直接加上 `Lazy` 前缀使用（例如 `<MyChart />` -> `<LazyMyChart />`）。Valaxy 会为其生成按需加载包装器，将目标组件拆分为独立 chunk，并在接近视口（或用户手动触发）时才加载。如果你自己编写了显式的 `LazyMyChart.vue` 组件文件，显式组件会优先于自动生成的懒加载包装器生效。
+
+所有常规 props、attributes 以及除 `placeholder` 外的插槽都会透传给目标组件。包装器本身还支持以下可选 `lazy-*` props：
+
+- `lazy-min-height`：加载前占位的最小高度（如 `'240px'`），用于减少布局抖动。
+- `lazy-root-margin`：`IntersectionObserver` 提前触发边距（默认 `'600px 0px'`）。
+- `lazy-eager`：组件挂载后立即加载，不等待进入视口。
+- `lazy-label`：未加载占位卡片中显示的标题文本。
+- `lazy-inline`：使用行内 `<span>` 占位/触发器，而非块级卡片。
+
+你也可以通过 `#placeholder` 插槽自定义冷启动占位内容（接收 `{ activate, status }`）：
+
+```vue
+<template>
+  <LazyMyChart lazy-min-height="240px" lazy-label="访问趋势图" :data="chartData">
+    <template #placeholder="{ activate, status }">
+      <p>交互式图表（当前状态：{{ status }}）</p>
+      <button type="button" @click="activate">
+        立即加载
+      </button>
+    </template>
+  </LazyMyChart>
+</template>
+```
+
+#### SSR 与打印降级行为 {#lazy-components-ssr-print}
+
+- **SSR / SSG**：在客户端激活与进入视口前，`<Lazy* />` 仅渲染轻量占位内容（`#placeholder` 或默认加载卡片/行内触发器），不会把目标组件的 JS chunk 打入首屏资源；当开启 Vite `build.cssCodeSplit` 时，目标组件的 CSS chunk 也会随之延迟加载（Valaxy 默认配置为 `vite.build.cssCodeSplit: false`，会将全站样式合并为单一 CSS 文件）。
+- **触发时机**：可通过 `IntersectionObserver` 滚动接近自动触发、点击或键盘（`Enter`/`Space`）手动触发，或在 `beforeprint` 事件时触发。
+- **打印（`@media print`）**：未加载状态的 `min-height` 会折叠；无自定义内容的普通占位卡片会自动隐藏；传入 `#placeholder` 时会隐藏内置头部与其中的 `<button>` 交互按钮，保留静态占位内容以便打印；默认插槽中的纯文本会作为打印兜底文本输出；`lazy-inline` 行内文本在打印时保持可见。
+- **HTML 结构约束**：`<Lazy* />` 默认渲染一个 `<div>` 外层容器（开启 `lazy-inline` 时为 `<span>`），因此请勿直接将其放入 `<table>`、`<tbody>`、`<thead>`、`<tr>`、`<ul>`、`<ol>` 等有严格子元素约束的 HTML 标签内；需要懒加载表格或列表时，请包裹外层的整个表格或列表组件。
+
 ### 插入不蒜子统计 {#insert-busuanzi-statistics}
 
 > [不蒜子统计](http://ibruce.info/2015/04/04/busuanzi/)

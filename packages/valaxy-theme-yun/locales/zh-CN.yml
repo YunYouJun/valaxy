@@ -35,6 +35,8 @@ theme:
   postStatusTop: 置顶
   postStatusHide: 隐藏文章
   postStatusHideIndex: 首页隐藏
+  commentPlaceholder: 评论区将在滚动至此处时加载
+  loadComments: 立即加载评论
 
 not_found:
   title: 页面不存在

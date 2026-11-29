@@ -5,10 +5,20 @@ import { commentCount, init, pageviewCount } from '@waline/client'
 import walineStyleUrl from '@waline/client/waline.css?url'
 
 import { useAppStore } from 'valaxy'
-import { computed, onMounted, onUnmounted, useTemplateRef, watch } from 'vue'
+import { computed, getCurrentInstance, nextTick, onMounted, onUnmounted, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useRoute } from 'vue-router'
+import {
+  bindWalineAppVisitScope,
+  normalizeWalineServerURL,
+  reconcileWalineCommentCounters,
+  reconcileWalinePageviewCounters,
+  retainWalinePageviewVisit,
+  syncWalineMetaCounts,
+  waitForActiveWalineCommentSync,
+  waitForActiveWalinePageviewSync,
+} from '../client/meta'
 import { getEmojis } from '../utils'
 
 const props = defineProps<{
@@ -121,7 +131,8 @@ const appStore = useAppStore()
 
 const route = useRoute()
 const { locale } = useI18n()
-const path = computed(() => props.options.path || route.path.replace(/\/$/, ''))
+const routeVisitPath = computed(() => route.path.replace(/\/$/, '') || '/')
+const path = computed(() => props.options.path || routeVisitPath.value)
 type WalineEmoji = Exclude<WalineInitOptions['emoji'], boolean | undefined>
 
 const emoji = computed<WalineEmoji>(() => getEmojis(
@@ -131,7 +142,173 @@ const emoji = computed<WalineEmoji>(() => getEmojis(
 ) as WalineEmoji)
 const walineRef = useTemplateRef<HTMLElement>('waline')
 let walineInstance: ReturnType<typeof init> | undefined
+let abortPageview: (() => void) | undefined
+let abortComment: (() => void) | undefined
+let counterSyncController: AbortController | undefined
+let cleanupVisitClaim: (() => void) | undefined
+let activeVisitKey = ''
+let mountedReady = false
+let resyncVersion = 0
 let unmounted = false
+
+function releaseVisitClaim() {
+  cleanupVisitClaim?.()
+  cleanupVisitClaim = undefined
+  activeVisitKey = ''
+}
+
+const ownerApp = typeof window !== 'undefined'
+  ? bindWalineAppVisitScope(getCurrentInstance()?.appContext.app, route)
+  : undefined
+
+function ensureVisitClaimRetained(
+  serverURL: string,
+  currentPath: string,
+  currentVisitPath: string,
+  visitKey: string,
+): boolean {
+  if (activeVisitKey === visitKey && cleanupVisitClaim)
+    return true
+  const retained = retainWalinePageviewVisit(serverURL, currentPath, currentVisitPath, ownerApp)
+  if (!retained)
+    return false
+  const prevClaim = cleanupVisitClaim
+  cleanupVisitClaim = retained
+  activeVisitKey = visitKey
+  prevClaim?.()
+  return true
+}
+
+function retainCurrentVisitClaim() {
+  if (typeof window === 'undefined' || unmounted)
+    return
+  const { pageview, serverURL } = props.options
+  const normalizedServerURL = serverURL ? normalizeWalineServerURL(serverURL) : ''
+  if (!normalizedServerURL || !pageview)
+    return
+  const currentPath = path.value
+  const currentVisitPath = routeVisitPath.value
+  const visitKey = `${normalizedServerURL}|${currentVisitPath}|${currentPath}`
+  ensureVisitClaimRetained(normalizedServerURL, currentPath, currentVisitPath, visitKey)
+}
+
+retainCurrentVisitClaim()
+
+function detachVisitClaimSelector(serverURL: string, currentPath: string, currentVisitPath: string) {
+  if (!cleanupVisitClaim)
+    return
+  const prevClaim = cleanupVisitClaim
+  cleanupVisitClaim = undefined
+  try {
+    // Detach stale fallback selectors synchronously on option changes while retaining visit ownership.
+    cleanupVisitClaim = retainWalinePageviewVisit(serverURL, currentPath, currentVisitPath, ownerApp)
+    if (!cleanupVisitClaim)
+      activeVisitKey = ''
+  }
+  finally {
+    prevClaim()
+  }
+}
+
+function stopCounterSync() {
+  resyncVersion += 1
+  counterSyncController?.abort()
+  counterSyncController = undefined
+  abortPageview?.()
+  abortPageview = undefined
+  abortComment?.()
+  abortComment = undefined
+}
+
+function syncCounters() {
+  stopCounterSync()
+  if (unmounted)
+    return
+
+  const { pageview, comment, serverURL } = props.options
+  const normalizedServerURL = serverURL ? normalizeWalineServerURL(serverURL) : ''
+  if (!normalizedServerURL || (!pageview && !comment))
+    return
+
+  const controller = new AbortController()
+  counterSyncController = controller
+  const { signal } = controller
+  const currentPath = path.value
+  const currentVisitPath = routeVisitPath.value
+  const visitKey = `${normalizedServerURL}|${currentVisitPath}|${currentPath}`
+  const pageviewSelector = typeof pageview === 'string' ? pageview : undefined
+  const commentSelector = typeof comment === 'string' ? comment : undefined
+
+  if (pageview) {
+    // Retain visit ownership immediately so an unmounting sibling header cannot tear down the shared visit claim.
+    ensureVisitClaimRetained(normalizedServerURL, currentPath, currentVisitPath, visitKey)
+    // Paint any primary/secondary counts already cached by header sync without waiting for stalled sibling requests.
+    reconcileWalinePageviewCounters(normalizedServerURL, currentPath, pageviewSelector, currentVisitPath)
+    void waitForActiveWalinePageviewSync(normalizedServerURL, currentPath, pageviewSelector, signal, currentVisitPath).then((outcome) => {
+      if (unmounted || signal.aborted || path.value !== currentPath || routeVisitPath.value !== currentVisitPath)
+        return
+      if (outcome === 'none') {
+        const prevClaim = cleanupVisitClaim
+        cleanupVisitClaim = undefined
+        activeVisitKey = visitKey
+        try {
+          cleanupVisitClaim = syncWalineMetaCounts(
+            { ...props.options, serverURL: normalizedServerURL, lang: props.options.lang || locale.value, comment: false },
+            currentPath,
+            currentVisitPath,
+            ownerApp,
+          )
+        }
+        finally {
+          prevClaim?.()
+        }
+        void waitForActiveWalinePageviewSync(normalizedServerURL, currentPath, pageviewSelector, signal, currentVisitPath).then((ownOutcome) => {
+          if (unmounted || signal.aborted || path.value !== currentPath || routeVisitPath.value !== currentVisitPath)
+            return
+          if (ownOutcome === 'aborted' || ownOutcome === 'none')
+            return
+          const allCovered = reconcileWalinePageviewCounters(normalizedServerURL, currentPath, pageviewSelector, currentVisitPath, ownOutcome === 'failed')
+          if ((ownOutcome === 'ok' || ownOutcome === 'partial' || ownOutcome === 'failed') && allCovered)
+            return
+          abortPageview = pageviewCount({
+            serverURL: normalizedServerURL,
+            path: currentPath,
+            selector: pageviewSelector,
+            update: false,
+          })
+        })
+        return
+      }
+      ensureVisitClaimRetained(normalizedServerURL, currentPath, currentVisitPath, visitKey)
+      const allCovered = reconcileWalinePageviewCounters(normalizedServerURL, currentPath, pageviewSelector, currentVisitPath, outcome === 'failed')
+      if ((outcome === 'ok' || outcome === 'partial' || outcome === 'failed') && allCovered)
+        return
+      abortPageview = pageviewCount({
+        serverURL: normalizedServerURL,
+        path: currentPath,
+        selector: pageviewSelector,
+        update: false,
+      })
+    })
+  }
+
+  if (comment) {
+    reconcileWalineCommentCounters(normalizedServerURL, currentPath, commentSelector, currentVisitPath)
+    void waitForActiveWalineCommentSync(normalizedServerURL, currentPath, commentSelector, signal, currentVisitPath).then((outcome) => {
+      if (unmounted || signal.aborted || path.value !== currentPath || routeVisitPath.value !== currentVisitPath)
+        return
+      const allCovered = outcome !== 'none'
+        && reconcileWalineCommentCounters(normalizedServerURL, currentPath, commentSelector, currentVisitPath)
+      if (outcome === 'ok' && allCovered)
+        return
+      abortComment = commentCount({
+        serverURL: normalizedServerURL,
+        path: currentPath,
+        selector: commentSelector,
+      })
+    })
+  }
+}
 
 function getWalineOptions() {
   const {
@@ -139,10 +316,12 @@ function getWalineOptions() {
     types: _types,
     comment: _comment,
     pageview: _pageview,
+    serverURL,
     ...options
   } = props.options
   return {
     ...options,
+    serverURL: serverURL ? normalizeWalineServerURL(serverURL) : serverURL,
     path: path.value,
     lang: locale.value,
     dark: appStore.isDark,
@@ -151,24 +330,15 @@ function getWalineOptions() {
 }
 
 onMounted(async () => {
+  retainCurrentVisitClaim()
   const styleReady = ensureWalineStyle()
-  const { pageview, comment } = props.options
+  // Allow sibling header metadata components mounting in the same flush to claim counter sync first.
+  await nextTick()
+  if (unmounted)
+    return
 
-  if (pageview) {
-    pageviewCount({
-      serverURL: props.options.serverURL,
-      path: path.value,
-      selector: typeof pageview === 'string' ? pageview : undefined,
-    })
-  }
-
-  if (comment) {
-    commentCount({
-      serverURL: props.options.serverURL,
-      path: path.value,
-      selector: typeof comment === 'string' ? comment : undefined,
-    })
-  }
+  mountedReady = true
+  syncCounters()
 
   await styleReady
   if (unmounted || !walineRef.value)
@@ -181,6 +351,40 @@ onMounted(async () => {
 })
 
 watch(
+  [() => props.options.serverURL, () => props.options.pageview, () => props.options.comment, routeVisitPath, path],
+  () => {
+    if (unmounted)
+      return
+    const serverURL = props.options.serverURL
+    const normalizedServerURL = serverURL ? normalizeWalineServerURL(serverURL) : ''
+    const currentPath = path.value
+    const currentVisitPath = routeVisitPath.value
+    const nextVisitKey = normalizedServerURL
+      ? `${normalizedServerURL}|${currentVisitPath}|${currentPath}`
+      : ''
+    if (!nextVisitKey || (activeVisitKey && activeVisitKey !== nextVisitKey))
+      releaseVisitClaim()
+    else if (cleanupVisitClaim && activeVisitKey === nextVisitKey && normalizedServerURL)
+      detachVisitClaimSelector(normalizedServerURL, currentPath, currentVisitPath)
+
+    if (nextVisitKey && props.options.pageview && !cleanupVisitClaim)
+      retainCurrentVisitClaim()
+
+    if (!mountedReady)
+      return
+
+    // Detach prior selector/waiter synchronously before sibling post-flush metadata runs, then resync after DOM/claims settle.
+    stopCounterSync()
+    const version = resyncVersion
+    void nextTick().then(() => {
+      if (!unmounted && mountedReady && version === resyncVersion)
+        syncCounters()
+    })
+  },
+  { flush: 'pre' },
+)
+
+watch(
   [() => props.options, path, locale, () => appStore.isDark, emoji],
   () => walineInstance?.update(getWalineOptions()),
   { deep: true },
@@ -188,6 +392,9 @@ watch(
 
 onUnmounted(() => {
   unmounted = true
+  mountedReady = false
+  releaseVisitClaim()
+  stopCounterSync()
   walineInstance?.destroy()
 })
 </script>

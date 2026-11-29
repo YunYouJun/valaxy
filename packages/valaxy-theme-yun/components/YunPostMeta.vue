@@ -3,10 +3,14 @@ import type { Post } from 'valaxy'
 import { useSiteConfig } from 'valaxy'
 import { useI18n } from 'vue-i18n'
 
-defineProps<{
+withDefaults(defineProps<{
   // FrontMatter
   frontmatter: Post
-}>()
+  inCard?: boolean
+  syncWaline?: boolean
+}>(), {
+  syncWaline: true,
+})
 
 const { t } = useI18n()
 
@@ -51,7 +55,7 @@ const siteConfig = useSiteConfig()
         </span>
       </div>
 
-      <YunWalineMeta />
+      <YunWalineMeta :sync="!inCard && syncWaline && siteConfig.comment.enable && frontmatter.comment !== false" />
 
       <ValaxyOpenInEditor />
     </div>
