@@ -2233,11 +2233,12 @@ describe('lazy-components', () => {
     expect(watchedAdds.includes(extSiblingDir)).toBe(true)
     expect(watchedAdds.includes(extAltRoot)).toBe(true)
     expect(watchedAdds.some(p => p.includes('(alpha|beta)'))).toBe(false)
-    await new Promise<void>((resolve) => {
-      const done = () => resolve()
-      extServer.watcher.once('ready', done)
-      setTimeout(done, 500)
-    })
+    await vi.waitFor(() => {
+      const watchedKeys = new Set(Object.keys(extServer.watcher.getWatched()).map(key => key.replace(/\\/g, '/')))
+      expect(watchedKeys.has(extSiblingDir.replace(/\\/g, '/'))).toBe(true)
+      expect(watchedKeys.has(extAltGroupDir.replace(/\\/g, '/'))).toBe(true)
+    }, { timeout: 5000 })
+    await new Promise(resolve => setTimeout(resolve, 150))
 
     const firstExtWidget = await writeComponent(extSiblingDir, 'FirstExternalWidget.vue', '<template><div class="ext-widget" /></template>')
     const altExtWidget = await writeComponent(extAltGroupDir, 'AltGroupWidget.vue', '<template><div class="alt-widget" /></template>')
