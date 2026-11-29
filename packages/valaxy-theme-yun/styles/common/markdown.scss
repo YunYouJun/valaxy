@@ -17,9 +17,9 @@
 
 .markdown-body {
   --va-md-line-height: var(--yun-prose-line-height, 1.8);
-  --va-md-heading-font-family: var(--yun-prose-heading-font-family, var(--va-font-serif));
+  --va-md-heading-font-family: var(--yun-prose-heading-font-family, var(--va-font-sans));
   --va-md-subheading-font-family: var(--yun-prose-subheading-font-family, var(--va-font-sans));
-  --va-md-heading-font-weight: var(--yun-prose-heading-font-weight, 600);
+  --va-md-heading-font-weight: var(--yun-prose-heading-font-weight, 700);
   --va-md-subheading-font-weight: var(--yun-prose-subheading-font-weight, 600);
   --va-md-heading-scroll-margin-top: calc(var(--yun-nav-height, 50px) + 1.5rem);
   --va-md-table-row-hover-bg: var(--yun-action-btn-hover-bg);
@@ -216,20 +216,54 @@
   }
 }
 
+:where(.markdown-body) {
+  p {
+    margin-block: 1.05rem;
+  }
+
+  h1,
+  h2 {
+    border-bottom-color: var(--va-md-heading-border-color, var(--yun-surface-line));
+    letter-spacing: -0.01em;
+  }
+
+  h2 {
+    margin: 2.4rem 0 0.9rem;
+  }
+
+  :is(h1, h2, h3, h4, h5, h6) {
+    strong,
+    b {
+      font-weight: inherit;
+    }
+  }
+}
+
 [data-yun-prose='editorial'] {
   .markdown-body {
-    --va-md-line-height: var(--yun-prose-line-height, 1.92);
+    --va-md-line-height: var(--yun-prose-line-height, 1.9);
     --va-md-heading-font-family: var(--yun-prose-heading-font-family, var(--va-font-serif));
     --va-md-subheading-font-family: var(--yun-prose-subheading-font-family, var(--va-font-serif));
+    --va-md-heading-font-weight: var(--yun-prose-heading-font-weight, 700);
+    --va-md-subheading-font-weight: var(--yun-prose-subheading-font-weight, 700);
     --va-md-blockquote-color: var(--va-c-text-1);
+  }
+}
 
-    p {
-      margin-block: 1.15rem;
-    }
+:where([data-yun-prose='editorial'] .markdown-body) {
+  h1,
+  h2 {
+    border-bottom: 0;
+    padding-bottom: 0;
+    letter-spacing: normal;
+  }
 
-    blockquote {
-      font-family: var(--va-font-serif);
-    }
+  p {
+    margin-block: 1.15rem;
+  }
+
+  blockquote {
+    font-family: var(--va-font-serif);
   }
 }
 
@@ -244,13 +278,15 @@
     --va-md-heading-font-family: var(--yun-prose-heading-font-family, var(--va-font-sans));
     --va-md-heading-font-weight: var(--yun-prose-heading-font-weight, 700);
     --va-md-subheading-font-family: var(--yun-prose-subheading-font-family, var(--va-font-sans));
+  }
+}
 
-    h2 {
-      margin: 1.85rem 0 0.75rem;
-    }
+:where([data-yun-prose='technical'] .markdown-body) {
+  h2 {
+    margin: 1.85rem 0 0.75rem;
+  }
 
-    h3 {
-      margin: 1.45rem 0 0.6rem;
-    }
+  h3 {
+    margin: 1.45rem 0 0.6rem;
   }
 }

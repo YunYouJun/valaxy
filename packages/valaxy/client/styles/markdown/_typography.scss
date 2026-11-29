@@ -91,6 +91,13 @@
     font-weight: 600;
   }
 
+  :is(h1, h2, h3, h4, h5, h6) {
+    strong,
+    b {
+      font-weight: inherit;
+    }
+  }
+
   del,
   s {
     color: var(--va-md-text-muted, var(--va-c-text-2));

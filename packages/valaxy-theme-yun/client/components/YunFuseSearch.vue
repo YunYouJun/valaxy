@@ -323,7 +323,7 @@ function excerpt(text: string = '') {
     background: transparent;
     color: inherit;
     font-family: var(--va-font-serif, serif);
-    font-weight: 500;
+    font-weight: 700;
     font-size: clamp(26px, 3vw, 36px);
     line-height: 1.5;
     text-align: center;
@@ -397,7 +397,7 @@ function excerpt(text: string = '') {
 .yun-search-result-title {
   font-family: var(--va-font-serif, serif);
   font-size: 22px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.5;
 }
 

@@ -28,7 +28,7 @@ defineProps<{
   box-shadow: 0 2px 10px -4px rgb(20 35 60 / 0.06);
   font-family: var(--va-font-serif);
   font-size: 0.9375rem;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.6;
   text-align: center;
 }

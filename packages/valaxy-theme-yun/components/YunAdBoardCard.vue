@@ -141,7 +141,7 @@ html.dark .yun-ad-board-card {
   color: var(--va-c-text);
   font-family: var(--va-font-serif);
   font-size: 0.9375rem;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.5;
   text-decoration: none;
 }
