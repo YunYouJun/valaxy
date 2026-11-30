@@ -5,8 +5,10 @@ import { useRoute } from 'vue-router'
 
 withDefaults(defineProps<{
   syncWaline?: boolean
+  syncTwikoo?: boolean
 }>(), {
   syncWaline: true,
+  syncTwikoo: true,
 })
 
 const frontmatter = useFrontmatter()
@@ -17,7 +19,7 @@ const postCollections = usePostCollections(computed(() => route.path))
 </script>
 
 <template>
-  <YunPostMeta :frontmatter="frontmatter" :sync-waline="syncWaline" />
+  <YunPostMeta :frontmatter="frontmatter" :sync-waline="syncWaline" :sync-twikoo="syncTwikoo" />
 
   <template v-if="!isCollectionRoute && postCollections.length">
     <YunCollectionNav

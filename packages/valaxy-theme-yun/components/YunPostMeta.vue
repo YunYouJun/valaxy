@@ -8,8 +8,10 @@ withDefaults(defineProps<{
   frontmatter: Post
   inCard?: boolean
   syncWaline?: boolean
+  syncTwikoo?: boolean
 }>(), {
   syncWaline: true,
+  syncTwikoo: true,
 })
 
 const { t } = useI18n()
@@ -56,6 +58,7 @@ const siteConfig = useSiteConfig()
       </div>
 
       <YunWalineMeta :sync="!inCard && syncWaline && siteConfig.comment.enable && frontmatter.comment !== false" />
+      <YunTwikooMeta v-if="!inCard && syncTwikoo && siteConfig.comment.enable && frontmatter.comment !== false" />
 
       <ValaxyOpenInEditor />
     </div>

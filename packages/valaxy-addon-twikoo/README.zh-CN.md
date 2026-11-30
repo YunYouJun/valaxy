@@ -50,3 +50,25 @@ useTwikooWithOptions()
   <div id="tcomment" w="full" />
 </template>
 ```
+
+## 文章阅读量
+
+Twikoo 自带文章访问量计数。开启 `visitors` 后，`valaxy-theme-yun` 会在文章元信息中显示阅读量（对应 Waline 的 `pageview`），并在页面加载时同步，无需等待评论区加载。
+
+```ts
+addonTwikoo({
+  envId: 'https://your-twikoo-url',
+  visitors: true,
+})
+```
+
+- `visitors` 默认为 `false`。
+- 计数使用 Twikoo 的 `getVisitorsCount` 接口，需要 Twikoo `>= 2.0.17`（插件默认加载 `latest`）。
+- 本地预览（`localhost`、`127.0.0.1` 等）不计数，与 Twikoo 的 `#twikoo_visitors` 行为一致。
+- 不要再手动添加 `<span id="twikoo_visitors">`，否则同一次访问会被重复计数。
+- 其他主题可以调用 `useTwikooVisitors` 自行展示：
+
+```ts
+const options = useAddonTwikoo()
+const count = useTwikooVisitors(computed(() => options.value?.options))
+```

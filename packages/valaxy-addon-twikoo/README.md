@@ -50,3 +50,25 @@ useTwikooWithOptions()
   <div id="tcomment" w="full" />
 </template>
 ```
+
+## Post visitors
+
+Twikoo tracks article visitors itself. With `visitors` enabled, `valaxy-theme-yun` shows the count in the post metadata (the equivalent of Waline's `pageview`) and syncs it on page load, without waiting for the comment widget.
+
+```ts
+addonTwikoo({
+  envId: 'https://your-twikoo-url',
+  visitors: true,
+})
+```
+
+- `visitors` defaults to `false`.
+- The count uses Twikoo's `getVisitorsCount` API and requires Twikoo `>= 2.0.17` (the addon loads `latest` by default).
+- Local previews (`localhost`, `127.0.0.1`, ...) are not counted, the same as Twikoo's `#twikoo_visitors`.
+- Do not add a manual `<span id="twikoo_visitors">`, or a single visit is counted twice.
+- Other themes can read the count with `useTwikooVisitors`:
+
+```ts
+const options = useAddonTwikoo()
+const count = useTwikooVisitors(computed(() => options.value?.options))
+```

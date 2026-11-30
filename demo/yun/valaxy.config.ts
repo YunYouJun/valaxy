@@ -118,6 +118,7 @@ export default defineValaxyConfig<ThemeConfig>({
 
     // addonTwikoo({
     //   envId: 'https://twikoo.vercel.app',
+    //   visitors: true,
     // }),
 
     addonLightGallery(),
