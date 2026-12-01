@@ -113,6 +113,13 @@ onBeforeUnmount(() => {
   }
 }
 
+// Mobile / touch WebViews (e.g. Android, Mobile QQ) suffer full-layer software repaints with fixed backgrounds.
+@media (width <= 768px), (hover: none) and (pointer: coarse) {
+  .yun-bg {
+    background-attachment: scroll;
+  }
+}
+
 @keyframes bg-fade-in {
   from {
     opacity: 0;

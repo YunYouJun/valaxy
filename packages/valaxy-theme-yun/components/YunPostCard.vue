@@ -35,7 +35,7 @@ const hasCategories = computed(() => Boolean(resolveCategoryPath(props.post.cate
 const hasTags = computed(() => Boolean(props.post.tags?.length))
 const hasActions = computed(() => hasCategories.value || postCollections.value.length > 0 || hasTags.value)
 
-const gradientClasses = ref('bg-gradient-to-r gradient-text from-$va-c-primary to-$va-c-primary-lighter dark:from-$va-c-link dark:to-$va-c-primary-lighter')
+const gradientClasses = ref('bg-gradient-to-r gradient-text from-$va-c-primary-dark to-$va-c-primary dark:from-$va-c-link dark:to-$va-c-primary-lighter')
 const postTitleClass = computed(() => {
   if (color.value) {
     return ''
@@ -64,13 +64,13 @@ const postTitleClass = computed(() => {
 
         <div class="post-card-body flex flex-col items-center relative" :class="hasCover && 'post-card-body-with-cover'" w="full">
           <AppLink class="post-title-link" :to="post.path || ''" m="t-3" :class="postTitleClass" tabindex="-1">
-            <div class="post-card-title flex-center title text-2xl" text="center" font="serif semibold">
+            <div class="post-card-title flex-center title text-2xl" text="center" font="serif bold">
               <div v-if="post.type" class="inline-flex" m="r-1" :class="icon" />
               <span :data-yun-vt-post-path="normalizeTransitionPath(post.path)">{{ $tO(post.title) }}</span>
             </div>
           </AppLink>
 
-          <YunPostMeta :frontmatter="post" />
+          <YunPostMeta :frontmatter="post" in-card />
 
           <div class="post-card-excerpt" flex="~ grow col" w="full" justify="center" items="center">
             <div v-if="post.excerpt_type === 'text'" py="1" />

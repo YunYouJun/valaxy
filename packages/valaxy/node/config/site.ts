@@ -64,6 +64,7 @@ export const defaultSiteConfig: SiteConfig = {
 
   comment: {
     enable: false,
+    lazy: false,
   },
 
   excerpt: {

@@ -47,7 +47,7 @@ export default defineValaxyConfig<ThemeConfig>({
 
 ## Serif Font {#serif-font}
 
-`themeConfig.serifFont` controls when Yun requests its Noto Serif SC stylesheet from Google Fonts:
+`themeConfig.serifFont` controls when Yun requests its serif stylesheet (`Source Serif 4` + `Noto Serif SC` `700`/`900`) from Google Fonts:
 
 - `'all'` (default): Load it after the page finishes loading.
 - `'except-home'`: Skip it on the home layout. Use this if the home page uses system fonts or a local subset.

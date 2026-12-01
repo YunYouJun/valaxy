@@ -26,7 +26,7 @@ const route = useRoute()
       :is="props.level === 2 ? 'h2' : 'h1'"
       :id="titleId"
       class="post-title flex-center" p="2" text="center"
-      font="serif semibold"
+      font="serif bold"
       :style="`color:${color}`"
       :class="pageTitleClass"
     >

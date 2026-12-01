@@ -69,7 +69,12 @@ test.describe('Markdown: Typography & Theme Yun Decoupling', () => {
         }
 
         card.setAttribute('data-yun-prose', 'editorial')
-        const editorialH3Font = getComputedStyle(h3).fontFamily
+        const editorialHeading = {
+          h2: getComputedStyle(h2).fontFamily,
+          h2Weight: getComputedStyle(h2).fontWeight,
+          h3: getComputedStyle(h3).fontFamily,
+          h3Weight: getComputedStyle(h3).fontWeight,
+        }
         card.setAttribute('data-yun-prose', 'technical')
         const technicalHeading = {
           postTitle: getComputedStyle(postTitle).fontFamily,
@@ -79,22 +84,26 @@ test.describe('Markdown: Typography & Theme Yun Decoupling', () => {
         }
         card.removeAttribute('data-yun-prose')
 
-        return { ...base, editorialH3Font, technicalHeading }
+        return { ...base, editorialHeading, technicalHeading }
       })
 
-      expect(typography.serif.indexOf('Newsreader')).toBeGreaterThanOrEqual(0)
-      expect(typography.serif.indexOf('Noto Serif SC')).toBeGreaterThan(typography.serif.indexOf('Newsreader'))
+      expect(typography.serif.indexOf('Source Serif 4')).toBeGreaterThanOrEqual(0)
+      expect(typography.serif.indexOf('Noto Serif SC')).toBeGreaterThan(typography.serif.indexOf('Source Serif 4'))
+      expect(typography.serif).not.toContain('SimSun')
       expect(typography.postTitle.fontSize).toBeGreaterThan(typography.h2.fontSize)
       expect(typography.h2.fontSize).toBeGreaterThan(typography.h3.fontSize)
       expect(typography.h3.fontSize).toBeGreaterThan(typography.h4.fontSize)
 
       expect(typography.postTitle.fontFamily).toBe(typography.serif)
-      expect(typography.postTitle.fontWeight).toBe('600')
-      expect(typography.h2.fontFamily).toBe(typography.serif)
-      expect(typography.h2.fontWeight).toBe('600')
+      expect(typography.postTitle.fontWeight).toBe('700')
+      expect(typography.h2.fontFamily).toBe(typography.sans)
+      expect(typography.h2.fontWeight).toBe('700')
       expect(typography.h3.fontFamily).toBe(typography.sans)
       expect(typography.h3.fontWeight).toBe('600')
-      expect(typography.editorialH3Font).toBe(typography.serif)
+      expect(typography.editorialHeading.h2).toBe(typography.serif)
+      expect(typography.editorialHeading.h2Weight).toBe('700')
+      expect(typography.editorialHeading.h3).toBe(typography.serif)
+      expect(typography.editorialHeading.h3Weight).toBe('700')
       expect(typography.technicalHeading.postTitle).toBe(typography.sans)
       expect(typography.technicalHeading.postTitleWeight).toBe('700')
       expect(typography.technicalHeading.h2).toBe(typography.sans)
@@ -171,14 +180,80 @@ test.describe('Markdown: Typography & Theme Yun Decoupling', () => {
         const editorialQuoteFont = getComputedStyle(quote).fontFamily
         card.removeAttribute('data-yun-prose')
 
+        // Regression checks: heading strong weight, inherited heading border override, utility m-0, and loose list p
+        const h2WithStrong = document.createElement('h2')
+        const headingStrong = document.createElement('strong')
+        headingStrong.textContent = 'Bold inside heading'
+        h2WithStrong.append('Install ', headingStrong)
+
+        const utilityH2 = document.createElement('h2')
+        utilityH2.className = 'm-0'
+        utilityH2.textContent = 'Utility heading'
+
+        const utilityP = document.createElement('p')
+        utilityP.className = 'm-0'
+        utilityP.textContent = 'Utility paragraph'
+
+        const looseList = document.createElement('ul')
+        const looseLi = document.createElement('li')
+        const looseFirstP = document.createElement('p')
+        looseFirstP.textContent = 'First'
+        const looseSecondP = document.createElement('p')
+        looseSecondP.textContent = 'Second'
+        looseLi.append(looseFirstP, looseSecondP)
+        looseList.appendChild(looseLi)
+
+        body.append(h2WithStrong, utilityH2, utilityP, looseList)
+
+        const headingStrongWeight = getComputedStyle(headingStrong).fontWeight
+        card.style.setProperty('--va-md-heading-border-color', 'rgb(220, 38, 38)')
+        const inheritedHeadingBorderColor = getComputedStyle(h2WithStrong).borderBottomColor
+        card.style.removeProperty('--va-md-heading-border-color')
+
+        const utilityH2MarginTop = getComputedStyle(utilityH2).marginTop
+        const utilityPMarginTop = getComputedStyle(utilityP).marginTop
+        const looseListFirstPMarginTop = getComputedStyle(looseFirstP).marginTop
+
+        card.setAttribute('data-yun-prose', 'editorial')
+        const editorialUtilityPMarginTop = getComputedStyle(utilityP).marginTop
+        const editorialLooseFirstPMarginTop = getComputedStyle(looseFirstP).marginTop
+
+        card.setAttribute('data-yun-prose', 'technical')
+        const technicalUtilityH2MarginTop = getComputedStyle(utilityH2).marginTop
+        card.removeAttribute('data-yun-prose')
+
+        h2WithStrong.remove()
+        utilityH2.remove()
+        utilityP.remove()
+        looseList.remove()
         kbd.remove()
         del.remove()
         quote.remove()
-        return { ...baseResult, scopedLinkColor, editorialQuoteFont }
+        return {
+          ...baseResult,
+          scopedLinkColor,
+          editorialQuoteFont,
+          headingStrongWeight,
+          inheritedHeadingBorderColor,
+          utilityH2MarginTop,
+          utilityPMarginTop,
+          looseListFirstPMarginTop,
+          editorialUtilityPMarginTop,
+          editorialLooseFirstPMarginTop,
+          technicalUtilityH2MarginTop,
+        }
       })
 
       expect(proseCheck.strong.fontFamily).toBe(proseCheck.sans)
       expect(proseCheck.strong.fontWeight).toBe('600')
+      expect(proseCheck.headingStrongWeight).toBe('700')
+      expect(proseCheck.inheritedHeadingBorderColor).toBe('rgb(220, 38, 38)')
+      expect(proseCheck.utilityH2MarginTop).toBe('0px')
+      expect(proseCheck.utilityPMarginTop).toBe('0px')
+      expect(proseCheck.looseListFirstPMarginTop).toBe('0px')
+      expect(proseCheck.editorialUtilityPMarginTop).toBe('0px')
+      expect(proseCheck.editorialLooseFirstPMarginTop).toBe('0px')
+      expect(proseCheck.technicalUtilityH2MarginTop).toBe('0px')
       expect(proseCheck.inlineCodeFamily).toBe(proseCheck.mono)
       expect(proseCheck.preCodeFamily).toBe(proseCheck.mono)
       expect(proseCheck.lineNumbersFamily).toBe(proseCheck.mono)

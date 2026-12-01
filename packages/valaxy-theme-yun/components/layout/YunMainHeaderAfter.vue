@@ -3,6 +3,14 @@ import { useFrontmatter, usePostCollections } from 'valaxy'
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 
+withDefaults(defineProps<{
+  syncWaline?: boolean
+  syncTwikoo?: boolean
+}>(), {
+  syncWaline: true,
+  syncTwikoo: true,
+})
+
 const frontmatter = useFrontmatter()
 const route = useRoute()
 
@@ -11,7 +19,7 @@ const postCollections = usePostCollections(computed(() => route.path))
 </script>
 
 <template>
-  <YunPostMeta :frontmatter="frontmatter" />
+  <YunPostMeta :frontmatter="frontmatter" :sync-waline="syncWaline" :sync-twikoo="syncTwikoo" />
 
   <template v-if="!isCollectionRoute && postCollections.length">
     <YunCollectionNav

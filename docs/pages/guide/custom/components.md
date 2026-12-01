@@ -101,6 +101,40 @@ export default defineValaxyConfig({
 })
 ```
 
+### Lazy Components
+
+Any auto-registered `.vue` component can be used with a `Lazy` prefix (for example, `<MyChart />` -> `<LazyMyChart />`). Valaxy generates an on-demand wrapper that splits the target component into its own chunk and defers loading until it approaches the viewport (or is activated manually). If you define an explicit `LazyMyChart.vue` component file, your explicit component takes precedence over the generated wrapper.
+
+All standard props, attributes, and non-placeholder slots are forwarded to the resolved component. The wrapper also accepts optional `lazy-*` props:
+
+- `lazy-min-height`: Minimum CSS height reserved before the component loads to avoid layout shift.
+- `lazy-root-margin`: `IntersectionObserver` root margin (default `'600px 0px'`).
+- `lazy-eager`: Load immediately on mount instead of waiting for viewport intersection.
+- `lazy-label`: Accessible label displayed in the cold placeholder.
+- `lazy-inline`: Render an inline `<span>` placeholder/trigger instead of a block card.
+
+You can provide a custom `#placeholder` slot receiving `{ activate, status }`:
+
+```vue
+<template>
+  <LazyMyChart lazy-min-height="240px" lazy-label="Traffic Chart" :data="chartData">
+    <template #placeholder="{ activate, status }">
+      <p>Interactive chart ({{ status }})</p>
+      <button type="button" @click="activate">
+        Load now
+      </button>
+    </template>
+  </LazyMyChart>
+</template>
+```
+
+#### SSR and Print Behavior
+
+- **SSR / SSG**: Before hydration and intersection, `<Lazy* />` renders its lightweight placeholder (`#placeholder` if provided, or the default load card / inline trigger), keeping the target component's JS chunk out of the initial payload (and deferring its CSS chunk as well when Vite `build.cssCodeSplit` is enabled; by default Valaxy sets `vite.build.cssCodeSplit: false` to bundle styles into a single CSS file).
+- **Activation**: Loading triggers automatically via `IntersectionObserver`, manually on click/keyboard (`Enter`/`Space`), or on `beforeprint`.
+- **Print (`@media print`)**: Unloaded `min-height` reservations collapse; bare unloaded placeholders are hidden; `#placeholder` slots hide the built-in header and placeholder `<button>` controls so their static content prints cleanly; static text inside the default slot renders as a print-only fallback; and `lazy-inline` content remains visible inline.
+- **HTML structure**: Each `<Lazy* />` renders a `<div>` wrapper (or `<span>` when `lazy-inline` is set). Do not place `<Lazy* />` directly inside structurally restricted HTML containers such as `<table>`, `<tbody>`, `<thead>`, `<tr>`, `<ul>`, or `<ol>`; wrap the outer table or list component instead.
+
 ### Insert Busuanzi Statistics
 
 > [Busuanzi Statistics](http://ibruce.info/2015/04/04/busuanzi/)

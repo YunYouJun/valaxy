@@ -68,7 +68,7 @@ const nextTitle = useLocaleTitle(next)
   color: var(--va-c-text);
   font-family: var(--va-font-serif);
   font-size: 0.9375rem;
-  font-weight: 600;
+  font-weight: 700;
   text-decoration: none;
   transition:
     transform 200ms var(--yun-ease-in-out),

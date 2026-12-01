@@ -8,10 +8,11 @@ upstream license. Other runtime dependencies remain explicit in Valaxy's manifes
 
 Changes relative to the recorded distributions:
 
-- `unplugin-vue-components@32.1.0`: sort component paths by the configured glob
-  priority when rebuilding the registry. This preserves core → theme → addon →
-  user overrides after initial discovery and file additions/removals, independent
-  of filesystem traversal order. The included utility chunk is unchanged.
+- `unplugin-vue-components@32.1.0`:
+  - sort component paths by the configured glob priority when rebuilding the registry. This preserves core → theme → addon → user overrides after initial discovery and file additions/removals, independent of filesystem traversal order.
+  - prioritize `componentNameMap` over `componentCustomMap` in declaration generation, prune overridden keys when scanning, honor `globsExclude` in dev/build watchers, use a string-, comment-, and brace-aware declaration parser in `parseDeclaration()` (preserving quoted URLs with `//` or `{}`, quoted keys with `:`, and same-line `;`-delimited entries), and allow pruning stale custom resolver declarations on both HMR updates and cold startup so explicit filesystem SFCs cleanly supersede resolver entries in `components.d.ts` and deleted targets do not leave dangling declarations.
+  - expose `api.getComponentNameMap()`, `api.getOptions()`, `api.matchesComponentGlob()`, `api.getComponentUsageMap()`, `api.getComponentCustomMap()`, `api.removeCustomComponents()`, and `api.addDeclarationPruner()` for Valaxy's lazy component integration.
+  The included utility chunk is unchanged.
 
 `index.mjs`/`index.d.mts` adapters select the Vite entry and provide ESM types.
 The upstream formatting is retained to keep these changes reviewable.
