@@ -67,7 +67,7 @@ addonTwikoo({
 - Yun 在启用评论的文章页统计阅读量，支持评论懒加载。文章设置 `comment: false` 或全站关闭评论时会跳过计数。
 - 本地预览（`localhost`、`127.0.0.1` 等）不计数，与 Twikoo 的 `#twikoo_visitors` 行为一致。
 - 不要再手动添加 `<span id="twikoo_visitors">`，否则同一次访问会被重复计数。
-- 其他主题可以调用 `useTwikooVisitors` 自行展示：
+- 使用 Yun 1.6.3 或更早版本、自定义主题时，可在文章元信息组件中调用 `useTwikooVisitors` 显示阅读量。
 
 ```ts
 const options = useAddonTwikoo()

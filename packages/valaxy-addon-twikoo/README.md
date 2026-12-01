@@ -67,7 +67,7 @@ addonTwikoo({
 - Yun counts visits on post pages with comments enabled, including when comments are lazy-loaded. Setting `comment: false` on a post or disabling site comments skips its counter.
 - Local previews (`localhost`, `127.0.0.1`, ...) are not counted, the same as Twikoo's `#twikoo_visitors`.
 - Do not add a manual `<span id="twikoo_visitors">`, or a single visit is counted twice.
-- Other themes can read the count with `useTwikooVisitors`:
+- With Yun 1.6.3 or earlier, or with a custom theme, call `useTwikooVisitors` in your post metadata component to display the count.
 
 ```ts
 const options = useAddonTwikoo()
