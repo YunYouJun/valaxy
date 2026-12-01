@@ -254,4 +254,16 @@ export const addons = [
     },
     tags: ['comment', 'giscus'],
   },
+  {
+    name: 'valaxy-addon-simple-cloud-music',
+    author: 'timcoumu',
+    icon: 'i-ri-music-2-line',
+    repo: 'https://github.com/timcoumu/valaxy-addon-simple-cloud-music',
+    kind: 'community',
+    description: {
+      'en': 'A collapsible music player based on NetEase’s official iframe, pinned to the page corner, with no self-hosted backend required.',
+      'zh-CN': '一款基于网易云官方 iframe、固定在页面角落且可收起的音乐播放器，无需自建后端。',
+    },
+    tags: ['music', 'player'],
+  },
 ] satisfies readonly AddonCatalogEntry[]
