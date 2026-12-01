@@ -29,7 +29,7 @@ const hasMenu = computed(() => hasYunDocsSidebarNavigation(
     <RouterView v-slot="{ Component }">
       <component :is="Component">
         <template #main-header-after>
-          <YunMainHeaderAfter :sync-waline="false" />
+          <YunMainHeaderAfter :sync-waline="false" :sync-twikoo="false" />
         </template>
 
         <template #main-content-after>
