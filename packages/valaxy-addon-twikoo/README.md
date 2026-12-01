@@ -63,7 +63,8 @@ addonTwikoo({
 ```
 
 - `visitors` defaults to `false`.
-- The count uses Twikoo's `getVisitorsCount` API and requires Twikoo `>= 2.0.17` (the addon loads `latest` by default).
+- The count uses Twikoo's `getVisitorsCount` API. The addon loads `latest` by default.
+- Yun counts visits on post pages with comments enabled, including when comments are lazy-loaded. Setting `comment: false` on a post or disabling site comments skips its counter.
 - Local previews (`localhost`, `127.0.0.1`, ...) are not counted, the same as Twikoo's `#twikoo_visitors`.
 - Do not add a manual `<span id="twikoo_visitors">`, or a single visit is counted twice.
 - Other themes can read the count with `useTwikooVisitors`:

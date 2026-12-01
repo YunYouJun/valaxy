@@ -1,205 +1,126 @@
 import type { ComputedRef } from 'vue'
+import type { Router } from 'vue-router'
 import type { TwikooOptions } from '../types'
-import { isClient } from '@vueuse/core'
-import { useSiteConfig } from 'valaxy'
-import {
-  computed,
-  getCurrentInstance,
-  getCurrentScope,
-  onMounted,
-  onScopeDispose,
-  onUnmounted,
-  ref,
-  watch,
-} from 'vue'
-import { useRoute } from 'vue-router'
+import { isClient, useMounted } from '@vueuse/core'
+import { useFrontmatter, usePostTitle, useSiteConfig } from 'valaxy'
+import { computed, shallowRef, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { loadTwikooScript } from './script'
 
-/**
- * The public API of the Twikoo script (`window.twikoo`).
- */
-export interface TwikooScript {
-  init?: (options: Record<string, any>) => unknown
-  getVisitorsCount?: (options: Record<string, any>) => Promise<Record<string, any> | undefined>
+export type { TwikooScript } from './script'
+export { loadTwikooScript }
+
+export function isTwikooLocalHost(hostname: string = isClient ? window.location.hostname : '') {
+  return ['localhost', '127.0.0.1', '0.0.0.0', '[::1]', '::1'].includes(hostname)
 }
 
-/** Twikoo does not count local previews, keep the same list as its client. */
-const LOCAL_HOSTNAMES = ['localhost', '127.0.0.1', '0.0.0.0', '::1']
+type VisitRequests = Map<string, Promise<number | undefined>>
+const routerVisits = new WeakMap<Router, VisitRequests>()
 
-/**
- * Whether the current site is previewed on a local host.
- */
-export function isTwikooLocalHost(hostname: string = isClient ? window.location.hostname : ''): boolean {
-  return LOCAL_HOSTNAMES.includes(hostname)
+function currentVisit(router: Router): VisitRequests {
+  let visit = routerVisits.get(router)
+  if (!visit) {
+    visit = new Map()
+    routerVisits.set(router, visit)
+    // Follow navigation even when the destination has no counter component.
+    router.afterEach((to, from, failure) => {
+      if (!failure && to.path !== from.path)
+        routerVisits.set(router, new Map())
+    })
+  }
+  return visit
 }
 
-function getTwikooScript(): TwikooScript | undefined {
-  return isClient ? (window as unknown as { twikoo?: TwikooScript }).twikoo : undefined
+function snapshotPath(path: string) {
+  switch (path) {
+    case 'location.pathname':
+    case 'window.location.pathname':
+      return window.location.pathname
+    case 'location.href':
+    case 'window.location.href':
+      return window.location.href
+    default:
+      return path
+  }
 }
 
-const scriptLoaders = new Map<string, Promise<TwikooScript | undefined>>()
-
-/**
- * Load the Twikoo script once per `src` and resolve the global Twikoo API.
- *
- * The script tag is kept in the document, so the comment component
- * (`useTwikoo`) reuses it when it mounts later (e.g. lazily).
- */
-export function loadTwikooScript(src: string): Promise<TwikooScript | undefined> {
-  if (!isClient)
-    return Promise.resolve(undefined)
-
-  const loaded = getTwikooScript()
-  if (loaded)
-    return Promise.resolve(loaded)
-
-  const pending = scriptLoaders.get(src)
-  if (pending)
-    return pending
-
-  const loading = new Promise<TwikooScript | undefined>((resolve) => {
-    const existing = [...document.scripts].find(script => script.getAttribute('src') === src)
-    const script = existing ?? document.createElement('script')
-    const created = !existing
-
-    // Declared as functions so `settle` can reference `fail` (and vice versa).
-    function settle() {
-      script.removeEventListener('load', settle)
-      script.removeEventListener('error', fail)
-      resolve(getTwikooScript())
-    }
-    function fail() {
-      script.removeEventListener('load', settle)
-      script.removeEventListener('error', fail)
-      // Drop the failed request so the next mount (or the comment component) can retry.
-      scriptLoaders.delete(src)
-      if (created)
-        script.remove()
-      resolve(undefined)
-    }
-    script.addEventListener('load', settle)
-    script.addEventListener('error', fail)
-
-    if (created) {
-      script.src = src
-      script.async = true
-      document.head.append(script)
-    }
-  })
-
-  scriptLoaders.set(src, loading)
-  return loading
-}
-
-/**
- * Read the visitors count of a page without mounting comments.
- *
- * Twikoo increments the counter on every `COUNTER_GET` request, so this must
- * only be called once per page visit. `getVisitorsCount` requires Twikoo
- * `>= 2.0.17` (the addon loads `latest` by default).
- */
+/** Twikoo reads and increments in the same request. Share the result for this visit. */
 export async function getTwikooVisitorsCount(
   options: TwikooOptions,
-  { path, scriptSrc }: { path: string, scriptSrc: string },
+  { path, scriptSrc, title }: { path: string, scriptSrc: string, title?: string },
+  visit: VisitRequests = new Map(),
 ): Promise<number | undefined> {
-  const twikoo = await loadTwikooScript(scriptSrc)
-  if (typeof twikoo?.getVisitorsCount !== 'function')
+  if (!isClient)
     return undefined
 
-  const counter = await twikoo.getVisitorsCount({
+  const request = {
     envId: options.envId,
     region: options.region,
-    path,
-    title: document.title,
-  })
-  const time = Number(counter?.time)
-  return Number.isFinite(time) ? time : undefined
+    funcName: options.funcName,
+    path: snapshotPath(path),
+    href: window.location.href,
+    title: title || document.title,
+  }
+  const api = await loadTwikooScript(scriptSrc)
+  if (!api?.getVisitorsCount)
+    return undefined
+
+  const key = JSON.stringify([request.envId, request.region, request.funcName, request.path])
+  let count = visit.get(key)
+  if (!count) {
+    count = api.getVisitorsCount(request).then((counter) => {
+      const time = counter?.time
+      return typeof time === 'number' && Number.isFinite(time) ? time : undefined
+    })
+    visit.set(key, count)
+  }
+  return count
 }
 
-/**
- * Reactive post visitors count (阅读量) for Twikoo.
- *
- * Enabled with the addon option `visitors: true`; disabled while previewing on
- * a local host, because Twikoo skips those visits as well.
- *
- * @example
- * ```ts
- * const options = useAddonTwikoo()
- * const count = useTwikooVisitors(computed(() => options.value?.options))
- * ```
- */
+/** Article visitors, including when the comments are lazy-loaded. */
 export function useTwikooVisitors(options: ComputedRef<TwikooOptions | undefined>, version = 'latest') {
   const siteConfig = useSiteConfig()
   const route = useRoute()
-
-  const count = ref<number>()
-  const hasInstance = !!getCurrentInstance()
-  const isMounted = ref(!hasInstance)
-  let disposed = false
-  let requestId = 0
-  let lastKey = ''
+  const router = useRouter()
+  const title = usePostTitle(useFrontmatter())
+  const mounted = useMounted()
+  const count = shallowRef<number>()
 
   const scriptSrc = computed(() => `${siteConfig.value.cdn.prefix}twikoo@${version}/dist/twikoo.all.min.js`)
-  // Use the same path as `useTwikoo`, so comments and the counter share a key.
-  const visitorsPath = computed(() => {
-    const twikooOptions = options.value
-    return twikooOptions && typeof twikooOptions.path === 'string' && twikooOptions.path
-      ? twikooOptions.path
-      : route.path
-  })
-  const enabled = computed(() => {
-    const twikooOptions = options.value
-    return Boolean(twikooOptions?.visitors && twikooOptions.envId)
+  const counterOptions = computed(() => {
+    const config = options.value
+    if (config?.visitors && config.envId) {
+      const { envId, region, funcName, path } = config
+      return { envId, region, funcName, path }
+    }
   })
 
-  async function syncVisitors() {
-    if (!isClient || disposed || !isMounted.value || !enabled.value)
-      return
-
-    const twikooOptions = options.value
-    if (!twikooOptions || isTwikooLocalHost())
-      return
-
-    const key = `${scriptSrc.value}|${visitorsPath.value}`
-    if (key !== lastKey) {
+  watch(
+    [mounted, () => route.path, scriptSrc, counterOptions],
+    async ([ready, routePath, src, config], _prev, onCleanup) => {
       count.value = undefined
-      lastKey = key
-    }
-
-    const id = ++requestId
-    try {
-      const visitors = await getTwikooVisitorsCount(twikooOptions, {
-        path: visitorsPath.value,
-        scriptSrc: scriptSrc.value,
-      })
-      if (!disposed && id === requestId && visitors !== undefined)
-        count.value = visitors
-    }
-    catch {
-      // Keep the previous value when the backend is unreachable.
-    }
-  }
-
-  const cleanupLifecycle = () => {
-    disposed = true
-    isMounted.value = false
-  }
-
-  if (hasInstance) {
-    onMounted(() => {
-      if (disposed)
+      if (!ready || !config || isTwikooLocalHost())
         return
-      isMounted.value = true
-      void syncVisitors()
-    })
-    onUnmounted(cleanupLifecycle)
-  }
-  else if (getCurrentScope()) {
-    onScopeDispose(cleanupLifecycle)
-  }
 
-  watch([enabled, visitorsPath, scriptSrc], () => {
-    void syncVisitors()
-  })
+      let active = true
+      onCleanup(() => {
+        active = false
+      })
+      try {
+        const visitors = await getTwikooVisitorsCount(config, {
+          path: config.path || routePath,
+          title: title.value,
+          scriptSrc: src,
+        }, currentVisit(router))
+        if (active)
+          count.value = visitors
+      }
+      catch {
+        // A failed counter response may already have incremented on the server.
+      }
+    },
+    { flush: 'post' },
+  )
 
   return count
 }
