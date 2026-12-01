@@ -11,7 +11,7 @@ const twikooOptions = computed(() => {
   const twikooConfig = addonTwikoo.value
   return twikooConfig && typeof twikooConfig === 'object' ? twikooConfig.options : undefined
 })
-const showVisitors = computed(() => Boolean(twikooOptions.value?.visitors))
+const showVisitors = computed(() => Boolean(twikooOptions.value?.visitors && twikooOptions.value.envId))
 
 // Access the addon through the virtual fallback so a site without Twikoo never breaks.
 const addonTwikooMod = getAddonModule<typeof import('valaxy-addon-twikoo')>(addonTwikooModule)

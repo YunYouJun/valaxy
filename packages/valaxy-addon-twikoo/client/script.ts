@@ -44,8 +44,8 @@ function trackScript(script: HTMLScriptElement, owned: boolean) {
 const loads = new WeakMap<HTMLScriptElement, ReturnType<typeof trackScript>>()
 
 /** Share the SDK download between article metadata and the comment widget. */
-export function loadTwikooScript(src: string, onCleanup?: (cleanup: () => void) => void): Promise<TwikooScript | undefined> {
-  if (!isClient)
+export function loadTwikooScript(src: string, signal?: AbortSignal): Promise<TwikooScript | undefined> {
+  if (!isClient || signal?.aborted)
     return Promise.resolve(undefined)
 
   const existing = [...document.scripts].find(script => script.getAttribute('src') === src)
@@ -53,7 +53,7 @@ export function loadTwikooScript(src: string, onCleanup?: (cleanup: () => void) 
   let load = loads.get(script)
   if (!load) {
     // A site may already have loaded the SDK outside the addon.
-    if (window.twikoo && (existing || !onCleanup))
+    if (window.twikoo && (existing || !signal))
       return Promise.resolve(window.twikoo)
 
     load = trackScript(script, !existing)
@@ -66,12 +66,12 @@ export function loadTwikooScript(src: string, onCleanup?: (cleanup: () => void) 
   }
 
   const entry = load
-  if (onCleanup) {
+  if (signal) {
     entry.users++
-    onCleanup(() => {
+    signal.addEventListener('abort', () => {
       if (--entry.users === 0 && !entry.keep)
         entry.cancel()
-    })
+    }, { once: true })
   }
   else {
     // The lazy comment widget can reuse the script after the header unmounts.

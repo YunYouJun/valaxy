@@ -85,15 +85,14 @@ export function useTwikoo(options: ComputedRef<TwikooOptions | undefined>, versi
       if (!isClient || !mounted || disposed)
         return
 
-      let cancelled = false
-      sdk.value = undefined
+      const controller = new AbortController()
 
       onCleanup(() => {
-        cancelled = true
+        controller.abort()
         sdk.value = undefined
       })
-      void loadTwikooScript(src, onCleanup).then((api) => {
-        if (cancelled || disposed || !isMounted.value || !api?.init)
+      void loadTwikooScript(src, controller.signal).then((api) => {
+        if (controller.signal.aborted || !api?.init)
           return
         sdk.value = api
       })

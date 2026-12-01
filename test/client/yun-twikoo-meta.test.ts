@@ -66,6 +66,14 @@ describe('yun twikoo meta', () => {
     expect(root.querySelector('.twikoo-visitors-count')).toBeNull()
   })
 
+  it('hides the counter when visitors is enabled without an environment', async () => {
+    state.addons['valaxy-addon-twikoo'] = { options: { visitors: true, envId: '' } }
+
+    await mount()
+
+    expect(root.querySelector('[title="post.pageview_count"]')).toBeNull()
+  })
+
   it('ignores a non-object addon config', async () => {
     state.addons['valaxy-addon-twikoo'] = true
 

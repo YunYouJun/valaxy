@@ -2,7 +2,7 @@
 // @vitest-environment-options {"url":"https://blog.example.test/"}
 import type { App } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, createApp, defineComponent, h, nextTick, ref } from 'vue'
+import { computed, createApp, defineComponent, h, nextTick, ref, Suspense } from 'vue'
 import { createRouter, createWebHistory, RouterView, useRoute } from 'vue-router'
 import { useTwikoo } from '../../packages/valaxy-addon-twikoo/client/twikoo'
 import {
@@ -154,6 +154,44 @@ describe('twikoo visitors', () => {
     await router.push('/b')
     await vi.waitFor(() => expect(root.textContent).toBe('77'))
     expect(getVisitorsCount).toHaveBeenCalledTimes(3)
+  })
+
+  it('initializes a Suspense-delayed comment widget with the already-loaded SDK', async () => {
+    const loading = loadTwikooScript(scriptSrc)
+    const init = vi.fn()
+    window.twikoo = { init }
+    scriptOf(scriptSrc)!.dispatchEvent(new Event('load'))
+    await loading
+
+    let showWidget!: () => void
+    const suspended = new Promise<void>((resolve) => {
+      showWidget = resolve
+    })
+    const Widget = defineComponent({
+      async setup() {
+        useTwikoo(computed(() => ({ envId: 'env', el: '#lazy-thread' })))
+        await suspended
+        return () => h('div', { id: 'lazy-thread' })
+      },
+    })
+    const router = createRouter({ history: createWebHistory(), routes: [{ path: '/post', component: Widget }] })
+    await router.push('/post')
+    const root = document.body.appendChild(document.createElement('div'))
+    try {
+      app = createApp({ render: () => h(Suspense, null, { default: () => h(Widget) }) }).use(router)
+      app.mount(root)
+      await nextTick()
+      expect(init).not.toHaveBeenCalled()
+      showWidget()
+      await vi.waitFor(() => expect(init).toHaveBeenCalledTimes(1))
+      expect(init).toHaveBeenCalledWith(expect.objectContaining({ el: '#lazy-thread', path: '/post' }))
+      expect(document.scripts).toHaveLength(1)
+    }
+    finally {
+      app?.unmount()
+      app = undefined
+      root.remove()
+    }
   })
 
   it('retries a failed download first acquired by the comment widget', async () => {
