@@ -1,7 +1,7 @@
 {
   "name": "@valaxyjs/devtools",
   "type": "module",
-  "version": "1.6.3",
+  "version": "1.6.4",
   "description": "DevTools for Valaxy",
   "license": "MIT",
   "repository": {

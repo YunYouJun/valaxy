@@ -1508,7 +1508,7 @@ describe('lazy-components', () => {
     expect(inlineCssChunks).not.toContain('__valaxyLazyCssRetryTokens__')
 
     // SHOULD_FIX 1 (Round 19 / R18 S3): Two-entry build with shared static CSS and CSS-free dynamic import keeps preload unpatched,
-    // while a 1-byte dynamic CSS stylesheet activates the preload patch.
+    // and only enables the patch for a whitespace-only stylesheet if Vite emits it.
     const twoEntryRoot = await realpath(await fixture())
     const twoEntryCompDir = join(twoEntryRoot, 'components')
     await mkdir(twoEntryCompDir, { recursive: true })
@@ -1560,11 +1560,13 @@ describe('lazy-components', () => {
         rollupOptions: { input: join(oneByteCssRoot, 'main.js') },
       },
     })
-    const oneByteChunks = (Array.isArray(oneByteBuild) ? oneByteBuild : [oneByteBuild])
+    const oneByteOutputs = (Array.isArray(oneByteBuild) ? oneByteBuild : [oneByteBuild])
       .flatMap(o => 'output' in o ? o.output : [])
+    const oneByteChunks = oneByteOutputs
       .map(item => item.type === 'chunk' ? item.code : '')
       .join('\n')
-    expect(oneByteChunks).toContain('__valaxyLazyCssRetryTokens__')
+    const emitsCss = oneByteOutputs.some(item => item.type === 'asset' && item.fileName.endsWith('.css'))
+    expect(oneByteChunks.includes('__valaxyLazyCssRetryTokens__')).toBe(emitsCss)
 
     // SHOULD_FIX 1 (Round 20 / R19 S1): Widget sharing a styled module with its importer AND an initially empty CSS
     // populated by PostCSS/custom transform both still emit CSS preload recovery when Vite emits CSS in `__vite__mapDeps`.
@@ -1717,7 +1719,7 @@ describe('lazy-components', () => {
     expect(entry1.fileName).toBe(entry2.fileName)
     expect(entry1.code).toBe(entry2.code)
     expect(entry1.map).toBeTruthy()
-    expect(entry1.map!.sources.some(src => src.endsWith('main.js'))).toBe(true)
+    expect(entry1.map!.sources.some(src => src?.endsWith('main.js'))).toBe(true)
     const runCheckLineIdx = entry1.code.split('\n').findIndex(line => line.includes('docExample'))
     expect(runCheckLineIdx).toBeGreaterThanOrEqual(0)
     const mappingLines = entry1.map!.mappings.split(';')

@@ -899,7 +899,7 @@ export function patchVitePreloadHelper(code: string): string {
       ].join('\n'),
     ],
     [
-      /seen\[href\]\s*=\s*(?:void 0|undefined);(?=\s*throw\b)/,
+      /(?:seen\[href\]\s*=\s*(?:void 0|undefined)|delete seen\[href\]);(?=\s*throw\b)/,
       'delete seen[href]; if (__sharedCssInFlight && __sharedCssInFlight.get(__canonicalHref) === preloadPromise) __sharedCssInFlight.delete(__canonicalHref);',
     ],
     [
@@ -958,9 +958,10 @@ export function patchVitePreloadHelper(code: string): string {
       ].join('\n'),
     ],
     [
-      /if\s*\(\(isCss\s*\?\s*preloadedHrefs\.styles\s*:\s*preloadedHrefs\.all\)\.has\(dep\.href\)\)\s*return;/,
+      // Vite 8.4 names the href set and checks its own failed link before reusing it.
+      /if\s*\((?:\(isCss\s*\?\s*preloadedHrefs\.styles\s*:\s*preloadedHrefs\.all\)|!failedCssLink\s*&&\s*preloadedHrefSet)\.has\(dep\.href\)\)\s*return;/,
       [
-        'if ((isCss ? preloadedHrefs.styles : preloadedHrefs.all).has(dep.href)) return;',
+        '$&',
         'if (isCss) {',
         '  const __canonicalDepHref = __stripLazyRetry(dep.href);',
         '  const __existingPendingLink = preloadedHrefs.pendingStyles.get(dep.href) || preloadedHrefs.pendingStyles.get(__canonicalDepHref);',

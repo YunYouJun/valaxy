@@ -1,3 +1,4 @@
+import type { Plugin } from 'vite'
 import type { ResolvedValaxyOptions } from '../packages/valaxy/node/types'
 import { Buffer } from 'node:buffer'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
@@ -28,7 +29,27 @@ it.each([true, 'hidden', 'inline'].flatMap(sourcemap => [false, true].map(transf
       'partial.md': `# Public\n\n<!-- valaxy-encrypt-start:${partialPassword} -->\n${privateBody}\n<!-- valaxy-encrypt-end -->`,
       'included.md': '# Public include\n\n<!-- @include: ./fragment.md -->',
       'fragment.md': `<!-- valaxy-encrypt-start:${partialPassword} -->\n${includedSecret}\n<!-- valaxy-encrypt-end -->`,
-      'entry.js': 'import a from "./public.md"; import b from "./whole.md"; import c from "./partial.md"; import d from "./included.md"; import e from "./gallery.md"; console.log(a,b,c,d,e)',
+      'mapped.js': 'console.log("public");\nconsole.log("encrypted");',
+      'entry.js': 'import "./mapped.js"; import a from "./public.md"; import b from "./whole.md"; import c from "./partial.md"; import d from "./included.md"; import e from "./gallery.md"; console.log(a,b,c,d,e)',
+    }
+    // The Markdown transform emits an empty map. Supply an actual input map
+    // so redaction and preservation are exercised even when Rolldown omits unmapped modules.
+    const mappedMarkdown: Plugin = {
+      name: 'fixture:mapped-markdown',
+      transform(code, id) {
+        if (resolve(id) !== join(root, 'mapped.js'))
+          return
+        return {
+          code,
+          map: {
+            version: 3,
+            names: [],
+            sources: ['public.md', 'whole.md'],
+            sourcesContent: [publicSource, files['whole.md']],
+            mappings: 'AAAA;ACAA',
+          },
+        }
+      },
     }
     await Promise.all(Object.entries(files).map(([file, text]) => writeFile(join(root, file), text)))
     const options = {
@@ -46,7 +67,7 @@ it.each([true, 'hidden', 'inline'].flatMap(sourcemap => [false, true].map(transf
       root,
       configFile: false,
       logLevel: 'silent',
-      plugins: [await createMarkdownPlugin(options, undefined, state), await createValaxyPlugin(options, {}, state), vue({ include: [/\.vue$/, /\.md$/] })],
+      plugins: [mappedMarkdown, await createMarkdownPlugin(options, undefined, state), await createValaxyPlugin(options, {}, state), vue({ include: [/\.vue$/, /\.md$/] })],
       build: {
         write: false,
         minify: false,

@@ -1,5 +1,5 @@
 import type { ViteDevServer } from 'vite'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createServer } from 'vite'
@@ -32,18 +32,22 @@ async function write(root: string, path: string, source: string) {
 }
 
 describe('published build plugin compatibility', () => {
-  it('preserves root precedence after discovery, additions and deletions', async () => {
-    const root = await fixture()
+  it.each([false, true])('preserves root precedence after discovery, additions and deletions (preserveSymlinks=%s)', async (preserveSymlinks) => {
+    const parent = await fixture()
+    const physical = join(await realpath(parent), 'site')
+    const root = join(parent, 'alias')
+    await mkdir(physical)
+    await symlink(physical, root, 'junction')
     // Names deliberately oppose the configured priority order.
     const dirs = ['z-core', 'y-theme', 'x-addon', 'a-user']
-    const files = await Promise.all(dirs.map(dir => write(root, `${dir}/Shared.vue`, '<template><div /></template>')))
+    const files = await Promise.all(dirs.map(dir => write(preserveSymlinks ? root : physical, `${dir}/Shared.vue`, '<template><div /></template>')))
     const plugin = Components({
       // Duplicate globs must preserve the first occurrence's priority.
       dirs: [...dirs, 'z-core'].map(dir => join(root, dir)),
       allowOverrides: true,
       dts: join(root, 'components.d.ts'),
     })
-    const server = await createServer({ configFile: false, root, plugins: [plugin], server: { watch: null } })
+    const server = await createServer({ configFile: false, root, resolve: { preserveSymlinks }, plugins: [plugin], server: { watch: null } })
     servers.push(server)
     expect((await plugin.api!.findComponent('Shared'))?.from).toBe(files[3])
 
