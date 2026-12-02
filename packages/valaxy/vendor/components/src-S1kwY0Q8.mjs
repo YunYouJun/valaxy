@@ -1,11 +1,11 @@
 import { _ as notNullish, a as getTransformedPath, b as toArray, d as parseId, f as pascalCase, g as DISABLE_COMMENT, h as stringifyComponentImport, l as matchGlobs, m as shouldTransform, n as escapeSpecialChars, o as isExclude, p as resolveAlias, r as getNameFromFilePath, u as normalizeComponentInfo, v as slash, y as throttle } from "./utils-BfjsfvcK.mjs";
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import process from "node:process";
 import chokidar from "chokidar";
 import { glob, globSync } from "tinyglobby";
 import { createUnplugin } from "unplugin";
 import { createFilter } from "unplugin-utils";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { createDebug } from "obug";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { isPackageExists } from "local-pkg";
@@ -709,21 +709,32 @@ function normalizeResolvers(resolvers) {
 		type: "component"
 	} : r);
 }
-function resolveGlobsExclude(root, glob) {
-	const excludeReg = /^!/;
-	return slash(`${excludeReg.test(glob) ? "!" : ""}${resolve(root, glob.replace(excludeReg, ""))}`);
+// Vite resolves its root before scanning. Match its spelling even when a
+// component directory does not exist yet or the path ends in a glob.
+function realpathPrefix(path) {
+	try {
+		return realpathSync.native(path);
+	} catch {
+		const parent = dirname(path);
+		return parent === path ? path : join(realpathPrefix(parent), basename(path));
+	}
 }
-function resolveOptions(options, root) {
+function resolveOptions(options, root, resolveSymlinks = false) {
+	function resolveGlob(glob) {
+		const negated = glob.startsWith("!");
+		const path = resolve(root, negated ? glob.slice(1) : glob);
+		return (negated ? "!" : "") + slash(resolveSymlinks ? realpathPrefix(path) : path);
+	}
 	const resolved = Object.assign({}, defaultOptions, options);
 	resolved.resolvers = normalizeResolvers(resolved.resolvers);
 	resolved.extensions = toArray(resolved.extensions);
 	if (resolved.globs) {
-		resolved.globs = toArray(resolved.globs).map((glob) => resolveGlobsExclude(root, glob));
+		resolved.globs = toArray(resolved.globs).map(resolveGlob);
 		resolved.resolvedDirs = [];
 	} else {
 		const extsGlob = resolved.extensions.length === 1 ? resolved.extensions : `{${resolved.extensions.join(",")}}`;
 		resolved.dirs = toArray(resolved.dirs);
-		const globs = resolved.dirs.map((i) => resolveGlobsExclude(root, i));
+		const globs = resolved.dirs.map(resolveGlob);
 		resolved.resolvedDirs = globs.filter((i) => !i.startsWith("!"));
 		resolved.globs = globs.map((i) => {
 			let prefix = "";
@@ -735,7 +746,7 @@ function resolveOptions(options, root) {
 		});
 		if (!resolved.extensions.length) throw new Error("[unplugin-vue-components] `extensions` option is required to search for components");
 	}
-	resolved.globsExclude = toArray(resolved.globsExclude || []).map((i) => resolveGlobsExclude(root, i));
+	resolved.globsExclude = toArray(resolved.globsExclude || []).map(resolveGlob);
 	resolved.globs = resolved.globs.filter((i) => {
 		if (!i.startsWith("!")) return true;
 		resolved.globsExclude.push(i.slice(1));
@@ -888,11 +899,10 @@ var Context = class {
 		}
 		this.transformer = transformer(this);
 	}
-	setRoot(root) {
-		if (this.root === root) return;
+	setRoot(root, resolveSymlinks) {
 		debug.env("root", root);
 		this.root = root;
-		this.options = resolveOptions(this.rawOptions, this.root);
+		this.options = resolveOptions(this.rawOptions, this.root, resolveSymlinks);
 	}
 	transform(code, id) {
 		const { path, query } = parseId(id);
@@ -1240,7 +1250,7 @@ var unplugin_default = createUnplugin((options = {}) => {
 		},
 		vite: {
 			async configResolved(config) {
-				ctx.setRoot(config.root);
+				ctx.setRoot(config.root, !config.resolve.preserveSymlinks);
 				ctx.viteConfig = config;
 				ctx.sourcemap = true;
 				if (ctx.options.dts) {
