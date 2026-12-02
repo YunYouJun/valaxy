@@ -28,10 +28,19 @@ it.concurrent.for(['SIGINT', 'SIGTERM', 'timeout'] as const)('cleans up command 
   const pnpm = join(root, 'pnpm')
   const descendant = join(root, 'descendant.cjs')
   const clock = join(root, 'clock.mjs')
-  // Shorten only the ten-minute command deadline in this subprocess.
+  // Trigger the command deadline once the test has observed both live processes.
   await writeFile(clock, `
     const original = globalThis.setTimeout
-    globalThis.setTimeout = (callback, ms, ...args) => original(callback, ms === 600_000 ? 2000 : ms, ...args)
+    globalThis.setTimeout = (callback, ms, ...args) => {
+      const timer = original(callback, ms, ...args)
+      if (ms === 600_000) {
+        process.once('message', () => {
+          clearTimeout(timer)
+          callback(...args)
+        })
+      }
+      return timer
+    }
   `)
   await writeFile(descendant, `
     process.on('SIGTERM', () => {})
@@ -55,7 +64,7 @@ it.concurrent.for(['SIGINT', 'SIGTERM', 'timeout'] as const)('cleans up command 
     resolve('scripts/check-onboarding.ts'),
   ], {
     env: { ...process.env, PATH: `${root}${delimiter}${process.env.PATH}`, VALAXY_ONBOARDING_ARTIFACTS: root },
-    stdio: 'ignore',
+    stdio: signal === 'timeout' ? ['ignore', 'ignore', 'ignore', 'ipc'] : 'ignore',
   })
   let pids: number[] = []
   const done = new Promise<number | null>(resolve => runner.once('exit', resolve))
@@ -63,7 +72,9 @@ it.concurrent.for(['SIGINT', 'SIGTERM', 'timeout'] as const)('cleans up command 
     await expect.poll(() => readFile(marker, 'utf8').then(JSON.parse).catch(() => []), { timeout: 10_000 }).toHaveLength(2)
     pids = JSON.parse(await readFile(marker, 'utf8'))
     expect(pids.every(alive)).toBe(true)
-    if (signal !== 'timeout')
+    if (signal === 'timeout')
+      runner.send('expire')
+    else
       runner.kill(signal)
     await expect.poll(() => pids.some(alive), { timeout: 10_000 }).toBe(false)
     expect(await done).toBe(signal === 'timeout' ? 1 : signal === 'SIGINT' ? 130 : 143)

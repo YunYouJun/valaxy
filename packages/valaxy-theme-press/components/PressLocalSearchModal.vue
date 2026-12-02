@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import type { LocalSearchResult } from 'valaxy/client/composables/search/useLocalSearch'
 import { isClient, useScrollLock } from '@vueuse/core'
 import { nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -84,7 +85,7 @@ watch(() => props.open, (val) => {
                 <div class="press-search-container">
                   <div class="press-result-list">
                     <a
-                      v-for="(result, index) in results"
+                      v-for="(result, index) in (results as LocalSearchResult[])"
                       :key="result.id"
                       class="press-result-item"
                       :class="{ 'press-result-item-active': index === selectedIndex }"

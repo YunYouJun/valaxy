@@ -257,7 +257,7 @@ export async function createValaxyPlugin(
           // returns an empty map. Sanitize the final maps, including inline maps
           // already serialized into chunks, without disabling public mappings.
           const outputDir = outputOptions.dir || dirname(outputOptions.file || '.')
-          const sanitize = (map: { sources?: string[], sourcesContent?: (string | null)[], sourceRoot?: string }, fileName: string) => {
+          const sanitize = (map: { sources?: (string | null)[], sourcesContent?: (string | null)[], sourceRoot?: string }, fileName: string) => {
             map.sourcesContent?.forEach((_content, index, contents) => {
               const source = map.sources?.[index]
               if (source && (protectedSourceAliases.has(source.replaceAll('\\', '/')) || protectedMarkdown.has(resolve(outputDir, dirname(fileName), map.sourceRoot || '', source.split('?')[0]))))
