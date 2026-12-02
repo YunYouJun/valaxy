@@ -102,23 +102,33 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          published_tags="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-            --jq '.[] | select(.draft == false and .published_at != null) | .tag_name')"
-          if ! grep -Fxq -- "$RELEASE_TAG" <<< "$published_tags"; then
+          # The paginated releases list can lag behind a release fetched by tag.
+          published() {
+            # shellcheck disable=SC2016 # GraphQL binds the variables passed with -f.
+            gh api graphql -f owner="$GITHUB_REPOSITORY_OWNER" -f repo="${GITHUB_REPOSITORY#*/}" -f tag="$1" \
+              -f query='query($owner:String!, $repo:String!, $tag:String!) {
+                repository(owner:$owner, name:$repo) { release(tagName:$tag) { isDraft publishedAt } }
+              }' --jq '.data.repository.release | . != null and .isDraft == false and .publishedAt != null'
+          }
+          current_published="$(published "$RELEASE_TAG")"
+          if [[ "$current_published" != true ]]; then
             echo "::error::$RELEASE_TAG has no published GitHub release."
             exit 1
           fi
 
           # The old release branch rejected rollbacks through a fast-forward-only push.
           release_commit="$(git rev-parse HEAD)"
-          for tag in $(git tag --contains HEAD 'v*'); do
-            if [[ "$(git rev-parse "$tag^{commit}")" != "$release_commit" ]] &&
-              grep -Fxq -- "$tag" <<< "$published_tags"; then
+          tags="$(git tag --contains HEAD 'v*')"
+          while IFS= read -r tag; do
+            tag_commit="$(git rev-parse "$tag^{commit}")"
+            [[ "$tag_commit" != "$release_commit" ]] || continue
+            successor_published="$(published "$tag")"
+            if [[ "$successor_published" == true ]]; then
               echo "::notice::$RELEASE_TAG has been superseded by $tag."
               echo 'deploy=false' >> "$GITHUB_OUTPUT"
               exit 0
             fi
-          done
+          done <<< "$tags"
           echo 'deploy=true' >> "$GITHUB_OUTPUT"
 
       - name: Install pnpm

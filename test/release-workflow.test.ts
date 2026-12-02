@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -145,6 +145,47 @@ describe('npm release workflows', () => {
       'working-directory': expect.stringMatching(addonDirectory),
       'run': 'pnpm publish --access public --no-git-checks',
     }))
+  })
+
+  it.skipIf(process.platform === 'win32').each([
+    ['true', 'false', 0, 'deploy=true'],
+    ['true', 'true', 0, 'deploy=false'],
+    ['false', 'false', 1, ''],
+    ['true', 'error', 1, ''],
+  ] as const)('verifies mirror releases by tag (current=%s, successor=%s)', (current, successor, status, output) => {
+    const script = release.jobs['deploy-mirrors'].steps.find(step => step.id === 'verify')!.run!
+    const cwd = mkdtempSync(join(tmpdir(), 'valaxy-mirror-gate-'))
+    try {
+      const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', ...args], { cwd })
+      git('init', '--quiet')
+      git('commit', '--allow-empty', '-qm', 'first')
+      git('tag', 'v1')
+      git('commit', '--allow-empty', '-qm', 'second')
+      git('tag', 'v2')
+      git('checkout', '--quiet', '--detach', 'v1')
+
+      writeFileSync(join(cwd, 'gh'), `#!/usr/bin/env bash
+[[ "$1 $2" == "api graphql" ]] || exit 1
+for arg in "$@"; do
+  case "$arg" in
+    tag=v1) echo "$CURRENT"; exit 0 ;;
+    tag=v2) [[ "$SUCCESSOR" != error ]] || exit 1; echo "$SUCCESSOR"; exit 0 ;;
+  esac
+done
+exit 1
+`, { mode: 0o755 })
+      const out = join(cwd, 'output')
+      writeFileSync(out, '')
+      const result = spawnSync('bash', ['-eo', 'pipefail', '-c', script], {
+        cwd,
+        env: { ...process.env, PATH: `${cwd}:${process.env.PATH}`, GITHUB_REPOSITORY: 'owner/repo', GITHUB_REPOSITORY_OWNER: 'owner', RELEASE_TAG: 'v1', GITHUB_OUTPUT: out, CURRENT: current, SUCCESSOR: successor },
+      })
+      expect(result.status).toBe(status)
+      expect(readFileSync(out, 'utf8').trim()).toBe(output)
+    }
+    finally {
+      rmSync(cwd, { recursive: true, force: true })
+    }
   })
 
   it('checks versions, quality and audit before coordinated publication', () => {
