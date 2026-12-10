@@ -186,6 +186,17 @@ Valaxy 现在根据实际渲染的路由生成 sitemap。以前的 `vite-ssg-sit
 - 点击 `保存并部署`。
 
 
+### Floo {#floo}
+
+[Floo](https://getfloo.com/) 是为智能体运行生产环境 Web 应用的平台，提供托管、Postgres、登录、定时任务与文件存储，并通过其 [MCP 服务器](https://getfloo.com/docs/guides/mcp) 与 API 管理。Valaxy 构建后是纯静态产物，因此可以像部署到其他静态托管一样部署到 Floo。
+
+- 先在本地执行 `pnpm run build`，确认 `dist` 中有构建产物。
+- 让你的智能体为站点创建一个 Floo 应用，或自行创建，并指向本项目。
+- 将构建命令设置为 `pnpm run build`，输出目录设置为 `dist`。
+- 部署后，将 `siteConfig.url` 改为部署后的地址并重新构建，使规范链接与 sitemap 使用正确地址。
+
+Valaxy 已同时生成 `posts/hello.html` 与 `posts/hello/index.html`（见[页面地址](#urls)），并将 `pages/404.md` 构建为 `404.html`，因此干净地址与 404 页面在 Floo 上无需额外配置即可工作。
+
 ### Nginx {#nginx}
 
 > [Nginx Docs](https://nginx.org/en/docs/)

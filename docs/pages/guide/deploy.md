@@ -172,6 +172,17 @@ The workflow uses Node.js LTS and the pnpm version pinned in `package.json`'s `p
 - Set `Build output directory` to `dist` .
 - Then click "Save and Deploy".
 
+### Floo
+
+[Floo](https://getfloo.com/) runs production web apps for agents: hosting, Postgres, auth, scheduled jobs and storage, managed through its [MCP server](https://getfloo.com/docs/guides/mcp) and API. A built Valaxy site is plain static output, so it deploys to Floo like any other static host.
+
+- Build the site locally first with `pnpm run build` and check that `dist` contains the output.
+- Ask your agent to create a Floo app for the site, or create one yourself, and point it at this project.
+- Set the build command to `pnpm run build` and the output directory to `dist`.
+- Deploy, then set `siteConfig.url` to the deployed URL and rebuild so the canonical links and sitemap use the right address.
+
+Valaxy already writes both `posts/hello.html` and `posts/hello/index.html` (see [Page URLs](#urls)), and builds `pages/404.md` as `404.html`, so clean URLs and the not-found page work on Floo without extra configuration.
+
 ### Nginx
 
 > [Nginx Docs](https://nginx.org/en/docs/)
