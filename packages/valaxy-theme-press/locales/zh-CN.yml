@@ -6,6 +6,7 @@ theme:
   outlineAriaLabel: 当前页面目录
   outlineTriggerLabel: 页面导航：第 {current} 节，共 {total} 节，已阅读 {progress}%
   closeOutline: 关闭页面导航
+  closeSearch: 关闭搜索
 
 doc_footer:
   prev: 上一页

@@ -61,7 +61,7 @@ vi.mock('../../packages/valaxy-theme-yun/composables', () => ({
 
 let unmount: (() => void) | undefined
 
-function mountTrigger(provider: 'algolia' | 'fuse' | 'local', fuseSpy?: (props: Record<string, unknown>) => void) {
+function mountTrigger(provider: 'algolia' | 'fuse' | 'local', searchSpy?: (props: Record<string, unknown>) => void) {
   siteConfig.value = { search: { enable: true, provider } }
   const container = document.createElement('div')
   document.body.append(container)
@@ -75,15 +75,19 @@ function mountTrigger(provider: 'algolia' | 'fuse' | 'local', fuseSpy?: (props: 
     },
     emits: ['close'],
     setup(props) {
-      fuseSpy?.(props)
+      searchSpy?.(props)
       return {}
     },
-    template: '<div />',
+    template: '<div class="yun-fuse-search-stub" />',
   }))
   app.component('YunLocalSearch', defineComponent({
     props: { open: Boolean },
     emits: ['close'],
-    template: '<div />',
+    setup(props) {
+      searchSpy?.(props)
+      return {}
+    },
+    template: '<div class="yun-local-search-stub" />',
   }))
   app.mount(container)
   unmount = () => app.unmount()
@@ -202,6 +206,24 @@ describe('yun search button and trigger aria-expanded', () => {
     await nextTick()
 
     expect(capturedProps?.returnFocusTo).toBe(button)
+  })
+
+  it('mounts YunLocalSearch lazily only after clicking the search button', async () => {
+    let capturedProps: Record<string, unknown> | undefined
+    const container = mountTrigger('local', (props) => {
+      capturedProps = props
+    })
+    await nextTick()
+
+    expect(container.querySelector('.yun-local-search-stub')).toBeNull()
+    expect(capturedProps).toBeUndefined()
+
+    const button = container.querySelector<HTMLButtonElement>('.yun-search-btn')!
+    button.click()
+    await nextTick()
+
+    expect(container.querySelector('.yun-local-search-stub')).not.toBeNull()
+    expect(capturedProps?.open).toBe(true)
   })
 })
 

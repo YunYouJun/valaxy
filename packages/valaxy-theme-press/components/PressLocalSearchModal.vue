@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import type { LocalSearchResult } from 'valaxy/client/composables/search/useLocalSearch'
 import { isClient, useScrollLock } from '@vueuse/core'
-import { nextTick, ref, watch } from 'vue'
+import { nextTick, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const props = defineProps<{
@@ -27,6 +27,10 @@ watch(() => props.open, (val) => {
       searchInputRef.value?.focus()
     })
   }
+}, { immediate: true })
+
+onUnmounted(() => {
+  isLocked.value = false
 })
 </script>
 
@@ -34,6 +38,7 @@ watch(() => props.open, (val) => {
   <Teleport to="#valaxy-teleports">
     <Transition
       name="modal"
+      appear
       @enter="isLocked = true"
       @after-leave="isLocked = false"
     >
@@ -61,7 +66,9 @@ watch(() => props.open, (val) => {
                     @keydown="onKeydown"
                   >
                   <button
+                    type="button"
                     class="press-search-close"
+                    :aria-label="t('theme.closeSearch')"
                     @click="emit('close')"
                   >
                     <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">

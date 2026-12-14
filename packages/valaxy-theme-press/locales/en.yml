@@ -6,6 +6,7 @@ theme:
   outlineAriaLabel: Table of contents for the current page
   outlineTriggerLabel: 'Page navigation: section {current} of {total}, {progress}% read'
   closeOutline: Close page navigation
+  closeSearch: Close search
 
 doc_footer:
   prev: Previous page

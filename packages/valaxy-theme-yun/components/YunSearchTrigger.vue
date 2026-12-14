@@ -68,5 +68,5 @@ const YunAlgoliaSearch = isAlgolia.value
 
   <YunAlgoliaSearch v-if="isAlgolia" ref="algoliaRef" :open="open" @close="closeSearch" />
   <YunFuseSearch v-else-if="isFuse && searchLoaded" :open="open" :return-focus-to="returnFocusEl" @close="closeSearch" />
-  <YunLocalSearch v-else-if="isLocal" :open="open" @close="closeSearch" />
+  <YunLocalSearch v-else-if="isLocal && searchLoaded" :open="open" @close="closeSearch" />
 </template>

@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import { isClient, useScrollLock } from '@vueuse/core'
 import { useFuseSearch } from 'valaxy'
-import { nextTick, ref, watch } from 'vue'
+import { nextTick, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formatFuseExcerpt } from '../utils/excerpt'
 
@@ -34,6 +34,10 @@ watch(() => props.open, (val) => {
   else {
     input.value = ''
   }
+}, { immediate: true })
+
+onUnmounted(() => {
+  isLocked.value = false
 })
 
 function getResultTitle(title: string | Record<string, string>): string {
@@ -53,6 +57,7 @@ function getResultKey(title: string | Record<string, string>): string {
   <Teleport to="#valaxy-teleports">
     <Transition
       name="modal"
+      appear
       @enter="isLocked = true"
       @after-leave="isLocked = false"
     >
@@ -77,7 +82,9 @@ function getResultKey(title: string | Record<string, string>): string {
                 @keydown.esc="emit('close')"
               >
               <button
+                type="button"
                 class="press-search-close"
+                :aria-label="t('theme.closeSearch')"
                 @click="emit('close')"
               >
                 <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">

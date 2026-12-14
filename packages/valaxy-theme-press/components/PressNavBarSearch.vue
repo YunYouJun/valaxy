@@ -2,7 +2,8 @@
 import type { AlgoliaSearchOptions } from '../types/algolia'
 import { onKeyStroke } from '@vueuse/core'
 import { useAddonConfig, useSiteConfig } from 'valaxy'
-import { computed, defineAsyncComponent, hydrateOnInteraction, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
+import PressFuseSearchButton from './PressFuseSearchButton.vue'
 import PressNavBarAskAiButton from './PressNavBarAskAiButton.vue'
 import PressNavBarSearchButton from './PressNavBarSearchButton.vue'
 
@@ -21,29 +22,9 @@ const showAskAi = computed(() => {
   return typeof askAi === 'string' ? !!askAi : !!askAi?.agentId
 })
 
-const PressAlgoliaSearch = isAlgolia.value
-  ? defineAsyncComponent(() => import('./PressAlgoliaSearch.vue'))
-  : () => null
-
-/**
- * Use lazy hydration (Vue 3.5+) to avoid hydration mismatch.
- *
- * `defineAsyncComponent` without a hydration strategy causes mismatch because
- * the SSR bundle resolves async components synchronously (real DOM), while the
- * client hasn't loaded the chunk yet during hydration (comment placeholder).
- *
- * `hydrateOnInteraction` keeps code-splitting benefits and defers hydration
- * until the user actually interacts with the search button.
- */
-const PressFuseSearch = defineAsyncComponent({
-  loader: () => import('./PressFuseSearch.vue'),
-  hydrate: hydrateOnInteraction(['click', 'focusin']),
-})
-
-const PressLocalSearch = defineAsyncComponent({
-  loader: () => import('./PressLocalSearch.vue'),
-  hydrate: hydrateOnInteraction(['click', 'focusin']),
-})
+const PressAlgoliaSearch = defineAsyncComponent(() => import('./PressAlgoliaSearch.vue'))
+const PressFuseSearchModal = defineAsyncComponent(() => import('./PressFuseSearchModal.vue'))
+const PressLocalSearchModal = defineAsyncComponent(() => import('./PressLocalSearchModal.vue'))
 
 // #region Algolia lazy loading
 
@@ -54,6 +35,31 @@ let openNonce = 0
 
 const loaded = ref(false)
 const actuallyLoaded = ref(false)
+
+// #endregion
+
+// #region Fuse / Local lazy modal state
+
+const modalOpen = ref(false)
+const modalLoaded = ref(false)
+
+function openModalSearch() {
+  modalLoaded.value = true
+  modalOpen.value = true
+}
+
+function closeModalSearch() {
+  modalOpen.value = false
+}
+
+function toggleModalSearch() {
+  if (modalOpen.value)
+    closeModalSearch()
+  else
+    openModalSearch()
+}
+
+// #endregion
 
 // Preconnect to Algolia DSN on idle
 onMounted(() => {
@@ -79,27 +85,34 @@ onMounted(() => {
   })
 })
 
-// Keyboard shortcuts for Algolia
-if (isAlgolia.value) {
+if (siteConfig.value.search.enable) {
   onKeyStroke('k', (event) => {
+    if (!siteConfig.value.search.enable)
+      return
     if (event.ctrlKey || event.metaKey) {
       event.preventDefault()
-      loadAndOpen('search')
+      if (isAlgolia.value)
+        loadAndOpen('search')
+      else if (isFuse.value || isLocal.value)
+        toggleModalSearch()
     }
   })
 
   onKeyStroke('i', (event) => {
-    if ((event.ctrlKey || event.metaKey) && showAskAi.value) {
+    if (siteConfig.value.search.enable && isAlgolia.value && (event.ctrlKey || event.metaKey) && showAskAi.value) {
       event.preventDefault()
       loadAndOpen('askAi')
     }
   })
 
   onKeyStroke('/', (event) => {
-    if (!isEditingContent(event)) {
-      event.preventDefault()
+    if (!siteConfig.value.search.enable || isEditingContent(event))
+      return
+    event.preventDefault()
+    if (isAlgolia.value)
       loadAndOpen('search')
-    }
+    else if (isFuse.value || isLocal.value)
+      openModalSearch()
   })
 }
 
@@ -110,21 +123,10 @@ function loadAndOpen(target: OpenTarget) {
   openRequest.value = { target, nonce: ++openNonce }
 }
 
-// #endregion
-
-// Local search keyboard shortcut
-const localSearchRef = ref()
-if (isLocal.value) {
-  onKeyStroke('k', (event) => {
-    if (event.ctrlKey || event.metaKey) {
-      event.preventDefault()
-      localSearchRef.value?.toggleSearch()
-    }
-  })
-}
-
 function isEditingContent(event: KeyboardEvent): boolean {
-  const element = event.target as HTMLElement
+  const element = event.target
+  if (!(element instanceof HTMLElement))
+    return false
   const tagName = element.tagName
 
   return (
@@ -156,11 +158,12 @@ function isEditingContent(event: KeyboardEvent): boolean {
         />
       </ClientOnly>
     </template>
-    <template v-else-if="isFuse">
-      <PressFuseSearch />
-    </template>
-    <template v-else-if="isLocal">
-      <PressLocalSearch ref="localSearchRef" />
+    <template v-else-if="isFuse || isLocal">
+      <PressFuseSearchButton :open="modalOpen" @toggle="toggleModalSearch" />
+      <ClientOnly>
+        <PressFuseSearchModal v-if="isFuse && modalLoaded" :open="modalOpen" @close="closeModalSearch" />
+        <PressLocalSearchModal v-else-if="isLocal && modalLoaded" :open="modalOpen" @close="closeModalSearch" />
+      </ClientOnly>
     </template>
   </div>
 </template>

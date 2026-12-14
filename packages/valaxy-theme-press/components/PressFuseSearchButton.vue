@@ -11,10 +11,14 @@ const { t } = useI18n()
 
 <template>
   <button
+    type="button"
     class="press-search-btn"
     data-valaxy-search-trigger
     :class="{ 'press-search-btn--active': open }"
-    :title="t('menu.search')"
+    :title="open ? t('theme.closeSearch') : t('menu.search')"
+    :aria-label="open ? t('theme.closeSearch') : t('menu.search')"
+    :aria-expanded="open"
+    aria-keyshortcuts="/ control+k meta+k"
     @click="emit('toggle')"
   >
     <div class="press-search-btn-content">
