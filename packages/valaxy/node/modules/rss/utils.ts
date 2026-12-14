@@ -17,6 +17,7 @@ import { glob } from 'tinyglobby'
 import { tObject } from '../../../shared'
 import { isUnpublishedPage, relativePagePath } from '../../../shared/page-policy'
 import { feedFileNames, plainSeoDescription, publicAuthor, stripEncryptedContent } from '../../../shared/seo'
+import { toTimestamp } from '../../../shared/utils/date'
 import { EXCERPT_SEPARATOR } from '../../constants'
 import { matterOptions } from '../../plugins/markdown/transform/matter'
 import { isExternal } from '../../utils'
@@ -226,8 +227,8 @@ export async function getPosts(params: {
         ? description
         : plainSeoDescription(typeof manualExcerpt === 'string' ? manualExcerpt : '', summaryLength)
           || plainSeoDescription(excerpt || content, summaryLength),
-      date: new Date(data.date), // RSS pubDate / JSON date_published
-      published: new Date(data.date), // Atom published (first publish time)
+      date: new Date(toTimestamp(data.date, siteConfig.timezone)), // RSS pubDate / JSON date_published
+      published: new Date(toTimestamp(data.date, siteConfig.timezone)), // Atom published (first publish time)
       content: html + tip,
       author: [author],
       id: data.id || link,
@@ -235,7 +236,7 @@ export async function getPosts(params: {
       // Add updated field for Atom feed (if exists)
       // Atom: <updated> (last modified time)
       // JSON Feed: date_modified
-      ...(data.updated && { updated: new Date(data.updated) }),
+      ...(data.updated && { updated: new Date(toTimestamp(data.updated, siteConfig.timezone)) }),
     }
 
     posts.push(item)
