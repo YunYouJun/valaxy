@@ -3,15 +3,17 @@ import type { TaxonomyNamespace } from '../../shared/utils/i18n'
 import { isClient, useStorage } from '@vueuse/core'
 import dayjs from 'dayjs'
 
-import { computed, watch } from 'vue'
+import { computed, hasInjectionContext, inject, watch } from 'vue'
 // not optimize deps all locales
 import { useI18n } from 'vue-i18n'
-import { isLocaleKey, resolveTaxonomyLocaleKey, stripLocalePrefix, tObject } from '../../shared/utils/i18n'
+import { collectSupportedLocales, isLocaleKey, resolveTaxonomyLocaleKey, stripLocalePrefix, tObject } from '../../shared/utils/i18n'
+import { valaxyConfigSymbol } from '../symbols'
 import 'dayjs/locale/en'
 import 'dayjs/locale/zh-cn'
 
 export function useLocale() {
   const { availableLocales, locale } = useI18n()
+  const valaxyConfig = hasInjectionContext() ? inject(valaxyConfigSymbol, undefined) : undefined
   const lang = useStorage('valaxy-locale', locale.value)
   // set date locale
   // setDefaultOptions({ locale: locale.value === 'zh-CN' ? zhCN : enUS })
@@ -33,10 +35,20 @@ export function useLocale() {
   }
 
   const toggleLocales = () => {
-    // change to some real logic
-    const locales = availableLocales
-    locale.value = locales[(locales.indexOf(locale.value) + 1) % locales.length]
-    const newLocale = locale.value
+    const config = valaxyConfig?.value
+    const configured = config
+      ? collectSupportedLocales(
+          config.siteConfig.lang,
+          config.siteConfig.languages,
+          config.runtimeConfig.cssI18n?.languages,
+          (config.themeConfig as { locales?: Record<string, { lang?: string } | undefined> })?.locales,
+        )
+      : []
+    const locales = configured.length > 0 ? configured : availableLocales
+    if (locales.length === 0)
+      return
+    const currentIndex = locales.findIndex(item => item.toLowerCase() === locale.value.toLowerCase())
+    const newLocale = locales[(currentIndex + 1) % locales.length]
     toggleLocale(newLocale)
   }
 

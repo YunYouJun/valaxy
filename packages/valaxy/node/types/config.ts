@@ -219,6 +219,12 @@ export interface ValaxyExtendConfig {
      * @default false
      */
     imageAltFallback: boolean
+    /**
+     * @description:en-US Enable single-page CSS i18n (`::: zh-CN` / `::: en` fenced containers and CSS `lang` visibility switching). Default `true` in v1.x for backward compatibility (planned default `false` in v2.0). Set `false` for single-language sites or path-based multilingual sites.
+     * @description:zh-CN 启用单页 CSS 国际化（`::: zh-CN` / `::: en` 容器块与基于 CSS `lang` 的显隐切换）。v1.x 为保持向后兼容默认 `true`（计划在 v2.0 改为默认 `false`）；单语站点或分路径多语言站点建议设为 `false`。
+     * @default true
+     */
+    cssI18n: boolean
   }
 
   /**

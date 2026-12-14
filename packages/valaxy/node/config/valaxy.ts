@@ -57,6 +57,7 @@ export const defaultValaxyConfig: ValaxyNodeConfig = {
     katex: true,
     extractFirstImage: true,
     imageAltFallback: false,
+    cssI18n: true,
   },
 
   math: false,
@@ -113,6 +114,50 @@ export function isKatexEnabled(config?: ValaxyNodeConfig | null): boolean {
  */
 export function isKatexPluginNeeded(config?: ValaxyNodeConfig | null): boolean {
   return !config?.math
+}
+
+/**
+ * Whether single-page CSS i18n is enabled.
+ * Defaults to `true` in v1.x for backward compatibility.
+ */
+export function isCssI18nEnabled(config?: Partial<ValaxyNodeConfig> | null): boolean {
+  return config?.features?.cssI18n !== false
+}
+
+/**
+ * Resolve the deduplicated list of languages enabled for single-page CSS i18n.
+ * Combines `siteConfig.languages` and `markdown.container.languages`, falling back to `['zh-CN', 'en']`.
+ */
+export function resolveCssI18nLanguages(config?: Partial<ValaxyNodeConfig> | null): string[] {
+  const raw = [
+    ...(config?.siteConfig?.languages ?? []),
+    ...(config?.markdown?.container?.languages ?? []),
+  ]
+  const seen = new Set<string>()
+  const languages: string[] = []
+  for (const item of raw) {
+    const trimmed = typeof item === 'string' ? item.trim() : ''
+    if (!trimmed || seen.has(trimmed))
+      continue
+    seen.add(trimmed)
+    languages.push(trimmed)
+  }
+  return languages.length > 0 ? languages : ['zh-CN', 'en']
+}
+
+/**
+ * Whether CSS i18n enablement or its effective language list changed between two configs.
+ */
+export function hasCssI18nConfigChanged(
+  nextConfig?: Partial<ValaxyNodeConfig> | null,
+  prevConfig?: Partial<ValaxyNodeConfig> | null,
+): boolean {
+  if (isCssI18nEnabled(nextConfig) !== isCssI18nEnabled(prevConfig))
+    return true
+  const nextLanguages = resolveCssI18nLanguages(nextConfig)
+  const prevLanguages = resolveCssI18nLanguages(prevConfig)
+  return nextLanguages.length !== prevLanguages.length
+    || nextLanguages.some((lang, index) => lang !== prevLanguages[index])
 }
 
 /**

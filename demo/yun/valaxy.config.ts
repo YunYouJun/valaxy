@@ -32,6 +32,11 @@ export default defineValaxyConfig<ThemeConfig>({
     ssgForPagination: true,
   },
 
+  features: {
+    // Keep single-page CSS i18n examples active across the planned v2 default change.
+    cssI18n: true,
+  },
+
   unocss: {
     safelist,
   },

@@ -51,14 +51,20 @@ export function printInfo(options: ResolvedValaxyOptions, port?: number, remote?
 }
 
 export const serverSpinner = ora(`${valaxyPrefix} creating server ...`)
-export async function initServer(valaxyApp: ValaxyNode, viteConfig: InlineConfig) {
+
+let serverRestartPromise: Promise<Awaited<ReturnType<typeof createServer>>> | null = null
+let pendingServerRestart: { valaxyApp: ValaxyNode, viteConfig: InlineConfig } | null = null
+
+async function startServerOnce(valaxyApp: ValaxyNode, viteConfig: InlineConfig): Promise<Awaited<ReturnType<typeof createServer>>> {
   disposeMdItInstance()
   disposePreviewMdItInstance()
   disposeSharedHighlighter()
 
   if (GLOBAL_STATE.server) {
     vLogger.info('close server...')
-    await GLOBAL_STATE.server.close()
+    const current = GLOBAL_STATE.server
+    GLOBAL_STATE.server = undefined
+    await current.close()
   }
 
   const { options } = valaxyApp
@@ -76,7 +82,8 @@ export async function initServer(valaxyApp: ValaxyNode, viteConfig: InlineConfig
       async onConfigReload(newConfig, config, force = false) {
         if (force) {
           vLogger.info(`${colors.yellow('force')} reload the server`)
-          initServer(valaxyApp, viteConfig)
+          await initServer(valaxyApp, viteConfig)
+          return
         }
 
         let reload = false
@@ -95,7 +102,7 @@ export async function initServer(valaxyApp: ValaxyNode, viteConfig: InlineConfig
         // }
 
         if (reload)
-          initServer(valaxyApp, viteConfig)
+          await initServer(valaxyApp, viteConfig)
       },
     })
     const server = GLOBAL_STATE.server
@@ -110,4 +117,28 @@ export async function initServer(valaxyApp: ValaxyNode, viteConfig: InlineConfig
     console.error(e)
     process.exit(1)
   }
+}
+
+export function initServer(valaxyApp: ValaxyNode, viteConfig: InlineConfig) {
+  if (serverRestartPromise) {
+    pendingServerRestart = { valaxyApp, viteConfig }
+    return serverRestartPromise
+  }
+
+  serverRestartPromise = (async () => {
+    let next: { valaxyApp: ValaxyNode, viteConfig: InlineConfig } | null = { valaxyApp, viteConfig }
+    let latestServer!: Awaited<ReturnType<typeof createServer>>
+    while (next) {
+      const current = next
+      pendingServerRestart = null
+      latestServer = await startServerOnce(current.valaxyApp, current.viteConfig)
+      next = pendingServerRestart
+    }
+    return latestServer
+  })().finally(() => {
+    serverRestartPromise = null
+    pendingServerRestart = null
+  })
+
+  return serverRestartPromise
 }

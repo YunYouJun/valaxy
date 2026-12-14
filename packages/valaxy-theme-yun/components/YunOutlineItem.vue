@@ -25,8 +25,8 @@ function hasActiveChild(link: string): boolean {
   return isCollapsed(link) && !!props.activeAncestors?.has(normalizeOutlineHash(link))
 }
 
-function isToggleVisible(children?: MenuItem[], lang?: string): boolean {
-  return !!props.collapsible && !!children?.length && (!lang || lang === locale.value)
+function isToggleVisible(children?: MenuItem[]): boolean {
+  return !!props.collapsible && !!children?.length
 }
 
 function getBranchPath(index: number): string {
@@ -49,7 +49,7 @@ function getBranchId(link: string, index: number): string {
     >
       <a class="outline-link" :href="link" @click="onClick">{{ title }}</a>
       <button
-        v-if="isToggleVisible(children, lang)"
+        v-if="isToggleVisible(children)"
         type="button"
         class="outline-item-toggle"
         :aria-expanded="!isCollapsed(link)"

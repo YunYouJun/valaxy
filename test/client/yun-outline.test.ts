@@ -174,6 +174,71 @@ describe('valaxy-theme-yun outline utils', () => {
     const enResult = filterOutlineHeadersByLocale(headers, 'en')
     expect(enResult.map(h => h.link)).toEqual(['#bonjour', '#english-upper'])
 
+    // With configured languages scoped to ['en', 'zh-CN'], unmarked foreign-language
+    // containers such as <div lang="fr"> or <h2 lang="ja"> are also preserved.
+    const divFrUnmarked = document.createElement('div')
+    divFrUnmarked.setAttribute('lang', 'fr')
+    const hFrInDiv = document.createElement('h2')
+    hFrInDiv.id = 'salut'
+    divFrUnmarked.appendChild(hFrInDiv)
+
+    const divFrMarked = document.createElement('div')
+    divFrMarked.setAttribute('lang', 'fr')
+    divFrMarked.setAttribute('data-valaxy-i18n', '')
+    const hFrMarked = document.createElement('h2')
+    hFrMarked.id = 'marque'
+    divFrMarked.appendChild(hFrMarked)
+
+    const divZhWithJaHeading = document.createElement('div')
+    divZhWithJaHeading.setAttribute('lang', 'zh-CN')
+    const hJaInsideZh = document.createElement('h2')
+    hJaInsideZh.id = 'ja-inside-zh'
+    hJaInsideZh.setAttribute('lang', 'ja')
+    divZhWithJaHeading.appendChild(hJaInsideZh)
+
+    const divFrWithJaHeading = document.createElement('div')
+    divFrWithJaHeading.setAttribute('lang', 'fr')
+    const hJaInsideFr = document.createElement('h2')
+    hJaInsideFr.id = 'ja-inside-fr'
+    hJaInsideFr.setAttribute('lang', 'ja')
+    divFrWithJaHeading.appendChild(hJaInsideFr)
+
+    mdBody.append(divFrUnmarked, divFrMarked, divZhWithJaHeading, divFrWithJaHeading)
+
+    const scopedHeaders: MenuItem[] = [
+      ...headers,
+      { title: 'Salut', link: '#salut', element: hFrInDiv as HTMLHeadElement, level: 2 },
+      { title: 'Marqué', link: '#marque', element: hFrMarked as HTMLHeadElement, level: 2 },
+      { title: '東京(中)', link: '#ja-inside-zh', element: hJaInsideZh as HTMLHeadElement, level: 2, lang: 'ja' },
+      { title: '東京(仏)', link: '#ja-inside-fr', element: hJaInsideFr as HTMLHeadElement, level: 2, lang: 'ja' },
+    ]
+
+    const scopedEn = filterOutlineHeadersByLocale(scopedHeaders, 'en', {
+      enabled: true,
+      languages: ['en', 'zh-CN'],
+    })
+    expect(scopedEn.map(h => h.link)).toEqual(['#bonjour', '#english-upper', '#salut', '#ja-inside-fr'])
+
+    // When active locale ('fr') is outside configured CSS languages (['en', 'zh-CN']),
+    // marked [data-valaxy-i18n][lang="fr"] is hidden by CSS and must also be excluded from outline,
+    // while unmarked <div lang="fr"> stays visible in both CSS and outline.
+    const scopedFr = filterOutlineHeadersByLocale(scopedHeaders, 'fr', {
+      enabled: true,
+      languages: ['en', 'zh-CN'],
+    })
+    expect(scopedFr.map(h => h.link)).toEqual(['#bonjour', '#salut', '#ja-inside-fr'])
+
+    const disabledResult = filterOutlineHeadersByLocale(scopedHeaders, 'en', { enabled: false })
+    expect(disabledResult.map(h => h.link)).toEqual([
+      '#bonjour',
+      '#english-upper',
+      '#nihao',
+      '#salut',
+      '#marque',
+      '#ja-inside-zh',
+      '#ja-inside-fr',
+    ])
+
     mdBody.remove()
   })
 })

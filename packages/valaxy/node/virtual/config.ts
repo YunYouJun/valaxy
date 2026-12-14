@@ -2,6 +2,7 @@ import type { RouteRecordRaw } from 'vue-router'
 import type { RuntimeConfig, ValaxyAddon, ValaxyConfig } from '../../types'
 import type { VirtualModuleTemplate } from './types'
 import { feedFileNames } from '../../shared/seo'
+import { isCssI18nEnabled, resolveCssI18nLanguages } from '../config/valaxy'
 import { isProd } from '../utils/env'
 
 export const templateConfig: VirtualModuleTemplate = {
@@ -20,12 +21,18 @@ export const templateConfig: VirtualModuleTemplate = {
     const feed = options.config.modules?.rss?.enable
       ? feedFileNames(options.config.siteConfig.feed?.name)
       : undefined
+    const cssI18nEnabled = isCssI18nEnabled(options.config)
+    const cssI18n = {
+      enable: cssI18nEnabled,
+      languages: cssI18nEnabled ? resolveCssI18nLanguages(options.config) : [],
+    }
 
     const { devtools, siteConfig, theme, themeConfig, runtimeConfig } = options.config
     const clientRuntime = {
       ...runtimeConfig,
       redirects,
       ...(feed ? { feed } : {}),
+      cssI18n,
     } satisfies RuntimeConfig
     // Keep Node-side configuration and addon resolution metadata out of production bundles.
     const config = options.mode === 'dev'

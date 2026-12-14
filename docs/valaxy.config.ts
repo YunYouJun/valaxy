@@ -736,6 +736,11 @@ export default defineValaxyConfig<PressTheme.Config>({
     safelist,
   },
 
+  features: {
+    // Keep single-page CSS i18n demos active in historical blog posts across the planned v2 default change.
+    cssI18n: true,
+  },
+
   math: true,
 
   markdown: {

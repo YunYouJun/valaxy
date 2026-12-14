@@ -12,6 +12,105 @@ export interface GetHeadersOptions {
   filter?: (el: Element) => boolean
 }
 
+export interface FilterOutlineHeadersOptions {
+  enabled?: boolean
+  languages?: string[]
+}
+
+function isControlledLangElement(
+  lang: string,
+  hasMarker: boolean,
+  matchesLegacyTag: boolean,
+  allowedLangs: Set<string> | null,
+): boolean {
+  if (!lang)
+    return false
+  if (hasMarker)
+    return true
+  if (!matchesLegacyTag)
+    return false
+  return !allowedLangs || allowedLangs.has(lang)
+}
+
+function isHeaderHiddenByLocale(
+  item: MenuItem,
+  normalizedLocale: string | undefined,
+  allowedLangs: Set<string> | null,
+): boolean {
+  if (!normalizedLocale)
+    return false
+
+  const localeIsConfigured = !allowedLangs || allowedLangs.has(normalizedLocale)
+
+  const el = item.element
+  if (el) {
+    const mdBody = el.closest?.('.markdown-body')
+    const docRoot = el.ownerDocument?.documentElement
+    const docBody = el.ownerDocument?.body
+    let cur: Element | null = el
+    while (cur && cur !== mdBody && cur !== docBody && cur !== docRoot) {
+      const rawLang = cur === el
+        ? (item.lang || cur.getAttribute('lang') || '')
+        : (cur.getAttribute('lang') || '')
+      const curLang = rawLang.trim().toLowerCase()
+      const controlled = isControlledLangElement(
+        curLang,
+        cur.hasAttribute?.('data-valaxy-i18n') ?? false,
+        cur.matches?.('h1, h2, h3, h4, h5, h6, div, span') ?? false,
+        allowedLangs,
+      )
+      if (controlled && (!localeIsConfigured || curLang !== normalizedLocale))
+        return true
+      cur = cur.parentElement
+    }
+    return false
+  }
+
+  const itemLang = (item.lang || '').trim().toLowerCase()
+  return Boolean(itemLang && (!allowedLangs || allowedLangs.has(itemLang)) && (!localeIsConfigured || itemLang !== normalizedLocale))
+}
+
+/**
+ * Filter outline headers by the active locale when single-page CSS i18n is enabled.
+ *
+ * - Explicit `[data-valaxy-i18n][lang]` elements/containers are always filtered by locale.
+ * - Unmarked legacy tags (`h1`–`h6`, `div`, `span`) are filtered only when their `lang`
+ *   belongs to configured `languages` (if provided), preserving ordinary foreign-language
+ *   HTML sections such as `<section lang="fr">` or `<h2 lang="ja">`.
+ * - Walks all ancestors up to `.markdown-body` so a heading with an unconfigured `lang`
+ *   inside a hidden language wrapper is still excluded.
+ */
+export function filterOutlineHeadersByLocale(
+  headers: MenuItem[],
+  locale?: string,
+  options?: FilterOutlineHeadersOptions,
+): MenuItem[] {
+  if (options?.enabled === false)
+    return headers
+
+  const result: MenuItem[] = []
+  const normalizedLocale = locale?.trim().toLowerCase()
+  const allowedLangs = options?.languages
+    ? new Set(options.languages.map(lang => lang.trim().toLowerCase()).filter(Boolean))
+    : null
+
+  for (const item of headers) {
+    const children = item.children?.length
+      ? filterOutlineHeadersByLocale(item.children, locale, options)
+      : item.children
+
+    if (isHeaderHiddenByLocale(item, normalizedLocale, allowedLangs)) {
+      if (children?.length)
+        result.push(...children)
+      continue
+    }
+
+    result.push(children !== item.children ? { ...item, children } : item)
+  }
+
+  return result
+}
+
 export function buildTree(data: MenuItem[], min: number, max: number): MenuItem[] {
   resolvedHeaders.length = 0
 

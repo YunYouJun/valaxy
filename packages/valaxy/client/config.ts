@@ -7,6 +7,7 @@ import type { ComputedRef, InjectionKey } from 'vue'
 import type { DefaultTheme, ValaxyAddon, ValaxyConfig } from '../types'
 import type { ValaxyData } from './app/data'
 import { computed, hasInjectionContext, inject, readonly, shallowRef } from 'vue'
+import { valaxyConfigSymbol } from './symbols'
 
 // @ts-expect-error virtual module @valaxyjs/config
 import valaxyConfig from '/@valaxyjs/config'
@@ -27,7 +28,7 @@ interface ValaxyContext {
   userRoot: string
 }
 
-export const valaxyConfigSymbol: InjectionKey<ComputedRef<ValaxyConfig>> = Symbol('valaxy:config')
+export { valaxyConfigSymbol }
 export const valaxyConfigRef = shallowRef<ValaxyConfig>(parse<ValaxyConfig>(valaxyConfig))
 
 export const dataSymbol: InjectionKey<ValaxyData> = Symbol('ValaxyData')

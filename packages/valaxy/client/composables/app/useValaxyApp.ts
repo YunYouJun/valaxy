@@ -5,9 +5,10 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { buildBreadcrumbItems, isGeneratedPaginationPath, publicAuthor, schemaDate, schemaNodeId } from '../../../shared/seo'
+import { collectSupportedLocales, matchSupportedLocale } from '../../../shared/utils/i18n'
 import { useFrontmatter, useLocale, useValaxyHead, useValaxyI18n } from '../../composables'
 import { useTimezone } from '../../composables/global'
-import { useSiteConfig } from '../../config'
+import { useSiteConfig, useValaxyConfig } from '../../config'
 import { useRouterStore } from '../../stores/router'
 import { useLayout } from '../../utils/layouts'
 import { resolveSocialSameAs } from '../../utils/seo'
@@ -32,9 +33,19 @@ export function useValaxyApp() {
   const routerStore = useRouterStore()
   const layout = useLayout()
   const { toggleLocale } = useLocale()
-  // if lang exist, toggle the locale
-  if (route.query.lang) {
-    toggleLocale(route.query.lang as string)
+  // if lang exist and is supported, toggle the locale
+  const queryLang = Array.isArray(route.query.lang) ? route.query.lang[0] : route.query.lang
+  if (queryLang) {
+    const valaxyConfig = useValaxyConfig()
+    const supportedLocales = collectSupportedLocales(
+      siteConfig.value.lang,
+      siteConfig.value.languages,
+      valaxyConfig.value.runtimeConfig.cssI18n?.languages,
+      (valaxyConfig.value.themeConfig as { locales?: Record<string, { lang?: string } | undefined> })?.locales,
+    )
+    const matched = matchSupportedLocale(queryLang, supportedLocales)
+    if (matched)
+      toggleLocale(matched)
   }
 
   // seo

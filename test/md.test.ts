@@ -22,8 +22,52 @@ describe('md parse', async () => {
 
   it('i18n:content', () => {
     const content = md.render('::: en\nContent\n:::')
-    const result = '<div lang="en">\n<p>Content</p>\n</div>'
+    const result = '<div lang="en" data-valaxy-i18n>\n<p>Content</p>\n</div>'
     expect(content.trim()).toEqual(result)
+  })
+
+  it('skips language containers when features.cssI18n is false', async () => {
+    const options = await resolveOptions({ userRoot: fixtureFolder.userRoot })
+    options.config.features = {
+      ...options.config.features,
+      cssI18n: false,
+    }
+    const disabledMd = await createMarkdownRenderer(options)
+    const content = disabledMd.render('::: en\nContent\n:::')
+    expect(content).not.toContain('data-valaxy-i18n')
+    expect(content).not.toContain('<div lang="en"')
+    expect(content).toContain('::: en')
+  })
+
+  it('supports a third configured language and deduplicates container languages', async () => {
+    const options = await resolveOptions({ userRoot: fixtureFolder.userRoot })
+    options.config.siteConfig.languages = ['en', 'zh-CN', 'fr']
+    options.config.markdown = {
+      ...options.config.markdown,
+      container: {
+        languages: ['fr', 'ja'],
+      },
+    }
+    const multiMd = await createMarkdownRenderer(options)
+    const frContent = multiMd.render('::: fr\nBonjour\n:::')
+    const jaContent = multiMd.render('::: ja\nこんにちは\n:::')
+
+    expect(frContent.trim()).toBe('<div lang="fr" data-valaxy-i18n>\n<p>Bonjour</p>\n</div>')
+    expect(jaContent.trim()).toBe('<div lang="ja" data-valaxy-i18n>\n<p>こんにちは</p>\n</div>')
+  })
+
+  it('preserves distinct-case fence spellings when configured in siteConfig and markdown.container', async () => {
+    const options = await resolveOptions({ userRoot: fixtureFolder.userRoot })
+    options.config.siteConfig.languages = ['zh-CN', 'en']
+    options.config.markdown = {
+      ...options.config.markdown,
+      container: {
+        languages: ['zh-cn'],
+      },
+    }
+    const multiCaseMd = await createMarkdownRenderer(options)
+    expect(multiCaseMd.render('::: zh-CN\n繁体/标准\n:::').trim()).toBe('<div lang="zh-CN" data-valaxy-i18n>\n<p>繁体/标准</p>\n</div>')
+    expect(multiCaseMd.render('::: zh-cn\n小写\n:::').trim()).toBe('<div lang="zh-cn" data-valaxy-i18n>\n<p>小写</p>\n</div>')
   })
 })
 

@@ -643,6 +643,13 @@ export interface RuntimeConfig {
     atom: string
     json: string
   }
+  /**
+   * Resolved single-page CSS i18n state for client outline filtering.
+   */
+  cssI18n?: {
+    enable: boolean
+    languages: string[]
+  }
 }
 
 export interface Pkg {

@@ -19,7 +19,6 @@ import { sfcPlugin } from '@mdit-vue/plugin-sfc'
 import { tocPlugin } from '@mdit-vue/plugin-toc'
 import { resolveHeadersFromTokens, resolveTitleFromToken, slugify } from '@mdit-vue/shared'
 
-import { cssI18nContainer } from 'css-i18n'
 import anchorPlugin from 'markdown-it-anchor'
 
 import attrsPlugin from 'markdown-it-attrs'
@@ -30,7 +29,7 @@ import imageFigures from 'markdown-it-image-figures'
 
 import TaskLists from 'markdown-it-task-lists'
 import { groupIconMdPlugin } from 'vitepress-plugin-group-icons'
-import { isKatexPluginNeeded, isMathJaxEnabled } from '../../config/valaxy'
+import { isCssI18nEnabled, isKatexPluginNeeded, isMathJaxEnabled, resolveCssI18nLanguages } from '../../config/valaxy'
 
 import { createMarkdownBaseResolver } from './base'
 import { isPromiseLike, mapRenderResult } from './plugins/async-utils'
@@ -51,7 +50,6 @@ export const defaultCodeTheme = { light: 'github-light', dark: 'github-dark' } a
 // These plugins only use markdown-it's stable structural plugin interface.
 // Their published declarations target markdown-it, while Valaxy's runtime uses
 // the compatible MarkdownExit implementation for async rendering.
-const cssI18nContainerCompat = cssI18nContainer as unknown as (md: MarkdownRenderer, options: Parameters<typeof cssI18nContainer>[1]) => void
 const attrsPluginCompat = attrsPlugin as unknown as (md: MarkdownRenderer, options: Parameters<typeof attrsPlugin>[1]) => void
 const groupIconMdPluginCompat = groupIconMdPlugin as unknown as (md: MarkdownRenderer, options: Parameters<typeof groupIconMdPlugin>[1]) => void
 const sfcPluginCompat = sfcPlugin as unknown as (md: MarkdownRenderer, options: SfcPluginOptions) => void
@@ -114,7 +112,8 @@ export async function setupMarkdownPlugins(
 ) {
   const mdOptions = options?.config.markdown || {}
   const siteConfig: UserSiteConfig = options?.config.siteConfig || {}
-  const languages = siteConfig.languages?.filter((language): language is string => Boolean(language))
+  const cssI18n = isCssI18nEnabled(options?.config)
+  const languages = resolveCssI18nLanguages(options?.config)
   const resolveBase = createMarkdownBaseResolver(base)
 
   if (mdOptions.preConfig)
@@ -125,15 +124,17 @@ export async function setupMarkdownPlugins(
     .use(preWrapperPlugin, { siteConfig })
     .use(snippetPlugin, options?.userRoot ?? '')
     .use(containerPlugin, {
-      languages,
       ...mdOptions?.container,
+      cssI18n,
+      languages,
+      getCssI18nConfig: () => ({
+        enabled: isCssI18nEnabled(options?.config),
+        languages: resolveCssI18nLanguages(options?.config),
+      }),
       blocks: {
         ...mdOptions.blocks,
         ...mdOptions.container?.blocks,
       },
-    })
-    .use(cssI18nContainerCompat, {
-      languages,
     })
     .use(
       linkPlugin,

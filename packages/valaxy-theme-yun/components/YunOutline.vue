@@ -10,7 +10,6 @@ import { useThemeConfig } from '../composables'
 import {
   collectCollapsibleOutlineLinks,
   computeAutoCollapsedLinks,
-  filterOutlineHeadersByLocale,
   findOutlineAncestorLinks,
   normalizeOutlineHash,
 } from '../utils'
@@ -18,16 +17,14 @@ import {
 const emit = defineEmits<{
   select: []
 }>()
-const { locale, t } = useI18n()
+const { t } = useI18n()
 const frontmatter = useFrontmatter()
 const themeConfig = useThemeConfig()
 const containerRef = shallowRef()
 const marker = shallowRef()
 
-const { headers, handleClick } = useOutline()
+const { headers: visibleHeaders, handleClick } = useOutline()
 const { activeLink, refreshMarker } = useActiveAnchor(containerRef, marker)
-
-const visibleHeaders = computed(() => filterOutlineHeadersByLocale(headers.value, locale.value))
 const collapseMode = computed(() => frontmatter.value.outlineCollapsible ?? themeConfig.value.outlineCollapsible ?? true)
 const collapsibleLinks = computed(() => collectCollapsibleOutlineLinks(visibleHeaders.value))
 const collapsibleEnabled = computed(() => collapseMode.value !== false && collapsibleLinks.value.length > 0)

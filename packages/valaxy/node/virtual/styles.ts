@@ -2,7 +2,7 @@ import type { VirtualModuleTemplate } from './types'
 import { existsSync } from 'node:fs'
 
 import { join } from 'node:path'
-import { isKatexPluginNeeded } from '../config/valaxy'
+import { isCssI18nEnabled, isKatexPluginNeeded } from '../config/valaxy'
 import { resolveImportUrl, toAtFS } from '../utils'
 
 export const templateStyles: VirtualModuleTemplate = {
@@ -13,6 +13,9 @@ export const templateStyles: VirtualModuleTemplate = {
     }
 
     const imports: string[] = []
+
+    if (isCssI18nEnabled(config))
+      imports.push('import "/@valaxyjs/css-i18n.css"')
 
     // KaTeX CSS: needed when KaTeX plugin is registered (not MathJax)
     // Keep this global for per-page frontmatter.katex, excerpts and SPA navigation.

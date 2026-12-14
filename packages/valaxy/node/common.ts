@@ -6,6 +6,8 @@ import { uniq } from '@antfu/utils'
 import fs from 'fs-extra'
 import { loadConfigFromFile, mergeConfig } from 'vite'
 import { escapeHtml, sanitizeUrl, serializeInlineJsString } from '../shared'
+import { collectSupportedLocales } from '../shared/utils/i18n'
+import { isCssI18nEnabled, resolveCssI18nLanguages } from './config/valaxy'
 import { foucGuardHtml } from './scripts/fouc-guard'
 import { toAtFS } from './utils'
 
@@ -139,10 +141,24 @@ export async function getIndexHtml({ clientRoot, themeRoot, userRoot, config }: 
     head += foucGuardHtml(foucMaxDuration)
 
   if (config.siteConfig.lang) {
+    const supportedLanguages = collectSupportedLocales(
+      config.siteConfig.lang,
+      config.siteConfig.languages,
+      isCssI18nEnabled(config) ? resolveCssI18nLanguages(config) : [],
+      (config.themeConfig as { locales?: Record<string, { lang?: string } | undefined> })?.locales,
+    )
+    const serializedSupported = `[${supportedLanguages.map(lang => serializeInlineJsString(lang)).join(', ')}]`
     head += `
     <script>
-    const locale = localStorage.getItem('valaxy-locale') || ${serializeInlineJsString(config.siteConfig.lang)};
-    document.documentElement.setAttribute('lang', locale);
+    (function() {
+      var fallback = ${serializeInlineJsString(config.siteConfig.lang)};
+      var supported = ${serializedSupported};
+      var stored = '';
+      try { stored = localStorage.getItem('valaxy-locale') || ''; } catch (e) {}
+      var normalized = stored.trim().toLowerCase();
+      var matched = supported.find(function(lang) { return lang.toLowerCase() === normalized; });
+      document.documentElement.setAttribute('lang', matched || fallback);
+    })();
     </script>
     `
   }

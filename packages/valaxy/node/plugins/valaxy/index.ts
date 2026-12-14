@@ -12,7 +12,7 @@ import { colors } from 'consola/utils'
 import fs from 'fs-extra'
 import { dirname, join, relative, resolve } from 'pathe'
 import { Valaxy } from '../../app'
-import { resolveUserThemeConfig } from '../../config'
+import { hasCssI18nConfigChanged, resolveUserThemeConfig } from '../../config'
 import { vLogger } from '../../logger'
 import { resolveOptions } from '../../options'
 import { toAtFS } from '../../utils'
@@ -20,7 +20,7 @@ import { clearGitTimestampCache, getGitTimestampCache } from '../../utils/getGit
 import { getPagePath } from '../../utils/pageSources'
 import { countPerformanceTime } from '../../utils/performance'
 import { templates } from '../../virtual'
-import { createMarkdownToVueRenderFn } from '../markdown/markdownToVue'
+import { clearMarkdownCache, createMarkdownToVueRenderFn } from '../markdown/markdownToVue'
 
 /**
  * vue component render null
@@ -99,8 +99,11 @@ export async function createValaxyPlugin(
       async load(id) {
         const template = templates.find(t => t.id === id)
         if (template) {
+          const code = await template.getContent.call(this, options)
+          if (id.endsWith('.css'))
+            return code
           return {
-            code: await template.getContent.call(this, options),
+            code,
             map: { mappings: '' },
           }
         }
@@ -168,16 +171,36 @@ export async function createValaxyPlugin(
       async handleHotUpdate(ctx) {
         const { file, server, read } = ctx
 
-        const reloadConfigAndEntries = (config: ValaxyNodeConfig) => {
+        const reloadConfigAndEntries = async (config: ValaxyNodeConfig) => {
+          const cssI18nChanged = hasCssI18nConfigChanged(config, options.config)
+
           serverOptions.onConfigReload?.(config, options.config)
           Object.assign(options.config, config)
 
           valaxyConfig = config
 
-          const moduleIds = ['/@valaxyjs/config', '/@valaxyjs/context']
+          if (cssI18nChanged) {
+            clearMarkdownCache(state)
+            markdownToVue = await createMarkdownToVueRenderFn(options, state)
+          }
+
+          const moduleIds = ['/@valaxyjs/config', '/@valaxyjs/context', '/@valaxyjs/styles', '/@valaxyjs/css-i18n.css']
           const moduleEntries = [
             ...Array.from(moduleIds, id => server.moduleGraph.getModuleById(id)),
           ].filter(<T>(item: T): item is NonNullable<T> => !!item)
+
+          if (cssI18nChanged) {
+            const seen = new Set(moduleEntries)
+            for (const mod of moduleEntries)
+              server.moduleGraph.invalidateModule(mod)
+            for (const [modId, mod] of server.moduleGraph.idToModuleMap) {
+              if (modId.endsWith('.md') && !seen.has(mod)) {
+                server.moduleGraph.invalidateModule(mod)
+                seen.add(mod)
+                moduleEntries.push(mod)
+              }
+            }
+          }
 
           return moduleEntries
         }

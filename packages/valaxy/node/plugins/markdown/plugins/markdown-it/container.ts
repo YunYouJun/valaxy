@@ -12,7 +12,10 @@ import {
 type ContainerPlugin = (
   md: MarkdownRenderer,
   name: string,
-  options?: { render: (tokens: Token[], idx: number) => string },
+  options?: {
+    validate?: (params: string, markup: string) => boolean
+    render?: (tokens: Token[], idx: number) => string
+  },
 ) => void
 const containerCompat = container as unknown as ContainerPlugin
 
@@ -74,6 +77,11 @@ export interface Blocks {
 export interface ContainerOptions {
   blocks?: Blocks
   languages?: string[]
+  cssI18n?: boolean
+  getCssI18nConfig?: () => {
+    enabled: boolean
+    languages: string[]
+  }
 }
 
 const defaultBlocksOptions: Blocks = {
@@ -113,12 +121,33 @@ export function containerPlugin(md: MarkdownRenderer, containerOptions: Containe
       tokens[idx].nesting === 1 ? `<div class="vp-raw">\n` : `</div>\n`,
   })
 
-  const languages = containerOptions.languages || ['zh-CN', 'en']
-  languages.forEach((lang) => {
-    md.use(containerCompat, lang, {
-      render: (tokens: Token[], idx: number) =>
-        tokens[idx].nesting === 1 ? `<div lang="${lang}">\n` : '</div>\n',
-    })
+  const staticLanguages = (
+    containerOptions.languages?.length
+      ? containerOptions.languages
+      : ['zh-CN', 'en']
+  )
+    .map(lang => typeof lang === 'string' ? lang.trim() : '')
+    .filter(Boolean)
+
+  md.use(containerCompat, 'valaxy-css-i18n', {
+    validate(params: string) {
+      const resolved = containerOptions.getCssI18nConfig?.()
+      const enabled = resolved ? resolved.enabled : containerOptions.cssI18n !== false
+      if (!enabled)
+        return false
+
+      const rawLanguages = resolved ? resolved.languages : staticLanguages
+      const languages = rawLanguages.length > 0 ? rawLanguages : ['zh-CN', 'en']
+      const lang = params.trim().split(' ', 2)[0]
+      return Boolean(lang) && languages.some(item => item.trim() === lang)
+    },
+    render(tokens: Token[], idx: number) {
+      if (tokens[idx].nesting === 1) {
+        const lang = tokens[idx].info.trim().split(' ', 2)[0]
+        return `<div lang="${md.utils.escapeHtml(lang)}" data-valaxy-i18n>\n`
+      }
+      return '</div>\n'
+    },
   })
 
   md.use(...createCodeGroup(md))

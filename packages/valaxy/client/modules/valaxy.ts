@@ -15,6 +15,7 @@ import type { ValaxySSGContext } from '../setups'
 import { useStorage } from '@vueuse/core'
 import { nextTick, watch } from 'vue'
 import { createI18n } from 'vue-i18n'
+import { collectSupportedLocales, resolveSupportedLocale } from '../../shared/utils/i18n'
 import { isSamePagePath } from '../utils/path'
 
 // @ts-expect-error virtual
@@ -67,16 +68,30 @@ export async function install({ app, router }: ValaxySSGContext, config: Compute
     // Wait for the hydration to finish before restoring the stored locale.
     await nextTick()
 
+    const supportedLocales = collectSupportedLocales(
+      defaultLang,
+      config.value.siteConfig.languages,
+      config.value.runtimeConfig.cssI18n?.languages,
+      (config.value.themeConfig as { locales?: Record<string, { lang?: string } | undefined> })?.locales,
+    )
     const storedLocale = useStorage('valaxy-locale', defaultLang)
 
-    // Apply the stored locale (if different from default)
-    if (storedLocale.value && storedLocale.value !== i18n.global.locale.value)
-      i18n.global.locale.value = storedLocale.value
+    const applyStoredLocale = (candidate: unknown) => {
+      const resolved = resolveSupportedLocale(candidate, supportedLocales, defaultLang)
+      if (storedLocale.value !== resolved)
+        storedLocale.value = resolved
+      if (resolved !== i18n.global.locale.value)
+        i18n.global.locale.value = resolved
+      if (typeof document !== 'undefined')
+        document.documentElement.setAttribute('lang', resolved)
+    }
+
+    // Apply the stored locale (if valid and different from default)
+    applyStoredLocale(storedLocale.value)
 
     // Keep i18n locale in sync when the stored value changes later
     watch(storedLocale, (val) => {
-      if (val)
-        i18n.global.locale.value = val
+      applyStoredLocale(val)
     })
 
     handleHMR(router)

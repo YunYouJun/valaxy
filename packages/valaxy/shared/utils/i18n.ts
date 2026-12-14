@@ -70,3 +70,65 @@ export function resolveTaxonomyLocaleKey(namespace: TaxonomyNamespace, rawValue:
     isExplicitLocaleKey: false,
   }
 }
+
+/**
+ * Collect the deduplicated list of supported locale codes from site/css-i18n/theme configs.
+ */
+export function collectSupportedLocales(
+  defaultLang?: string,
+  siteLanguages?: readonly string[],
+  extraLanguages?: readonly string[],
+  themeLocales?: Record<string, { lang?: string } | undefined>,
+): string[] {
+  const themeLangs = themeLocales
+    ? Object.values(themeLocales).map(item => item?.lang)
+    : []
+  const candidates = [
+    defaultLang,
+    ...(siteLanguages ?? []),
+    ...(extraLanguages ?? []),
+    ...themeLangs,
+  ]
+  const seen = new Set<string>()
+  const result: string[] = []
+  for (const item of candidates) {
+    const trimmed = typeof item === 'string' ? item.trim() : ''
+    if (!trimmed)
+      continue
+    const key = trimmed.toLowerCase()
+    if (seen.has(key))
+      continue
+    seen.add(key)
+    result.push(trimmed)
+  }
+  return result
+}
+
+/**
+ * Match a candidate locale code case-insensitively against supported locales,
+ * returning the canonical configured locale code if found.
+ */
+export function matchSupportedLocale(
+  candidate: unknown,
+  supported: readonly string[],
+): string | undefined {
+  if (typeof candidate !== 'string')
+    return undefined
+  const normalized = candidate.trim().toLowerCase()
+  if (!normalized)
+    return undefined
+  return supported.find(lang => lang.trim().toLowerCase() === normalized)
+}
+
+/**
+ * Resolve a candidate locale code to a supported locale, falling back to `fallback`.
+ */
+export function resolveSupportedLocale(
+  candidate: unknown,
+  supported: readonly string[],
+  fallback: string,
+): string {
+  if (supported.length === 0)
+    return typeof candidate === 'string' && candidate.trim() ? candidate.trim() : fallback
+  return matchSupportedLocale(candidate, supported) || fallback
+}
