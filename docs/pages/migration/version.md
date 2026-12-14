@@ -7,6 +7,35 @@ categories:
 top: 8
 ---
 
+## v1.7.0 {#v170}
+
+### Single-page CSS i18n (`features.cssI18n`) {#css-i18n}
+
+Valaxy now exposes single-page CSS i18n (`::: zh-CN` / `::: en` fenced containers and CSS `lang` toggling) as an explicit feature flag `features.cssI18n` in `valaxy.config.ts`:
+
+- **v1.x default**: `true` (preserving backward compatibility for existing bilingual blogs).
+- **v2.0 planned default**: `false` (opt-in for blogs that use single-page bilingual content; standalone headings and raw HTML will also require an explicit `data-valaxy-i18n` marker, while `::: <lang>` fences add it automatically).
+
+```ts [valaxy.config.ts]
+import { defineValaxyConfig } from 'valaxy'
+
+export default defineValaxyConfig({
+  features: {
+    // Set `false` for single-language sites or path-based multilingual docs.
+    // Set `true` explicitly if your blog relies on `::: zh-CN` / `::: en` ahead of v2.0.
+    cssI18n: false,
+  },
+})
+```
+
+Behavior improvements in this release:
+
+- **Dynamic language scoping**: Generated rules are scoped to your configured languages (`siteConfig.languages` + `markdown.container.languages`) instead of hardcoding `zh-CN` and `en`. Ordinary foreign-language HTML annotations outside your configured languages (such as `<span lang="ja">東京</span>`) are preserved and no longer hidden.
+- **Native `display` preservation**: Hidden elements use `:not(...)` hide-only selectors without overriding `display` on matching elements (preserving `list-item`, `table-cell`, `flex`, `inline`, etc.).
+- **Unified outline & metadata**: Theme Yun and Theme Press share the same locale outline filtering, and `$t()`, frontmatter object fields, taxonomy i18n, and Press path-based `locales` remain unaffected when `features.cssI18n: false`.
+
+See [i18n Configuration](/guide/i18n#css-i18n-config).
+
 ## v1.4.0 {#v140}
 
 Valaxy 1.4.0 makes a compatibility exception for two changes. Review the impact below before upgrading.

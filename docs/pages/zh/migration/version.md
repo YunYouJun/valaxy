@@ -5,6 +5,35 @@ categories:
 top: 8
 ---
 
+## v1.7.0 {#v170}
+
+### 单页 CSS 国际化（`features.cssI18n`）{#css-i18n}
+
+Valaxy 现已将单页 CSS 国际化（`::: zh-CN` / `::: en` 容器块与基于 CSS `lang` 的显隐切换）收口为 `valaxy.config.ts` 中的显式特性开关 `features.cssI18n`：
+
+- **v1.x 默认值**：`true`（保持对已有双语博客的向后兼容）。
+- **v2.0 计划默认值**：`false`（变为面向博客按需启用；届时独立标题或原生 HTML 也需显式标记 `data-valaxy-i18n`，`::: <lang>` 容器块会自动附加该属性）。
+
+```ts [valaxy.config.ts]
+import { defineValaxyConfig } from 'valaxy'
+
+export default defineValaxyConfig({
+  features: {
+    // 纯单语站点或分路径多语言文档站建议设为 `false`。
+    // 若博客依赖 `::: zh-CN` / `::: en`，可提前显式设为 `true` 以便平滑升级至 v2.0。
+    cssI18n: false,
+  },
+})
+```
+
+本次收口同步带来以下行为改进：
+
+- **按配置语言动态作用域化**：不再硬编码 `zh-CN` 与 `en`，而是根据 `siteConfig.languages` 与 `markdown.container.languages` 动态生成样式；未包含在站点语言列表中的普通外语 HTML 标注（如 `<span lang="ja">東京</span>`）会正常保留，不再被误隐藏。
+- **保留匹配元素原生 `display`**：改用 `:not(...)` 隐藏非匹配元素，不再对匹配元素强行覆盖 `display: block` / `inline`（列表项、表格单元格、`flex` 容器等均保持原有布局）。
+- **统一目录过滤与基础 i18n 隔离**：Theme Yun 与 Theme Press 共享同一套目录语言过滤；关闭 `features.cssI18n` 时，`$t()`、frontmatter 多语言对象、taxonomy i18n 及 Press 分路径 `locales` 均不受影响。
+
+参见[国际化配置开关](/zh/guide/i18n#css-i18n-config)。
+
 ## v1.4.0 {#v140}
 
 Valaxy 1.4.0 对以下两项变更作出兼容性例外。升级前请确认它们是否影响你的站点。
