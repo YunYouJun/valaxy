@@ -199,12 +199,13 @@ export default defineTheme({
 ```
 
 ```ts
+import type { ComponentsOptions } from 'valaxy'
 import type { EditableTreeNode } from 'vue-router/unplugin'
 
 // provided by valaxy, just as a tip
 export interface ValaxyConfig {
   vue?: Parameters<typeof Vue>[0]
-  components?: Parameters<typeof Components>[0]
+  components?: ComponentsOptions
   unocss?: UnoCSSConfig
   pages?: Parameters<typeof Pages>[0]
   extendMd?: (ctx: {

@@ -54,14 +54,14 @@
     "valaxy": "./bin/valaxy.mjs"
   },
   "files": [
+    "THIRD-PARTY-NOTICES.md",
     "bin",
     "client",
     "dist",
     "index.d.ts",
     "shared",
     "shims.d.ts",
-    "types",
-    "vendor"
+    "types"
   ],
   "engines": {
     "node": ">=22.12.0"
@@ -132,7 +132,6 @@
     "minisearch": "catalog:",
     "mlly": "catalog:",
     "nprogress": "catalog:",
-    "obug": "catalog:",
     "open": "catalog:",
     "ora": "catalog:",
     "p-map": "catalog:",
@@ -151,7 +150,6 @@
     "unocss": "catalog:",
     "unplugin": "catalog:",
     "unplugin-utils": "catalog:",
-    "unplugin-vue-components": "catalog:",
     "vanilla-lazyload": "catalog:",
     "vite": "catalog:build",
     "vite-plugin-vue-devtools": "catalog:",

@@ -25,7 +25,7 @@ import { defineValaxyConfig } from 'valaxy'
 
 export default defineValaxyConfig({
   /**
-   * @see https://github.com/unplugin/unplugin-vue-components#configuration
+   * 内置 `valaxy:components` 组件自动注册配置（兼容 `unplugin-vue-components` 配置与 resolvers）
    * `/[\\/]node_modules[\\/]/, ` 不要排除 node_modules/valaxy/client/components 下的组件
    */
   components: {

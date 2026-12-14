@@ -191,7 +191,7 @@ Generated at build time via Vite plugins:
 | frontmatter `layout:` | overrides all |
 | default | theme's `default` |
 
-**Component auto-import:** All `components/` dirs in the roots chain are auto-imported with `unplugin-vue-components`. `allowOverrides: true` — user overrides theme overrides core.
+**Component auto-import:** All `components/` dirs in the roots chain are auto-imported by Valaxy's built-in `valaxy:components` Vite plugin (`node/plugins/components/`, compatible with `unplugin-vue-components` resolvers). `allowOverrides: true` — user overrides theme overrides core.
 
 ## Markdown Processing
 

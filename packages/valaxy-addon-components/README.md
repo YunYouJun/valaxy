@@ -29,7 +29,7 @@ export default defineValaxyConfig({
 
 ### Theme Components
 
-You can also extend `unplugin-vue-components` using the plugin's `ValaxyThemesResolver` to introduce third-party themes. Here is an example using the [Yun](https://github.com/YunYouJun/valaxy/tree/main/packages/valaxy-theme-yun) theme:
+You can also extend Valaxy's built-in `valaxy:components` plugin using `ValaxyThemesResolver` (compatible with `unplugin-vue-components` resolvers) to introduce third-party themes. Here is an example using the [Yun](https://github.com/YunYouJun/valaxy/tree/main/packages/valaxy-theme-yun) theme:
 
 ```ts
 import { defineValaxyConfig } from 'valaxy'

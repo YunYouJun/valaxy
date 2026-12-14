@@ -8,7 +8,6 @@ import { consola } from 'consola'
 
 import { resolve } from 'pathe'
 import { groupIconVitePlugin } from 'vitepress-plugin-group-icons'
-import Components from '../../vendor/components/index.mjs'
 
 import { StateManager } from '../app/state'
 import { customElements } from '../constants'
@@ -19,6 +18,7 @@ import { createRssAssetsPlugin } from '../modules/rss/assets'
 import { scanCodeBlockTitles } from '../utils/groupIcons'
 import { countPerformanceTime } from '../utils/performance'
 import { createCdnPlugin } from './cdn'
+import { createComponentsPlugin } from './components'
 import { createCoverComponentsPlugin } from './coverComponents'
 import { createExcerptAssets } from './excerptAssets'
 import { createConfigPlugin } from './extendConfig'
@@ -228,7 +228,7 @@ export async function ViteValaxyPlugins(
   ])
 
   /**
-   * for unplugin-vue-components
+   * for built-in component auto-import (valaxy:components)
    */
   // Vite's root is the core client directory. Resolve user component directories
   // explicitly so relative defaults cannot scan core again after the user root.
@@ -246,7 +246,19 @@ export async function ViteValaxyPlugins(
       ? [userComponentResolvers]
       : []
 
-  const componentsPlugin = Components({
+  const rawDts = valaxyConfig.components?.dts
+  const resolvedDts = typeof rawDts === 'string'
+    ? resolve(options.userRoot, rawDts)
+    : rawDts ?? resolve(options.tempDir, 'components.d.ts')
+
+  const rawDumpComponentsInfo = valaxyConfig.components?.dumpComponentsInfo
+  const resolvedDumpComponentsInfo = rawDumpComponentsInfo === true
+    ? resolve(options.userRoot, '.components-info.json')
+    : typeof rawDumpComponentsInfo === 'string'
+      ? resolve(options.userRoot, rawDumpComponentsInfo)
+      : rawDumpComponentsInfo
+
+  const componentsPlugin = createComponentsPlugin({
     extensions: ['vue', 'md'],
 
     // The production Vue compiler can inline a Markdown template into its TypeScript script module.
@@ -265,9 +277,10 @@ export async function ViteValaxyPlugins(
      * latter override former
      */
     dirs: componentsDirs,
-    dts: resolve(options.tempDir, 'components.d.ts'),
 
     ...valaxyConfig.components,
+    dts: resolvedDts,
+    dumpComponentsInfo: resolvedDumpComponentsInfo,
     resolvers: [
       ...normalizedComponentResolvers,
       lazyComponents.resolver,
@@ -298,7 +311,7 @@ export async function ViteValaxyPlugins(
 
     createLayoutsPlugin(options),
 
-    // https://github.com/antfu/unplugin-vue-components
+    // Built-in component auto-import (valaxy:components)
     componentsPlugin,
 
     // https://github.com/antfu/unocss

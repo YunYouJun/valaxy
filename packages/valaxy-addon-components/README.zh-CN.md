@@ -29,7 +29,7 @@ export default defineValaxyConfig({
 
 ### 主题组件
 
-还可以通过插件 `ValaxyThemesResolver` 功能扩展 `unplugin-vue-components`，实现引入第三方主题。以下以 [Yun](https://github.com/YunYouJun/valaxy/tree/main/packages/valaxy-theme-yun) 主题为例：
+还可以通过插件 `ValaxyThemesResolver` 功能扩展 Valaxy 内置组件自动引入（`valaxy:components`，兼容 `unplugin-vue-components` resolvers），实现引入第三方主题。以下以 [Yun](https://github.com/YunYouJun/valaxy/tree/main/packages/valaxy-theme-yun) 主题为例：
 
 ```ts
 import { defineValaxyConfig } from 'valaxy'

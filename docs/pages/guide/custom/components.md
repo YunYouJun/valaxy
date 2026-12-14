@@ -25,7 +25,7 @@ import { defineValaxyConfig } from 'valaxy'
 
 export default defineValaxyConfig({
   /**
-   * @see https://github.com/unplugin/unplugin-vue-components#configuration
+   * Built-in `valaxy:components` options (compatible with `unplugin-vue-components` configuration)
    * `/[\\/]node_modules[\\/]/, ` Don't exclude components under node_modules/valaxy/client/components
    */
   components: {

@@ -18,8 +18,8 @@ import { createI18n } from 'vue-i18n'
 import { renderToString } from 'vue/server-renderer'
 import ValaxyLazyViewport, { VALAXY_LAZY_INTEGRITY_MAP_KEY } from '../../packages/valaxy/client/components/ValaxyLazyViewport.vue'
 import { captureDocumentImportMapState, provideDefaultLazyIntegrityMap } from '../../packages/valaxy/client/utils/lazy-css-check'
+import { createComponentsPlugin as Components } from '../../packages/valaxy/node/plugins/components'
 import { createLazyComponents, patchVitePreloadHelper, resolveLazyViewportPath } from '../../packages/valaxy/node/plugins/lazyComponents'
-import Components from '../../packages/valaxy/vendor/components/index.mjs'
 
 const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const requireFromValaxy = createRequire(resolve(rootDir, 'packages/valaxy/package.json'))

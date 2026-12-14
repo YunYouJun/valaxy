@@ -5,13 +5,13 @@ import type { PluginVisualizerOptions } from 'rollup-plugin-visualizer'
 import type { presetAttributify, presetIcons, presetTypography, presetWind4 } from 'unocss'
 import type { VitePluginConfig as UnoCSSConfig } from 'unocss/vite'
 
-import type Components from 'unplugin-vue-components/vite'
 import type Markdown from 'unplugin-vue-markdown/vite'
 import type { UserConfig as ViteUserConfig } from 'vite'
 import type { EditableTreeNode } from 'vue-router/unplugin'
 import type Router from 'vue-router/vite'
 import type { DefaultTheme, PartialDeep, ValaxyConfig } from '../../types'
 import type { createValaxyNode } from '../app'
+import type { ComponentsOptions } from '../plugins/components'
 import type { LayoutsOptions } from '../plugins/layouts'
 import type { MarkdownOptions } from '../plugins/markdown/types'
 
@@ -269,11 +269,11 @@ export interface ValaxyExtendConfig {
     browserTemplateCompilation?: boolean | 'lazy'
   }
   /**
-   * @see https://github.com/unplugin/unplugin-vue-components
+   * Built-in Vue 3 component auto-import options (compatible with `unplugin-vue-components` resolvers & options).
    *
    * exclude @default components/.exclude
    */
-  components?: Parameters<typeof Components>[0]
+  components?: ComponentsOptions
   /**
    * Layout system options, compatible with vite-plugin-vue-layouts-next.
    * @see https://valaxy.site/guide/custom/extend#automatic-layout-registration

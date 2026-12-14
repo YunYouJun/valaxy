@@ -6,9 +6,9 @@ import { createServer } from 'vite'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createI18n } from 'vue-i18n'
 import { scanPostFiles } from '../packages/valaxy/node/modules/utils'
+import { createComponentsPlugin as Components } from '../packages/valaxy/node/plugins/components'
 import VueI18n from '../packages/valaxy/node/plugins/i18n'
 import { createLayoutsPlugin } from '../packages/valaxy/node/plugins/layouts'
-import Components from '../packages/valaxy/vendor/components/index.mjs'
 
 const roots: string[] = []
 const servers: ViteDevServer[] = []

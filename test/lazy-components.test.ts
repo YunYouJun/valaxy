@@ -36,6 +36,7 @@ import {
   resolveModuleIntegrityPolicy,
 } from '../packages/valaxy/client/utils/lazy-module-retry'
 import { createValaxyNode, resolveOptions, ViteValaxyPlugins } from '../packages/valaxy/node'
+import { createComponentsPlugin as Components } from '../packages/valaxy/node/plugins/components'
 import {
   createLazyComponentCode,
   createLazyComponents,
@@ -45,7 +46,6 @@ import {
   scanLazyComponents,
 } from '../packages/valaxy/node/plugins/lazyComponents'
 import { toAtFS } from '../packages/valaxy/node/utils/resolve'
-import Components from '../packages/valaxy/vendor/components/index.mjs'
 import { fixtureFolder } from './shared'
 
 type RegisterHooksFn = (hooks: {
@@ -552,7 +552,7 @@ describe('lazy-components', () => {
     valaxyOptions.config.components = { resolvers: [userLazyResolver] }
     const presetPlugins = await ViteValaxyPlugins(createValaxyNode(valaxyOptions))
     const presetComponentsPlugin = presetPlugins.flat().find(
-      p => p && typeof p === 'object' && 'name' in p && p.name === 'unplugin-vue-components',
+      p => p && typeof p === 'object' && 'name' in p && p.name === 'valaxy:components',
     ) as {
       api?: {
         getOptions?: () => { resolvers?: Array<{ resolve?: unknown }> }

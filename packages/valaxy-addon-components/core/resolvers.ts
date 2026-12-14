@@ -1,6 +1,23 @@
-import type { ComponentResolver } from 'unplugin-vue-components'
 import { promises as fs } from 'node:fs'
 import { resolveModule } from 'local-pkg'
+
+export interface ComponentImportInfo {
+  as?: string
+  name?: string
+  from: string
+  sideEffects?: (ComponentImportInfo | string)[] | ComponentImportInfo | string
+}
+
+export type ComponentResolveResult = PromiseLike<string | ComponentImportInfo | null | undefined | void> | string | ComponentImportInfo | null | undefined | void
+
+export type ComponentResolverFunction = (name: string) => ComponentResolveResult
+
+export interface ComponentResolverObject {
+  type: 'component' | 'directive'
+  resolve: ComponentResolverFunction
+}
+
+export type ComponentResolver = ComponentResolverFunction | ComponentResolverObject
 
 export interface ValaxyThemesResolverOptions {
   themes: string[]

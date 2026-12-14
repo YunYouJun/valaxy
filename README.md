@@ -46,7 +46,7 @@ For an example, you can see [demo/yun](./demo/yun/) folder.
 - 🔧 Type Tooltip for all config by `valaxy.config.ts`
 - 🗒 Extended Markdown Frontmatter
 - 🗂 File based routing via [vue-router](https://router.vuejs.org/file-based-routing/)
-- 📦 Components auto importing via [unplugin-vue-components](https://github.com/antfu/unplugin-vue-components)
+- 📦 Built-in Vue 3 components auto-importing (`valaxy:components`, compatible with `unplugin-vue-components` resolvers)
 - 🖨 Static-site generation (SSG) via the built-in Valaxy SSG engine (SPA is OK!)
 - 🕸 RSS & Sitemap
 - 🎨 Free to use Tailwind CSS via [UnoCSS](https://github.com/antfu/unocss)

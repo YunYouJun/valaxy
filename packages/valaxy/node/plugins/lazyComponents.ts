@@ -35,7 +35,7 @@ function resolveCanonicalPath(filePath: string): string {
 }
 
 /**
- * Convert a component filename stem to PascalCase matching `unplugin-vue-components`.
+ * Convert a component filename stem to PascalCase matching `valaxy:components`.
  */
 function toPascalCase(input: string): string {
   if (!input)
@@ -59,7 +59,7 @@ function isViewportFilePath(filePath: string): boolean {
 /**
  * Scan one or more component directories (ordered from lowest to highest priority,
  * e.g. core -> theme -> addons -> user) for `.vue` files eligible for `<Lazy* />` wrappers.
- * Follows `unplugin-vue-components` precedence: later roots override earlier roots, and within
+ * Follows `valaxy:components` precedence: later roots override earlier roots, and within
  * a single root sorted by normalized file path, the last match wins.
  * Skips hidden directories (e.g. `.exclude`), `covers/`, top-level `index.vue`, and `ValaxyLazyViewport` overrides.
  */
@@ -1024,7 +1024,7 @@ export function patchVitePreloadHelper(code: string): string {
 }
 
 /**
- * Create the `unplugin-vue-components` resolver and Vite virtual-module plugin for `<Lazy* />`.
+ * Create the `valaxy:components` resolver and Vite virtual-module plugin for `<Lazy* />`.
  */
 export function createLazyComponents(
   componentDirs: string | string[],
@@ -1737,7 +1737,7 @@ export function createLazyComponents(
     },
     configureServer(server) {
       server.watcher.add(baseDirs)
-      // Run as a post-hook so unplugin-vue-components updates its registry before we diff state.
+      // Run as a post-hook so valaxy:components updates its registry before we diff state.
       return () => {
         const watchedDirs = getComponentSearchRoots()
         if (watchedDirs.length > 0)
