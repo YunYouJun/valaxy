@@ -10,4 +10,4 @@ Read [YunYouJun/valaxy](https://github.com/YunYouJun/valaxy) for more info.
 
 - VSCode Plugin: [valaxyjs/valaxy-vscode](https://github.com/valaxyjs/valaxy-vscode)
 - Theme Starter: [valaxyjs/valaxy-theme-starter](https://github.com/valaxyjs/valaxy-theme-starter)
-- CSS I18n: [valaxyjs/css-i18n](https://github.com/valaxyjs/css-i18n)
+- Single-page CSS I18n: Built into Valaxy core ([Docs](https://valaxy.site/guide/i18n#css-i18n-config), legacy prototype: [valaxyjs/css-i18n](https://github.com/valaxyjs/css-i18n))

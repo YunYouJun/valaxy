@@ -126,7 +126,6 @@ catalog:
   crc: ^4.3.2
   cross-env: ^10.1.0
   cross-spawn: ^7.1.2
-  css-i18n: ^0.0.5
   dayjs: ^1.11.23
   debug: ^4.4.3
   define-config-ts: ^0.2.0

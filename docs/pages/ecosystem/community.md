@@ -20,7 +20,7 @@ categories:
 
 ### 相关副产物
 
-- [css-i18n](https://github.com/valaxyjs/css-i18n): CSS 国际化方案
+- [css-i18n](https://github.com/valaxyjs/css-i18n): CSS 国际化方案（已归档，现已内置到 Valaxy 核心，见 [单页国际化配置](/guide/i18n#css-i18n-config)）
 
 ## 主题
 

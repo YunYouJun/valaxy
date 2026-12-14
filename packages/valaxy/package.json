@@ -99,7 +99,6 @@
     "chokidar": "catalog:",
     "consola": "catalog:build",
     "cross-spawn": "catalog:",
-    "css-i18n": "catalog:",
     "dayjs": "catalog:",
     "debug": "catalog:",
     "define-config-ts": "catalog:",
