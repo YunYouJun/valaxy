@@ -48,7 +48,7 @@ pnpm create valaxy
 - 🗒 扩展 Markdown Frontmatter
 - 🗂 实现基于文件路由 by [vue-router](https://router.vuejs.org/file-based-routing/)
 - 📦 内置 Vue 3 组件按需自动引入（`valaxy:components`，兼容 `unplugin-vue-components` resolvers）
-- 🖨 静态站点生成 (SSG) by [vite-ssg](https://github.com/antfu/vite-ssg) (支持单页面应用！)
+- 🖨 内置 Valaxy SSG 静态站点生成引擎（也支持 SPA！）
 - 🕸 RSS & Sitemap
 - 🎨 尽情使用 Tailwind CSS by [UnoCSS](https://github.com/antfu/unocss)
 - 🌍 [在同一页面通过 CSS 的 i18n](https://valaxy.site/guide/i18n)

@@ -7,6 +7,8 @@ end: false
 
 ## 自动组件注册 {#automatic-component-registration}
 
+Valaxy 内置了 Vue 3 组件自动引入插件（`valaxy:components`），兼容 [`unplugin-vue-components`](https://github.com/unplugin/unplugin-vue-components) 的配置项与 resolvers。
+
 新建 `components` 文件夹，书写任意 Vue 组件。
 它们会被自动注册，你甚至可以在你的 Markdown 文件中使用它。
 
@@ -33,6 +35,28 @@ export default defineValaxyConfig({
   },
 })
 ```
+
+### 自定义 Resolvers 与单文件禁用 {#custom-resolvers}
+
+无需额外安装 `unplugin-vue-components`，你可以直接在 `valaxy.config.ts` 中通过 `components.resolvers` 配置第三方组件库 resolver 或自定义 `ComponentResolver`；`ComponentsOptions`、`ComponentResolver` 等类型可直接从 `'valaxy'`（或 `'valaxy/node'`）导入：
+
+```ts [valaxy.config.ts]
+import type { ComponentResolver } from 'valaxy'
+import { defineValaxyConfig } from 'valaxy'
+
+const customResolver: ComponentResolver = (name) => {
+  if (name.startsWith('MyUi'))
+    return { name, from: 'my-ui-lib' }
+}
+
+export default defineValaxyConfig({
+  components: {
+    resolvers: [customResolver],
+  },
+})
+```
+
+如需对单个 Vue SFC 或 Markdown 文件跳过组件自动引入转换，可在文件 `<script>` 块中加入 `/* valaxy-components disabled */`（同时向后兼容 `/* unplugin-vue-components disabled */`）。
 
 ### 自定义覆盖主题组件 {#custom-override-theme-component}
 

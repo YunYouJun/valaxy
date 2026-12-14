@@ -221,11 +221,10 @@ Supported extensions: emoji, TOC (`[[toc]]`), code highlighting with line number
 
 ## SSG Build
 
-- Powered by `vite-ssg` with `ViteSSG`
+- Powered by the built-in Valaxy SSG engine (Vue SSR + pure string rendering, no JSDOM)
 - Filters `draft: true` posts in production
 - Supports pagination (`build: { ssgForPagination: true }`)
 - Generates a sitemap from the rendered routes
-- Critical CSS inlined via `beasties`
 - FOUC guard: `body { opacity: 0 }` until CSS loads (`build.foucGuard`)
 
 ## Node Hooks

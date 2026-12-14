@@ -7,6 +7,8 @@ end: false
 
 ## Automatic Component Registration
 
+Valaxy includes a built-in Vue 3 component auto-import plugin (`valaxy:components`), compatible with [`unplugin-vue-components`](https://github.com/unplugin/unplugin-vue-components) options and resolvers.
+
 Create `components` folder, write any Vue components.
 They will be registered automatically and you can even use them in your Markdown files.
 
@@ -33,6 +35,28 @@ export default defineValaxyConfig({
   },
 })
 ```
+
+### Custom Resolvers & Per-File Opt-Out
+
+You can configure `components.resolvers` in `valaxy.config.ts` with third-party UI library resolvers or custom resolver functions/objects without installing `unplugin-vue-components` separately. Types such as `ComponentsOptions` and `ComponentResolver` can be imported directly from `'valaxy'` (or `'valaxy/node'`):
+
+```ts [valaxy.config.ts]
+import type { ComponentResolver } from 'valaxy'
+import { defineValaxyConfig } from 'valaxy'
+
+const customResolver: ComponentResolver = (name) => {
+  if (name.startsWith('MyUi'))
+    return { name, from: 'my-ui-lib' }
+}
+
+export default defineValaxyConfig({
+  components: {
+    resolvers: [customResolver],
+  },
+})
+```
+
+To skip auto-import transformation for a specific Vue SFC or Markdown file, include `/* valaxy-components disabled */` (or the legacy `/* unplugin-vue-components disabled */`) inside the file's `<script>` block.
 
 ### Custom Override Theme Component
 
