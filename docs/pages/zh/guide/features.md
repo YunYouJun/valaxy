@@ -179,7 +179,21 @@ npm run rss
 
 ## 单页 i18n {#i18n-in-one-page}
 
-详情请见 [i18n](/zh/posts/i18n)。
+Valaxy 内置了基于 CSS 的单页多语言方案（`::: zh-CN` / `::: en` 容器块），可通过 `valaxy.config.ts` 中的 `features.cssI18n` 控制开关（v1.x 默认开启以保持兼容，v2.0 计划默认关闭）。
+
+```ts [valaxy.config.ts]
+import { defineValaxyConfig } from 'valaxy'
+
+export default defineValaxyConfig({
+  features: {
+    // 如果不需要单页 CSS 国际化，可设为 false 关闭
+    cssI18n: true,
+  },
+})
+```
+
+- [国际化指南与配置开关](/zh/guide/i18n#css-i18n-config)
+- [设计背景回顾（2022）](/zh/posts/i18n)
 
 
 ## Math | 数学公式 {#math-数学公式}

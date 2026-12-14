@@ -183,8 +183,21 @@ npm run rss
 
 ## i18n in One Page
 
+Valaxy includes built-in single-page CSS i18n (`::: zh-CN` / `::: en` containers) controlled by `features.cssI18n` in `valaxy.config.ts` (enabled by default in v1.x for compatibility; planned to default to `false` in v2.0).
 
-For more info, see [i18n](/posts/i18n).
+```ts [valaxy.config.ts]
+import { defineValaxyConfig } from 'valaxy'
+
+export default defineValaxyConfig({
+  features: {
+    // Set to false to disable single-page CSS i18n if you don't use it
+    cssI18n: true,
+  },
+})
+```
+
+- [i18n Guide & Configuration](/guide/i18n#css-i18n-config)
+- [Design Background (2022)](/posts/i18n)
 
 ## Math | 数学公式
 

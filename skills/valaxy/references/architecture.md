@@ -163,6 +163,7 @@ User files override theme files which override core files. This applies to:
 Generated at build time via Vite plugins:
 - `/@valaxyjs/config` (alias `#valaxy/config`) — JSON-stringified resolved config
 - `/@valaxyjs/styles` (alias `#valaxy/styles`) — Combined styles from all roots
+- `/@valaxyjs/css-i18n.css` — Dynamic single-page CSS i18n rules (imported when `features.cssI18n` is enabled)
 - `/@valaxyjs/context` — `{ userRoot }`
 - `/@valaxyjs/addons` — Auto-imported global addon components
 - `/@valaxyjs/ThemeAppVue` — Theme's App.vue
@@ -212,7 +213,7 @@ Raw Markdown → transformMermaid → transformIncludes → transformCodeBlock
   → markdown-it render → getValaxyMain (wrap in ValaxyMain) → Vue SFC
 ```
 
-**markdown-it plugins** (in order): highlightLine, preWrapper, snippet, container (tip/warning/danger/info/details/code-group/zh-CN/en), cssI18nContainer, link, lineNumber, attrs, emoji, footnote+tooltip, anchor, headers, sfc, title, toc, KaTeX|MathJax, imageFigures, taskLists, groupIcon.
+**markdown-it plugins** (in order): highlightLine, preWrapper, snippet, container (tip/warning/danger/info/details/code-group, plus dynamic locale containers when features.cssI18n is enabled), link, lineNumber, attrs, emoji, footnote+tooltip, anchor, headers, sfc, title, toc, KaTeX|MathJax, imageFigures, taskLists, groupIcon.
 
 Custom blocks configurable via `markdown.blocks` in `valaxy.config.ts`.
 

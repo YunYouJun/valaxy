@@ -72,7 +72,7 @@ export default defineCollection({
 
 ### i18n
 
-- CSS-based bilingual: `::: zh-CN` / `::: en` containers in markdown
+- Single-page CSS i18n (`features.cssI18n` in `valaxy.config.ts`, default `true` in v1.x, planned `false` in v2.0): `::: zh-CN` / `::: en` containers in markdown
 - File-based: `locales/*.yml`
 - Frontmatter: `title: { en: 'Title', 'zh-CN': '标题' }`
 - Tags: `$locale:tag.notes` syntax
