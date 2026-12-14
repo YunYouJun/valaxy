@@ -2,7 +2,7 @@ import MiniSearch from 'minisearch'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
 import { clearFuseSearchCache, useFuseSearch } from '../../packages/valaxy/client/composables/search/useFuseSearch'
-import { clearLocalSearchCache, useLocalSearch } from '../../packages/valaxy/client/composables/search/useLocalSearch'
+import { clearLocalSearchCache, resolveLocalSearchLocaleKey, useLocalSearch } from '../../packages/valaxy/client/composables/search/useLocalSearch'
 
 const siteConfigRef = ref({
   fuse: { dataPath: 'valaxy-fuse-list.json', options: { keys: ['title'] } },
@@ -146,5 +146,42 @@ describe('batch 2 search caching & keyed concurrency', () => {
     await nextTick()
     expect(l2.results.value.map(r => r.id)).toEqual(['/fr'])
     scope2.stop()
+  })
+
+  it('resolveLocalSearchLocaleKey maps regional locales to base/root and shares cache across aliases', async () => {
+    const buildSerialized = (id: string, title: string) => {
+      const idx = new MiniSearch({ fields: ['title', 'titles', 'text'], storeFields: ['title', 'titles'] })
+      idx.add({ id, title, titles: [], text: 'hello' })
+      return JSON.stringify(idx)
+    }
+
+    const rootLoader = vi.fn().mockResolvedValue({ default: buildSerialized('/guide', 'Alpha Root') })
+    const zhLoader = vi.fn().mockResolvedValue({ default: buildSerialized('/zh/guide', 'Alpha ZH') })
+    searchIndexState.loaders = { root: rootLoader, zh: zhLoader }
+
+    expect(resolveLocalSearchLocaleKey(searchIndexState.loaders, 'zh-CN')).toBe('zh')
+    expect(resolveLocalSearchLocaleKey(searchIndexState.loaders, 'en-US')).toBe('root')
+
+    const scope = effectScope()
+    const query = ref('Alpha')
+    const search = scope.run(() => useLocalSearch(query))!
+
+    await search.load('zh-CN')
+    await nextTick()
+    expect(search.results.value.map(r => r.id)).toEqual(['/zh/guide'])
+    expect(zhLoader).toHaveBeenCalledTimes(1)
+
+    // Loading the base locale 'zh' reuses the already cached instance without calling zhLoader again.
+    await search.load('zh')
+    await nextTick()
+    expect(search.results.value.map(r => r.id)).toEqual(['/zh/guide'])
+    expect(zhLoader).toHaveBeenCalledTimes(1)
+
+    await search.load('en-US')
+    await nextTick()
+    expect(search.results.value.map(r => r.id)).toEqual(['/guide'])
+    expect(rootLoader).toHaveBeenCalledTimes(1)
+
+    scope.stop()
   })
 })

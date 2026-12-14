@@ -225,8 +225,6 @@ export async function localSearchPlugin(
     config: () => ({
       optimizeDeps: {
         include: [
-          'valaxy > @vueuse/integrations/useFocusTrap',
-          'valaxy > mark.js/src/vanilla.js',
           'valaxy > minisearch',
         ],
       },

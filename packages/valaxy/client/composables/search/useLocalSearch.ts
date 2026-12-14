@@ -21,6 +21,23 @@ export function clearLocalSearchCache() {
   localSearchInFlight.clear()
 }
 
+/**
+ * Resolve the closest `@localSearchIndex` key for a given locale.
+ */
+export function resolveLocalSearchLocaleKey(
+  searchIndex: Record<string, unknown>,
+  locale: string,
+): string | undefined {
+  if (Object.hasOwn(searchIndex, locale))
+    return locale
+  const baseLocale = locale.split('-')[0]
+  if (baseLocale && Object.hasOwn(searchIndex, baseLocale))
+    return baseLocale
+  if (Object.hasOwn(searchIndex, 'root'))
+    return 'root'
+  return Object.keys(searchIndex)[0]
+}
+
 export function useLocalSearch(query: Ref<string>) {
   const results = shallowRef<LocalSearchResult[]>([])
   const loading = ref(false)
@@ -39,11 +56,26 @@ export function useLocalSearch(query: Ref<string>) {
 
     loading.value = true
     try {
-      let pending = localSearchInFlight.get(locale)
+      const searchIndex = (await import('@localSearchIndex')).default
+      const indexKey = resolveLocalSearchLocaleKey(searchIndex, locale)
+      if (!indexKey) {
+        if (requestId === latestRequestId)
+          miniSearch.value = null
+        return
+      }
+
+      const resolvedCached = localSearchCache.get(indexKey)
+      if (resolvedCached) {
+        localSearchCache.set(locale, resolvedCached)
+        if (requestId === latestRequestId)
+          miniSearch.value = resolvedCached
+        return
+      }
+
+      let pending = localSearchInFlight.get(indexKey)
       if (!pending) {
         pending = (async () => {
-          const searchIndex = (await import('@localSearchIndex')).default
-          const loader = searchIndex[locale] ?? searchIndex[Object.keys(searchIndex)[0]]
+          const loader = searchIndex[indexKey]
           if (!loader)
             return null
           const mod = await loader()
@@ -53,15 +85,17 @@ export function useLocalSearch(query: Ref<string>) {
             fields: ['title', 'titles', 'text'],
             storeFields: ['title', 'titles'],
           })
-          localSearchCache.set(locale, instance)
+          localSearchCache.set(indexKey, instance)
           return instance
         })().finally(() => {
-          localSearchInFlight.delete(locale)
+          localSearchInFlight.delete(indexKey)
         })
-        localSearchInFlight.set(locale, pending)
+        localSearchInFlight.set(indexKey, pending)
       }
 
       const instance = await pending
+      if (instance)
+        localSearchCache.set(locale, instance)
       if (requestId === latestRequestId)
         miniSearch.value = instance
     }

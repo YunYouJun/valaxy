@@ -1,16 +1,28 @@
 <script lang="ts" setup>
+import type { Ref } from 'vue'
 import type { LocalSearchResult } from '../composables/search/useLocalSearch'
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useLocalSearch } from '../composables/search/useLocalSearch'
 
 const props = defineProps<{
   open: boolean
+  locale?: string
 }>()
 
 const emit = defineEmits<{
   (e: 'close'): void
 }>()
+
+let i18nLocale: Ref<string> | undefined
+try {
+  i18nLocale = useI18n().locale
+}
+catch {
+  // Allow standalone usage without vue-i18n installed.
+}
+const activeLocale = computed(() => props.locale ?? i18nLocale?.value ?? 'root')
 
 const query = ref('')
 const { results, loading, load } = useLocalSearch(query)
@@ -18,12 +30,12 @@ const selectedIndex = ref(0)
 
 const router = useRouter()
 
-watch(() => props.open, (val) => {
+watch([() => props.open, activeLocale], ([val, loc], prev) => {
   if (val) {
-    load()
+    load(loc)
     selectedIndex.value = 0
   }
-  else {
+  else if (prev?.[0]) {
     query.value = ''
   }
 }, { immediate: true })
