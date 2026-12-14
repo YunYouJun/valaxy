@@ -16,11 +16,23 @@ Changes relative to the recorded distributions:
 
 `index.mjs`/`index.d.mts` adapters select the Vite entry and provide ESM types.
 The upstream formatting is retained to keep these changes reviewable.
-`test/build-plugins.test.ts` covers overrides, hot updates, literal project paths
-and compiled JSON/YAML locales. Full Yun/Press SSG and packed-consumer tests verify
-the published artifacts. No audit exemptions or consumer overrides are needed
-for the replacement scanners. Remove a snapshot once its upstream stable release
-provides the same scanning/ordering behavior and passes these regressions.
+`test/build-plugins.test.ts` and `test/lazy-components.test.ts` cover root overrides,
+hot updates, literal project paths, and compiled JSON/YAML locales. Full Yun/Press SSG
+and packed-consumer tests verify the published artifacts. No audit exemptions or
+consumer overrides are needed for the replacement scanners.
+
+Why Valaxy did not wait for upstream (`unplugin/unplugin-vue-components#831` / Valaxy `#505`):
+- Upstream `#831` remains open (`SuperchupuDev/tinyglobby#189` stalled on package-size concerns,
+  and our minimal upstream PR `unplugin/unplugin-vue-components#922` is still unmerged).
+- Pinning `unplugin-vue-components@28.0.0` is not viable because it brings back the vulnerable
+  `fast-glob → micromatch → braces` chain and cannot support Valaxy's Vite 8 and lazy-component
+  integrations.
+- Instead, Valaxy maintains this vendored `32.1.0` snapshot with `dirs`/`globs` priority sorting
+  in `Context.updateComponentNameMap()`, paired with explicit `roots`-ordered `componentsDirs`
+  in `packages/valaxy/node/plugins/preset.ts`.
+
+Remove this snapshot once upstream merges `#922` (or equivalent ordering/API support) and
+passes these regressions.
 
 The layout system was vendored from `vite-plugin-vue-layouts-next@3.2.0` until Valaxy
 replaced it with its own `node/plugins/layouts.ts` and `client/utils/layouts.ts`,
