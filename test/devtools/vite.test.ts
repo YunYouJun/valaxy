@@ -12,7 +12,7 @@ import { createOpenService } from '@devframes/service-open'
 import { createShikiService } from '@devframes/service-shiki'
 import { createKitContext } from '@vitejs/devtools-kit/node'
 import { normalize } from 'pathe'
-import { resolveConfig } from 'vite'
+import { createServer, resolveConfig } from 'vite'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ValaxyDevtools from '../../packages/devtools/src/node'
 import { defineValaxyDevtoolsPlugin } from '../../packages/devtools/src/plugin'
@@ -204,4 +204,30 @@ describe('vite hosted DevTools services', () => {
     await expect(start({ plugins: [defineValaxyDevtoolsPlugin({ apiVersion: 1, id: 'test', name: 'Test', setup })] })).rejects.toBe(error)
     expect(setup).not.toHaveBeenCalled()
   })
+
+  it('starts native Vite DevTools host cleanly and serves Valaxy DevTools client', async () => {
+    const plugin = ValaxyDevtools({ userRoot: site })
+    const server = await createServer({
+      configFile: false,
+      root: site,
+      logLevel: 'error',
+      devtools: { apply: 'serve', mcp: false },
+      plugins: [plugin],
+      server: { host: '127.0.0.1', port: 0, watch: null },
+    })
+    try {
+      await server.listen()
+      const openPath = plugin.api?.getOpenPath()
+      expect(openPath).toBe('/__valaxy_devtools__/')
+      const origin = server.resolvedUrls?.local[0]
+      expect(origin).toBeTruthy()
+      const res = await fetch(new URL(openPath!, origin))
+      expect(res.status).toBe(200)
+      const html = await res.text()
+      expect(html).toContain('<title>Valaxy DevTools</title>')
+    }
+    finally {
+      await server.close()
+    }
+  }, 30_000)
 })

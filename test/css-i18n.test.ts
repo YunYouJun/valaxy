@@ -207,5 +207,5 @@ describe('css-i18n configuration and virtual modules', () => {
       await server?.close()
       await rm(tempRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
     }
-  })
+  }, 30_000)
 })

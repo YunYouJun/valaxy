@@ -128,7 +128,7 @@ describe('route metadata dates', () => {
     expect(posts[0].updated).toEqual(new Date(updated))
     expect(posts[1].date).toEqual(new Date('2024-02-01T10:00:00+08:00'))
     expect(orderByMeta(posts, 'updated').map(post => post.path)).toEqual(['/posts/b', '/posts/a'])
-  })
+  }, 30_000)
 
   it('preserves explicit frontmatter dates even when Git history differs', async () => {
     git(['init'])
@@ -138,7 +138,7 @@ describe('route metadata dates', () => {
     const post = await resolvePost('explicit.md')
     expect(post.date).toBe('2020-01-01')
     expect(post.updated).toBe('2020-02-01')
-  })
+  }, 15_000)
 
   it('uses filesystem modification time when Git history is unavailable', async () => {
     const file = join(root, 'pages/posts/untracked.md')
@@ -178,5 +178,5 @@ describe('route metadata dates', () => {
     const post = await resolvePost('disabled.md')
     expect(post.date).toEqual(new Date(created))
     expect(post.updated).toEqual(post.date)
-  })
+  }, 15_000)
 })

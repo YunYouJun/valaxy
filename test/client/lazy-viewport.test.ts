@@ -2315,8 +2315,7 @@ describe('valaxyLazyViewport', () => {
 
         ;(sriVpHost.querySelector('.lazy-viewport-retry') as HTMLButtonElement).click()
         await nextTick()
-        await new Promise(resolve => setTimeout(resolve, 25))
-        expect(sriVpHost.dataset.lazyState).toBe('error')
+        await vi.waitFor(() => expect(sriVpHost.dataset.lazyState).toBe('error'))
         expect((globalThis as Record<string, unknown>).__sriVpTamperedRan).toBeUndefined()
 
         httpSources.set(`${sriViewportUrl}?lazy-retry=1`, sriViewportSource)
