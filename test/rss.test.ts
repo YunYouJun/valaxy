@@ -123,6 +123,31 @@ This is hidden.`,
       expect(posts?.map(p => p.title)).toEqual(['Test Post 2', 'Test Post 1'])
     })
 
+    it('should read offset-free dates in the site timezone', async () => {
+      await fs.writeFile(
+        resolve(mockUserRoot, 'pages/posts/naive.md'),
+        '---\ntitle: Naive\ndate: 2024-03-01 10:00:00\nupdated: 2024-03-02 10:00\n---\n# Naive\nBody.',
+        'utf-8',
+      )
+      const mockOptions = {
+        userRoot: mockUserRoot,
+        config: {
+          siteConfig: { url: 'https://example.com/', lang: 'en', timezone: 'Asia/Shanghai' },
+          modules: { rss: { fullText: false, extractImagePathsFromHTML: true } },
+        },
+      } as ResolvedValaxyOptions
+
+      const posts = await getPosts({
+        author: { name: 'Test Author', email: 'test@example.com' },
+        files: [resolve(mockUserRoot, 'pages/posts/naive.md')],
+        DOMAIN: 'https://example.com',
+      }, mockOptions)
+
+      expect(posts?.[0].date.toISOString()).toBe('2024-03-01T02:00:00.000Z')
+      expect(posts?.[0].published?.toISOString()).toBe('2024-03-01T02:00:00.000Z')
+      expect(posts?.[0].updated?.toISOString()).toBe('2024-03-02T02:00:00.000Z')
+    })
+
     it('should sort posts by date (default)', async () => {
       const author: Author = {
         name: 'Test Author',
