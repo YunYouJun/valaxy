@@ -135,7 +135,7 @@ Markdown supports the same component with independent props and state:
 <HelloValaxyCover subtitle="The same component, inside your story." />
 ```
 
-The example defaults to `context="body"` when used directly. Each card, header and body instance keeps its own toggle state. Yun integrates component covers; other themes can use the core `<ValaxyCover :src="cover" :component="coverComponent" :component-props="coverProps" />` renderer. Vue components in article content work across themes; see [Using Vue in Markdown](/guide/markdown#using-vue-in-markdown).
+The example defaults to `context="body"` when used directly. Each card, header and body instance keeps its own toggle state. Yun integrates component covers; other themes can use the core `<ValaxyCover :src="cover" :component="coverComponent" :component-props="coverProps" />` renderer. Vue components in article content work across themes; see [Using Vue in Markdown](/guide/markdown-vue#embed).
 
 ### Animation and rendering {#cover-animation}
 

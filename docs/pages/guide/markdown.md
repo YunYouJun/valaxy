@@ -28,20 +28,7 @@ Of course, you can still add MarkdownIt plugins in Valaxy to implement more feat
 
 ## Using Vue in Markdown
 
-You can directly import and use Vue components in Markdown files.
-
-For example, create a Vue component `CustomVueDemo.vue` in the `components` directory:
-
-<<< @/components/CustomVueDemo.vue [components/CustomVueDemo.vue]
-
-```md [pages/posts/xxx.md]
----
-title: Using Vue in Markdown
----
-
-<!-- Use it directly in markdown: -->
-<CustomVueDemo />
-```
+Use `<DemoCounter />` to embed an auto-imported component. See [Vue in Markdown](/guide/markdown-vue) for a live example with source and reset controls.
 
 ## Emoji :tada:
 

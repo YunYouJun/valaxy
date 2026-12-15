@@ -137,7 +137,7 @@ coverProps:
 <HelloValaxyCover subtitle="在正文中，也能点亮星空。" />
 ```
 
-示例组件直接使用时默认 `context="body"`，卡片、文章头部和正文实例各自保存开关状态。Yun 已接入组件封面；其他主题可以使用核心的 `<ValaxyCover :src="cover" :component="coverComponent" :component-props="coverProps" />` 接入。正文 Vue 组件的支持不受主题限制，更多见 [在 Markdown 中使用 Vue](/zh/guide/markdown#using-vue-in-markdown)。
+示例组件直接使用时默认 `context="body"`，卡片、文章头部和正文实例各自保存开关状态。Yun 已接入组件封面；其他主题可以使用核心的 `<ValaxyCover :src="cover" :component="coverComponent" :component-props="coverProps" />` 接入。正文 Vue 组件的支持不受主题限制，更多见 [在 Markdown 中使用 Vue](/zh/guide/markdown-vue#embed)。
 
 ### 动画与渲染 {#cover-animation}
 

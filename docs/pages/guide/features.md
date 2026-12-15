@@ -30,6 +30,10 @@ just like the Ship of Theseus.
 
 See more at [Customizing Components](/guide/custom/components).
 
+## Interactive examples {#vue-demo}
+
+Use a `demo` fence to embed a Vue component in a tutorial. Readers can interact with it, reset it and copy the source. You maintain one `.vue` file. [Try the counter](/guide/markdown-vue#demo).
+
 ## UnoCSS
 
 

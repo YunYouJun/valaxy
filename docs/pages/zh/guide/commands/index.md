@@ -16,6 +16,8 @@ Commands:
   valaxy build [root]  build your blog to static content
   valaxy rss [root]    generate rss feed
   valaxy new <title>   Draft a new post
+  valaxy inspect [root]  Inspect a page or list auto-imported components
+  valaxy check [root]    Check a Markdown page and its demo references
   valaxy debug         Display debug information for your Valaxy project
 
 Positionals:
@@ -83,6 +85,24 @@ pnpm add -g valaxy
 - `valaxy debug --plain`: 输出可粘贴到 Issue 的环境与项目信息
 
 
+
+## 查询组件与检查文章 {#inspect-check}
+
+在站点根目录运行以下命令，无需启动开发服务器或 MCP。将示例路径换成你的文章路径。
+
+```sh
+pnpm exec valaxy inspect --components --json
+pnpm exec valaxy inspect --component ValaxyCover --json
+pnpm exec valaxy inspect --file pages/posts/hello-valaxy.md --json
+pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json
+```
+
+- `inspect --components` 列出[自动导入名和来源文件](/zh/guide/custom/components#component-source)。
+- `inspect --component ValaxyCover` 按注册名查询单个 Vue 组件的 [props、事件和插槽](/zh/guide/custom/components#component-api)。每次查询只使用 `--components`、`--component`、`--file` 中的一项。
+- `inspect --file` 返回页面路由、预览路径和公开元数据。
+- `check --file` 检查元数据、路由、布局、本地链接、图片和 [Demo 引用](/zh/guide/markdown-vue#check)。出现错误时退出码为 1，只有警告时为 0。加上 `--vue` 可检查自动导入的组件名、必填属性和未声明的属性。该选项仅在本地运行，不校验表达式类型。
+
+`--file` 相对站点根目录解析。例如在站点外可运行 `valaxy check ./blog --file pages/posts/hello-valaxy.md`。省略 `--json` 可阅读文本诊断。参阅[与 AI 协作](/zh/guide/work-with-ai#content-cli)了解如何处理检查结果。
 
 ## SSG 引擎 {#ssg-engines}
 

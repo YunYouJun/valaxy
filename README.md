@@ -46,6 +46,7 @@ For an example, you can see [demo/yun](./demo/yun/) folder.
 - 🔧 Type Tooltip for all config by `valaxy.config.ts`
 - 🗒 Extended Markdown Frontmatter
 - 🗂 File based routing via [vue-router](https://router.vuejs.org/file-based-routing/)
+- 🧩 [Interactive Vue demos in Markdown](https://valaxy.site/guide/markdown-vue#demo) with reset, source preview and copy controls
 - 📦 Built-in Vue 3 components auto-importing (`valaxy:components`, compatible with `unplugin-vue-components` resolvers)
 - 🖨 Static-site generation (SSG) via the built-in Valaxy SSG engine (SPA is OK!)
 - 🕸 RSS & Sitemap
@@ -63,6 +64,7 @@ For an example, you can see [demo/yun](./demo/yun/) folder.
 
 ### AI-ready
 
+- [Component discovery and article checks](https://valaxy.site/guide/commands/#inspect-check) — `valaxy inspect --components --json`, `valaxy check --file <path> --json`
 - [Agent Skills](https://valaxy.site/guide/work-with-ai#agent-skills) — `npx skills add YunYouJun/valaxy`
 - [Local read-only MCP](https://valaxy.site/guide/work-with-ai#mcp) — `mcp: true`
 - [llms.txt / Markdown output](https://valaxy.site/guide/work-with-ai#llms-txt) — `llms.enable`

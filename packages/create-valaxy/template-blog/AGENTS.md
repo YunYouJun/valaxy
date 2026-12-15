@@ -25,6 +25,13 @@ pnpm exec valaxy new your-post-slug
 
 Replace `https://example.com/` in `site.config.ts` before publishing. The sitemap, RSS, and `llms.txt` use that address.
 
+## Vue in posts
+
+1. Run `pnpm exec valaxy inspect --components --json` at the site root. Choose a file-based auto-import by `name`. Inspect its props, events and slots with `pnpm exec valaxy inspect --component HelloValaxyCover --json`, substituting the registered name. Check `from` for runtime behavior.
+2. Embed a Vue tag for ordinary interactions. Use a fenced `demo` block containing only a PascalCase component name when the author wants to publish the entire Vue file. See [Vue in Markdown](https://valaxy.site/guide/markdown-vue).
+3. Run `pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json` with the actual article path. Fix `demo-invalid` syntax or `demo-missing` references using the diagnostic line and hint. Supply missing required props inside a demo wrapper. Check warnings for intentional fallthrough attributes before editing. Recheck after editing.
+4. Verify the interaction in the browser. For demos, check reset and source display too. Article checks do not execute components.
+
 ## AI-readable output
 
 This project sets `llms.enable: true`. `pnpm build` writes `dist/llms.txt`, `dist/llms-full.txt`, and raw post Markdown under `dist/`. Those files publish post Markdown with the site. Turn that off with `llms.enable: false` in `site.config.ts`.

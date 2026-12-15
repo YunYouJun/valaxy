@@ -8,6 +8,7 @@ Valaxy provides Agent Skills, theme prompts, and optional AI-readable content ou
 
 | Capability | Default state | How to use it |
 | --- | --- | --- |
+| [Local CLI](#content-cli) | Included with Valaxy | Discover components and check articles and demo references without enabling MCP |
 | Agent Skills | Install on demand | Provide Valaxy development knowledge to a coding assistant |
 | Theme prompts | Use on demand | Generate a theme prompt and copy it into a coding assistant |
 | `llms.txt` and Markdown output | Off in the framework, so existing sites stay off. New projects from `pnpm create valaxy` set `llms.enable: true` | Set `llms.enable` in `site.config.ts`. Use `false` to stop publishing post Markdown |
@@ -111,7 +112,7 @@ Check that these six tools appear, then try: “List my blog posts, inspect the 
 | `valaxy_read_page` | Read body segments and selected metadata using a relative path from query results |
 | `valaxy_list_collections` | List first-level directories under `pages/collections/` with accessible page counts |
 | `valaxy_inspect_page` | Inspect routes, aliases, preview paths, layouts, selected metadata and draft status after configuration and route hooks |
-| `valaxy_check_page` | Check metadata, route collisions, layouts, local Markdown links and images; return diagnostic codes, locations and repair hints |
+| `valaxy_check_page` | Check metadata, route collisions, layouts, local Markdown links, images and `demo` component references; return diagnostic codes, locations and repair hints |
 
 Lists and search return 20 items by default, up to 50 per request. Continue using the returned `nextOffset`. Reading returns 10,000 characters by default, up to 20,000 per request. Collection browsing uses Markdown files; it does not execute TypeScript collection configuration or include external link-only entries.
 
@@ -119,24 +120,30 @@ Lists and search return 20 items by default, up to 50 per request. Continue usin
 
 AI can edit Markdown directly. MCP adds access to how Valaxy interprets that content: hooks may rewrite routes, metadata may come from site defaults, and a link may point to a draft. The current source file alone cannot answer these questions.
 
-Both `valaxy_inspect_page` and `valaxy_check_page` accept `path`, such as `pages/posts/hello.md`. They share Valaxy's route generation pipeline, including default frontmatter, theme/addon hooks, `router.extendRoute`, and final route-tree hooks. Each request scans current files so edits are reflected immediately. Layout checks read the actual layout plugin registry, including normalized names and exclusions.
+Both `valaxy_inspect_page` and `valaxy_check_page` accept `path`, such as `pages/posts/hello-valaxy.md`. They share Valaxy's route generation pipeline, including default frontmatter, theme/addon hooks, `router.extendRoute`, and final route-tree hooks. Each request scans current files so edits are reflected immediately. Layout checks read the actual layout plugin registry, including normalized names and exclusions.
 
 `previewPath` includes the site base. `draft`, `hidden`, and `includedInProductionRoutes` distinguish draft status, hidden status, and whether current resolved routes pass the production draft filter. Hidden pages may still be generated. Inspection uses the current development configuration; runtime router mutations, dynamic `definePage` metadata and production-specific configuration differences are outside its scope.
 
-Check results include `ok`, `diagnostics`, and `totalDiagnostics`, returning at most the first 100 diagnostics. Invalid metadata and route collisions are errors. Unresolved local links, images and layouts, and links to draft routes are warnings. Checks cover standard Markdown links/images, excluding external URLs, fragment anchors, Vue/HTML dynamic assets and custom resolvers. They do not replace a full build or browser preview.
+Check results include `ok`, `diagnostics`, and `totalDiagnostics`, returning at most the first 100 diagnostics. Invalid metadata, route collisions, malformed demo blocks and missing demo components are errors. Unresolved local links, images and layouts, and links to draft routes are warnings. Checks cover standard Markdown links/images, excluding external URLs, fragment anchors, Vue/HTML dynamic assets and custom resolvers. They do not replace a full build or browser preview.
 
 Inspection runs configured Markdown/route hooks and trusts project code, just like the development server. It never evaluates JavaScript frontmatter. Both tools enforce MCP visibility settings. Malformed frontmatter remains unavailable over MCP; use the local CLI below to diagnose its syntax.
 
 ### CLI and Node API {#content-cli}
 
-Run the same checks from your site directory without enabling MCP:
+Run these commands at the site root. The local CLI provides the component inventory and [individual component APIs](/guide/custom/components#component-api). The MCP page checker returns basic article diagnostics. Enable [Vue prop checks](/guide/markdown-vue#check) locally with `--vue` or the Node API option `checkVue: true`.
 
 ```bash
-pnpm exec valaxy inspect --file pages/posts/hello.md --json
-pnpm exec valaxy check --file pages/posts/hello.md --json
+pnpm exec valaxy inspect --components --json
+pnpm exec valaxy inspect --component ValaxyCover --json
+pnpm exec valaxy inspect --file pages/posts/hello-valaxy.md --json
+pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json
 ```
 
-You can pass a site directory, for example `valaxy check ./blog --file pages/posts/hello.md`. `--file` is always relative to the site root. Omit `--json` for readable diagnostics. Errors or command failures set exit code 1; warnings alone leave exit code 0. The local CLI can inspect the author's own drafts, hidden and protected pages, while still excluding passwords and raw frontmatter from its output.
+Try this task with an assistant that has access to your project.
+
+> Replace the `<HelloValaxyCover />` tag in the body of `pages/posts/hello-valaxy.md` with an [interactive example](/guide/markdown-vue#demo). Use `pnpm exec valaxy inspect --components --json` to find the component name. Check defaults with `pnpm exec valaxy inspect --component HelloValaxyCover --json`. Read the file at `from` and confirm its source is suitable for publication. Run `pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json`, repair references using `code`, `line` and `hint`, and rerun the check. Test the interaction, reset button and source panel in a browser.
+
+You can pass a site directory, for example `valaxy check ./blog --file pages/posts/hello-valaxy.md`. `--file` is always relative to the site root. Omit `--json` for readable diagnostics. Errors or command failures set exit code 1; warnings alone leave exit code 0. The local CLI can inspect the author's own drafts, hidden and protected pages, while still excluding passwords and raw frontmatter from its output.
 
 Node integrations use the same service and release resources when finished:
 
@@ -144,9 +151,9 @@ Node integrations use the same service and release resources when finished:
 import { createContentService, createValaxyNode, resolveOptions } from 'valaxy/node'
 
 const node = createValaxyNode(await resolveOptions({ userRoot: process.cwd() }))
-const content = createContentService(node)
+const content = createContentService(node, { checkVue: true })
 try {
-  const result = await content.checkPage('pages/posts/hello.md')
+  const result = await content.checkPage('pages/posts/hello-valaxy.md')
   console.log(result)
 }
 finally {

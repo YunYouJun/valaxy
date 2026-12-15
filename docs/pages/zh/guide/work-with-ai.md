@@ -8,6 +8,7 @@ Valaxy 提供 Agent Skills、主题提示词和可选的 AI 可读内容输出�
 
 | 能力 | 默认状态 | 使用方式 |
 | --- | --- | --- |
+| [本地 CLI](#content-cli) | 随 Valaxy 安装 | 查询组件来源、检查文章和 Demo 引用，无需启用 MCP |
 | Agent Skills | 按需安装 | 为编程助手提供 Valaxy 开发知识 |
 | 主题提示词 | 按需使用 | 生成主题开发提示词并复制到编程助手 |
 | `llms.txt` 与 Markdown 输出 | 框架默认关闭，已有站点保持关闭。`pnpm create valaxy` 创建的新项目设置 `llms.enable: true` | 在 `site.config.ts` 中设置 `llms.enable`。设为 `false` 可停止发布文章 Markdown |
@@ -115,7 +116,7 @@ export default defineValaxyConfig({
 | `valaxy_read_page` | 根据查询结果中的相对路径分段读取正文与选定元数据 |
 | `valaxy_list_collections` | 按 `pages/collections/` 的一级目录列出合集目录和可访问页面数量 |
 | `valaxy_inspect_page` | 查询配置与路由钩子处理后的路由、别名、预览路径、布局、选定元数据和草稿状态 |
-| `valaxy_check_page` | 检查元数据、路由冲突、布局、本地 Markdown 链接与图片，返回问题代码、位置和修复建议 |
+| `valaxy_check_page` | 检查元数据、路由冲突、布局、本地 Markdown 链接、图片和 `demo` 组件引用，返回问题代码、位置和修复建议 |
 
 列表和搜索默认每页返回 20 项，最多 50 项；用返回的 `nextOffset` 继续查询。正文默认每次返回 10,000 个字符，最多 20,000 个字符。合集浏览以 Markdown 文件为准，不执行合集的 TypeScript 配置，也不包含纯外链条目。
 
@@ -123,24 +124,30 @@ export default defineValaxyConfig({
 
 AI 可以直接修改 Markdown；MCP 的额外价值是让它查询 Valaxy 如何处理这些文件。例如，文章的路由可能被钩子改写，元数据可能来自站点默认值，链接目标可能仍是草稿。这些信息无法仅凭当前 Markdown 文件判断。
 
-`valaxy_inspect_page` 和 `valaxy_check_page` 都接受 `path`，例如 `pages/posts/hello.md`。它们复用 Valaxy 的路由生成流程，包括站点默认 frontmatter、主题/插件钩子、`router.extendRoute` 和最终路由树钩子。每次请求重新扫描当前文件，编辑后即可再次检查。布局检查读取实际布局插件生成的注册表，支持布局名称规范化和排除配置。
+`valaxy_inspect_page` 和 `valaxy_check_page` 都接受 `path`，例如 `pages/posts/hello-valaxy.md`。它们复用 Valaxy 的路由生成流程，包括站点默认 frontmatter、主题/插件钩子、`router.extendRoute` 和最终路由树钩子。每次请求重新扫描当前文件，编辑后即可再次检查。布局检查读取实际布局插件生成的注册表，支持布局名称规范化和排除配置。
 
 返回的 `previewPath` 包含站点 `base`。`draft`、`hidden` 和 `includedInProductionRoutes` 分别表示草稿、隐藏状态，以及当前解析结果是否通过生产环境的草稿过滤；隐藏页仍可能生成页面。此查询基于当前开发配置，不包含运行时路由修改、动态 `definePage` 元数据或生产专用配置的差异。
 
-检查结果包含 `ok`、`diagnostics` 和 `totalDiagnostics`，最多返回前 100 条诊断。元数据错误和路由冲突属于 error；无法确认的本地链接、图片、布局，以及指向草稿的链接属于 warning。标准 Markdown 链接和图片参与检查，外部 URL、页内锚点、Vue/HTML 动态资源和自定义解析器不在检查范围内。此检查不替代完整构建或浏览器预览。
+检查结果包含 `ok`、`diagnostics` 和 `totalDiagnostics`，最多返回前 100 条诊断。元数据错误、路由冲突、`demo` 格式错误或组件缺失属于 error；无法确认的本地链接、图片、布局，以及指向草稿的链接属于 warning。标准 Markdown 链接和图片参与检查，外部 URL、页内锚点、Vue/HTML 动态资源和自定义解析器不在检查范围内。此检查不替代完整构建或浏览器预览。
 
 这两个工具会运行项目已配置的 Markdown/路由钩子，和开发服务器一样依赖可信的项目代码，不执行文章中的 JavaScript frontmatter。它们遵循 MCP 的内容可见性设置；无法解析 frontmatter 的文件仍不可通过 MCP 读取，请用下面的本地 CLI 检查语法。
 
 ### CLI 与 Node API {#content-cli}
 
-无需开启 MCP，也可以在站点目录执行相同检查：
+在站点根目录执行以下命令。组件清单和[单组件 API](/zh/guide/custom/components#component-api)由本地 CLI 提供，MCP 的页面检查工具提供基础诊断。额外的 [Vue 属性检查](/zh/guide/markdown-vue#check) 仅在本地 CLI 加上 `--vue` 或使用本地 Node API 的 `checkVue: true` 时启用。
 
 ```bash
-pnpm exec valaxy inspect --file pages/posts/hello.md --json
-pnpm exec valaxy check --file pages/posts/hello.md --json
+pnpm exec valaxy inspect --components --json
+pnpm exec valaxy inspect --component ValaxyCover --json
+pnpm exec valaxy inspect --file pages/posts/hello-valaxy.md --json
+pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json
 ```
 
-也可以把站点目录作为参数，例如 `valaxy check ./blog --file pages/posts/hello.md`。`--file` 始终相对站点根目录；省略 `--json` 可阅读诊断文本。存在 error 或命令执行失败时，退出码为 1；只有 warning 时退出码为 0。本地 CLI 可以检查作者自己的草稿、隐藏页和受保护页，输出仍不包含密码或原始 frontmatter。
+例如，可以把下面这段任务交给有项目访问权限的助手。
+
+> 把 `pages/posts/hello-valaxy.md` 正文中的 `<HelloValaxyCover />` 替换为[交互式示例](/zh/guide/markdown-vue#demo)。先用 `pnpm exec valaxy inspect --components --json` 查询组件名，再用 `pnpm exec valaxy inspect --component HelloValaxyCover --json` 检查默认属性。读取 `from` 指向的文件，确认源码适合公开。运行 `pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json`，根据 `code`、`line` 和 `hint` 修复引用并复查。在浏览器中验证操作、重置和展开源码。
+
+也可以把站点目录作为参数，例如 `valaxy check ./blog --file pages/posts/hello-valaxy.md`。`--file` 始终相对站点根目录；省略 `--json` 可阅读诊断文本。存在 error 或命令执行失败时，退出码为 1；只有 warning 时退出码为 0。本地 CLI 可以检查作者自己的草稿、隐藏页和受保护页，输出仍不包含密码或原始 frontmatter。
 
 Node 集成使用同一服务，并在结束时释放资源：
 
@@ -148,9 +155,9 @@ Node 集成使用同一服务，并在结束时释放资源：
 import { createContentService, createValaxyNode, resolveOptions } from 'valaxy/node'
 
 const node = createValaxyNode(await resolveOptions({ userRoot: process.cwd() }))
-const content = createContentService(node)
+const content = createContentService(node, { checkVue: true })
 try {
-  const result = await content.checkPage('pages/posts/hello.md')
+  const result = await content.checkPage('pages/posts/hello-valaxy.md')
   console.log(result)
 }
 finally {

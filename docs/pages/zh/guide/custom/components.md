@@ -9,12 +9,29 @@ end: false
 
 Valaxy 内置了 Vue 3 组件自动引入插件（`valaxy:components`），兼容 [`unplugin-vue-components`](https://github.com/unplugin/unplugin-vue-components) 的配置项与 resolvers。
 
-新建 `components` 文件夹，书写任意 Vue 组件。
-它们会被自动注册，你甚至可以在你的 Markdown 文件中使用它。
+把 `DemoCounter.vue` 放进站点的 `components/` 目录，就可以在 Markdown 中写 `<DemoCounter />`。要同时展示源码和重置按钮，请使用[交互式示例](/zh/guide/markdown-vue#demo)。
 
-如果存在与主题、Valaxy 的同名组件，覆盖顺序为 `用户目录` -> `主题目录` -> `Valaxy 客户端目录`。
+### 确认组件来源 {#component-source}
 
-这也意味着你可以只覆盖主题的某个组件，来达到自定义**局部**主题的效果！
+默认情况下，同名组件按站点、插件、主题、Valaxy 核心的顺序优先选用。要确认实际生效的文件，在站点根目录运行以下命令。
+
+```sh
+pnpm exec valaxy inspect --components --json
+```
+
+按 `name` 查找组件，查看 `from` 指向的文件。它是相对站点根目录的路径，可能指向站点外的依赖。清单只列出扫描到的文件组件。文章内显式导入的局部组件、仅由 resolver 动态提供的组件不会单独列出。
+
+### 查询组件 API {#component-api}
+
+将清单中的 `name` 传给 `--component`。例如，查询内置封面组件。
+
+```sh
+pnpm exec valaxy inspect --component ValaxyCover --json
+```
+
+返回的 `props` 列出属性名、类型、是否必填以及可提取的说明和默认值。默认值以源码字符串表示，例如 `context` 的默认值为 `"page"`。`events` 包含事件名和参数签名，`slots` 包含插槽名和作用域参数类型。Yun 站点还可以查询 `YunDropdownMenu`，查看 `select` 事件和 `item` 插槽。
+
+命令按站点的 `tsconfig.json` 静态分析单个 `.vue` 文件，仍会加载站点配置。运行时添加的成员或无法解析的类型可能缺失。查询结果有疑问时，检查 `from` 指向的源码。
 
 ### 取消默认注册 {#取消默认注册}
 

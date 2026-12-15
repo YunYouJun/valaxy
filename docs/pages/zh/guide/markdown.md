@@ -28,21 +28,7 @@ export default defineValaxyConfig({
 
 ## 在 Markdown 中使用 Vue {#using-vue-in-markdown}
 
-可以直接在 Markdown 文件中导入和使用 Vue 组件。
-
-例如在 `components` 目录下创建一个 Vue 组件 `CustomVueDemo.vue`：
-
-<<< @/components/CustomVueDemo.vue [components/CustomVueDemo.vue]
-
-```md [pages/posts/xxx.md]
----
-title: 在 Markdown 中使用 Vue
----
-
-<!-- 在 markdown 中直接使用即可： -->
-<CustomVueDemo />
-```
-
+在文章里直接写 `<DemoCounter />` 即可嵌入自动注册的组件。参阅[在 Markdown 中使用 Vue](/zh/guide/markdown-vue)，体验带源码和重置按钮的交互式示例。
 
 ## Emoji 表情支持 :tada: {#emoji-tada}
 

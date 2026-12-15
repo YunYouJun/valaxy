@@ -47,6 +47,7 @@ pnpm create valaxy
 - 🔧 `valaxy.config.ts` 的所有配置项皆有类型提示
 - 🗒 扩展 Markdown Frontmatter
 - 🗂 实现基于文件路由 by [vue-router](https://router.vuejs.org/file-based-routing/)
+- 🧩 [在 Markdown 中演示 Vue 组件](https://valaxy.site/zh/guide/markdown-vue#demo)，支持重置、查看和复制源码
 - 📦 内置 Vue 3 组件按需自动引入（`valaxy:components`，兼容 `unplugin-vue-components` resolvers）
 - 🖨 内置 Valaxy SSG 静态站点生成引擎（也支持 SPA！）
 - 🕸 RSS & Sitemap
@@ -64,6 +65,7 @@ pnpm create valaxy
 
 ### AI 就绪
 
+- [组件清单与文章诊断](https://valaxy.site/zh/guide/commands/#inspect-check) — `valaxy inspect --components --json`、`valaxy check --file <path> --json`
 - [Agent Skills](https://valaxy.site/zh/guide/work-with-ai#agent-skills) — `npx skills add YunYouJun/valaxy`
 - [本地只读 MCP](https://valaxy.site/zh/guide/work-with-ai#mcp) — `mcp: true`
 - [llms.txt / Markdown 输出](https://valaxy.site/zh/guide/work-with-ai#llmstxt) — `llms.enable`

@@ -9,12 +9,29 @@ end: false
 
 Valaxy includes a built-in Vue 3 component auto-import plugin (`valaxy:components`), compatible with [`unplugin-vue-components`](https://github.com/unplugin/unplugin-vue-components) options and resolvers.
 
-Create `components` folder, write any Vue components.
-They will be registered automatically and you can even use them in your Markdown files.
+Save `DemoCounter.vue` in your site's `components/` directory and use `<DemoCounter />` in Markdown. To include the source and a reset button, use an [interactive example](/guide/markdown-vue#demo).
 
-If there are components with the same name as the theme and Valaxy, the order of overriding is `user directory` -> `theme directory` -> `Valaxy client directory`.
+### Find a component's source {#component-source}
 
-This also means that you can cover one component of the theme to achieve customizing the local theme!
+By default, site components take precedence over addons, followed by the theme and Valaxy core. Run this command at the site root to see which file wins for each name.
+
+```sh
+pnpm exec valaxy inspect --components --json
+```
+
+Look up the component by `name` and open the file in `from`. The path is relative to the site root and can point to a dependency outside it. The list covers scanned files. Page-local imports and components supplied only by dynamic resolvers have no separate entries.
+
+### Inspect a component API {#component-api}
+
+Pass a registered `name` from the inventory to `--component`. Try the built-in cover component.
+
+```sh
+pnpm exec valaxy inspect --component ValaxyCover --json
+```
+
+Each entry in `props` gives the name, type, required flag and any available description and default. Defaults are source strings, such as `"page"` for `context`. The `events` array includes names and parameter signatures. The `slots` array includes names and scoped slot types. On a Yun site, inspect `YunDropdownMenu` to see the `select` event and `item` slot.
+
+The CLI loads site configuration and statically analyzes one `.vue` file using the site's `tsconfig.json` when present. Runtime additions and unresolved types may be missing. Check the file at `from` if the result is incomplete.
 
 ### Disable Default Registration
 

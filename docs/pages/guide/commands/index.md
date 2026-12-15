@@ -16,6 +16,8 @@ Commands:
   valaxy build [root]  build your blog to static content
   valaxy rss [root]    generate rss feed
   valaxy new <title>   Draft a new post
+  valaxy inspect [root]  Inspect a page or list auto-imported components
+  valaxy check [root]    Check a Markdown page and its demo references
   valaxy debug         Display debug information for your Valaxy project
 
 Positionals:
@@ -83,6 +85,24 @@ pnpm add -g valaxy
 - `valaxy build --ssg`: Build static pages (Memory-friendly, recommended), uses the built-in Valaxy SSG engine
 - `valaxy debug --plain`: Print environment and project information that can be pasted into an issue
 
+
+## Inspect components and check a page {#inspect-check}
+
+Run these commands from the site root. Substitute the path to your own article. No dev server or MCP connection is needed.
+
+```sh
+pnpm exec valaxy inspect --components --json
+pnpm exec valaxy inspect --component ValaxyCover --json
+pnpm exec valaxy inspect --file pages/posts/hello-valaxy.md --json
+pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json
+```
+
+- `inspect --components` lists [auto-import names and source files](/guide/custom/components#component-source).
+- `inspect --component ValaxyCover` reports [props, events and slots](/guide/custom/components#component-api) for one registered Vue file. Use one of `--components`, `--component` or `--file` per query.
+- `inspect --file` reports resolved routes, preview paths and public metadata.
+- `check --file` checks metadata, routes, layouts, local links, images and [demo references](/guide/markdown-vue#check). Errors set exit code 1. Warnings alone leave it at 0. Add `--vue` to check auto-imported component names, required props and undeclared attributes locally. It does not type-check expressions.
+
+Paths passed to `--file` are relative to the site root. For example, from the parent folder run `valaxy check ./blog --file pages/posts/hello-valaxy.md`. Omit `--json` for readable diagnostics. See [Work with AI](/guide/work-with-ai#content-cli) for handling results.
 
 ## SSG Engine
 

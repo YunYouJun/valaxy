@@ -25,6 +25,10 @@ top: 98
 更多请参见 [自定义组件](/zh/guide/custom/components)。
 
 
+## 交互式示例 {#vue-demo}
+
+写教程时，用一个 `demo` 代码块引用 Vue 组件。读者可以试用、重置示例，也可以展开并复制源码。你只需维护一个 `.vue` 文件。[试试计数器](/zh/guide/markdown-vue#demo)。
+
 ## UnoCSS {#unocss}
 
 > 内置的类 TailwindCSS 的工具类（基于 [UnoCSS](https://github.com/unocss/unocss)）。

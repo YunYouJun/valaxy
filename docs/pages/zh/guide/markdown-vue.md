@@ -1,0 +1,79 @@
+---
+title: 在 Markdown 中使用 Vue
+categories:
+  - guide
+end: false
+---
+
+普通交互直接写 `<DemoCounter />`。想让读者同时看到完整源码时，再使用 Valaxy 的 `demo` 代码块。其他 Markdown 阅读器通常会把它显示为包含组件名的代码块。
+
+## 交互式示例 {#demo}
+
+点击下方按钮几次，再点「重置」。展开「查看源码」可以复制这个组件的完整代码。
+
+```demo
+DemoCounter
+```
+
+把上面的源码保存为站点下的 `components/DemoCounter.vue`，在文章中写入以下三行即可复现。
+
+````md
+```demo
+DemoCounter
+```
+````
+
+`demo` 代码块只接受一个自动注册的 Vue 文件组件名，使用 PascalCase。Valaxy 会挂载这个组件，并公开展示对应的整个 `.vue` 文件。仅使用你信任且愿意公开的源码。每次重置都会重新挂载当前示例，模块级状态和本地存储会保留。
+
+如果示例需要参数、插槽或多个组件，把它们组合在一个示例组件里。源码面板只展示这个入口文件。RSS、搜索和自动摘要不会展开示例，建议在正文中描述交互效果。
+
+## 只嵌入组件 {#embed}
+
+需要传入属性、监听事件或隐藏源码时，直接写 Vue 标签。将组件单独放一段，前后留空行。
+
+```md
+点击计数器试试看。
+
+<DemoCounter />
+```
+
+站点的 `components/` 目录会[自动注册组件](/zh/guide/custom/components)。需要显式导入时，可以在文章的 frontmatter 后写一个 `<script setup>`。
+
+```md
+<script setup lang="ts">
+import { ref } from 'vue'
+
+const count = ref(0)
+</script>
+
+当前计数为 {{ count }}。
+
+<button type="button" @click="count++">加一</button>
+```
+
+组件也会参与静态生成。将浏览器 API 的调用放在 `onMounted` 中，详见 [SSR 兼容指南](/zh/guide/ssr-compat)。
+
+## 检查组件和示例 {#check}
+
+在站点根目录运行以下命令，将路径换成自己的文章。
+
+```sh
+pnpm exec valaxy inspect --components --json
+pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json
+```
+
+- `demo-invalid` 表示格式错误。去掉标签、路径、扩展名或属性，只保留组件名。
+- `demo-missing` 表示没有找到对应的 `.vue` 文件。检查大小写、自动导入目录和排除配置。仅通过 resolver 动态解析的组件可用本地组件包一层。
+
+加上 `--vue`，本地 CLI 还会检查文章中直接使用的组件和示例入口。假设 `UserCard` 声明了必填的 `userId`，写成 `<UserCard :usr-id="1" />` 时会同时收到未知属性警告和缺少必填属性的错误。改成 `<UserCard :user-id="1" />` 即可。若要展示源码，用一个无需传参的示例组件包住它。
+
+| 诊断代码 | 含义和处理方式 |
+| --- | --- |
+| `vue-unknown-component` | 未找到 PascalCase 组件。核对拼写建议、全局注册和自定义 resolver。 |
+| `vue-missing-prop` | 缺少必填属性。根据提示传值，或给示例增加包装组件。 |
+| `vue-unknown-prop` | 未声明该属性。检查拼写，并确认是否有意透传给根元素。 |
+| `vue-metadata-unavailable` | 无法解析组件类型。检查组件导入和站点的 `tsconfig.json`。 |
+
+以上仅缺少必填属性会导致检查失败。对象形式的 `v-bind` 和动态参数可能提供必填属性，因此会跳过该标签的缺失检查。普通代码块和行内代码不参与检查。此选项不检查表达式的值类型，也不会执行组件。
+
+[AI 辅助写作](/zh/guide/work-with-ai#content-cli) 介绍了如何让工具读取诊断。检查不会执行示例，修改后还需在浏览器中验证交互。

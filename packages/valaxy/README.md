@@ -6,6 +6,15 @@ Read [YunYouJun/valaxy](https://github.com/YunYouJun/valaxy) for more info.
 
 - Docs: [valaxy.site](https://valaxy.site)
 
+## Writing with Vue
+
+[Embed a Vue component or publish an interactive demo](https://valaxy.site/guide/markdown-vue). From your site root, list auto-imported components and [check an article](https://valaxy.site/guide/commands/#inspect-check) with the local CLI.
+
+```sh
+pnpm exec valaxy inspect --components --json
+pnpm exec valaxy check --file pages/posts/hello-valaxy.md --json
+```
+
 ## Ref
 
 - VSCode Plugin: [valaxyjs/valaxy-vscode](https://github.com/valaxyjs/valaxy-vscode)
