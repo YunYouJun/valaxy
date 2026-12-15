@@ -6,6 +6,7 @@ import type { TocPluginOptions } from '@mdit-vue/plugin-toc'
 import type { UserSiteConfig } from '../../../types'
 
 import type { ResolvedValaxyOptions } from '../../types'
+import type { ComponentsPluginAPI } from '../components'
 import type { MarkdownBase } from './base'
 import type { MarkdownRenderer } from './renderer'
 import type {
@@ -33,6 +34,7 @@ import { isCssI18nEnabled, isKatexPluginNeeded, isMathJaxEnabled, resolveCssI18n
 
 import { createMarkdownBaseResolver } from './base'
 import { isPromiseLike, mapRenderResult } from './plugins/async-utils'
+import { demoPlugin } from './plugins/demo'
 import { imagePlugin } from './plugins/image'
 import { linkPlugin } from './plugins/link'
 import { containerPlugin } from './plugins/markdown-it/container'
@@ -107,8 +109,8 @@ export function setupMarkdownPageMetadata(md: MarkdownRenderer, options?: Resolv
 export async function setupMarkdownPlugins(
   md: MarkdownRenderer,
   options?: ResolvedValaxyOptions,
-  // isExcerpt = false,
   base: MarkdownBase = options?.config.vite?.base || '/',
+  components?: ComponentsPluginAPI['getComponentNameMap'],
 ) {
   const mdOptions = options?.config.markdown || {}
   const siteConfig: UserSiteConfig = options?.config.siteConfig || {}
@@ -309,6 +311,7 @@ export async function setupMarkdownPlugins(
   }) as typeof fenceBeforeGroupIcon
 
   md.use(mermaidMigrationPlugin, options)
+  md.use(demoPlugin, components)
 
   if (mdOptions.config)
     mdOptions.config(md)

@@ -150,7 +150,7 @@ export async function createMarkdownToVueRenderFn(
 
     code = transformHexoTags(code, id)
     const data = resolveTransformIncludes(code, id, options)
-    const includes = data.includes
+    const includes = [...data.includes, ...(fileInfo?.demoFiles ?? [])]
     code = data.code
     code = transformCodeBlock(code, context)
 

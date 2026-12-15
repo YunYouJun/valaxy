@@ -1,6 +1,7 @@
 import type { Plugin } from 'vite'
 import type { StateManager, ValaxyFileInfo } from '../../../app/state'
 import type { ResolvedValaxyOptions } from '../../../types'
+import type { ComponentsPluginAPI } from '../../components'
 import type { MarkdownBase } from '../base'
 import type { MarkdownEnv } from '../env'
 import type { MarkdownRenderer } from '../renderer'
@@ -25,6 +26,7 @@ export async function createMarkdownPlugin(
   options: ResolvedValaxyOptions,
   base?: MarkdownBase,
   state: StateManager = Valaxy.state,
+  components?: ComponentsPluginAPI['getComponentNameMap'],
 ): Promise<Plugin> {
   const mdOptions = options?.config.markdown || {}
   const theme = mdOptions.theme ?? defaultCodeTheme
@@ -99,7 +101,7 @@ export async function createMarkdownPlugin(
       mdIt.linkify.set({ fuzzyLink: false })
 
       // setup mdIt
-      await setupMarkdownPlugins(mdIt, options, base)
+      await setupMarkdownPlugins(mdIt, options, base, components)
 
       await setupUserMarkdown?.(mdIt)
       setupMarkdownPageMetadata(mdIt, options)
@@ -114,6 +116,7 @@ export async function createMarkdownPlugin(
           // Link renderer rules append after the core metadata rule runs.
           // Share the same array so first-pass dead-link validation sees them.
           links: env.links ?? (env.links = []),
+          demoFiles: env.demoFiles ??= [],
           headers: env.headers ?? [],
           frontmatter: env.frontmatter ?? {},
         }

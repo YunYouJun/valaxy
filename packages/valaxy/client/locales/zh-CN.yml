@@ -152,3 +152,7 @@ lazy:
   error_reload_hint: 组件资源可能已更新，建议刷新页面重试
   inline_error_hint: 加载失败，点击重试
   inline_error_reload_hint: 加载失败，建议刷新
+
+demo:
+  reset: 重置
+  source: 查看源码

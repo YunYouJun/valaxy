@@ -8,6 +8,7 @@ export interface ValaxyFileInfo {
   title: string
   headers: Header[]
   links: string[]
+  demoFiles?: string[]
   frontmatter: Record<string, any>
 }
 

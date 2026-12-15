@@ -39,6 +39,7 @@ export interface MarkdownEnv {
   relativePath?: string
   links?: string[]
   includes?: string[]
+  demoFiles?: string[]
   realPath?: string
 
   cleanUrls?: CleanUrlsMode

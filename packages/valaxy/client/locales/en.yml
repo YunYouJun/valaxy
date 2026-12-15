@@ -153,3 +153,7 @@ lazy:
   error_reload_hint: Component assets may have been updated. Try reloading the page.
   inline_error_hint: Failed to load, click to retry
   inline_error_reload_hint: Failed to load, try reloading
+
+demo:
+  reset: Reset
+  source: View source

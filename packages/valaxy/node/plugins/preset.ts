@@ -19,6 +19,7 @@ import { scanCodeBlockTitles } from '../utils/groupIcons'
 import { countPerformanceTime } from '../utils/performance'
 import { createCdnPlugin } from './cdn'
 import { createComponentsPlugin } from './components'
+import { siteComponentDirs, siteComponentOptions } from './components/site'
 import { createCoverComponentsPlugin } from './coverComponents'
 import { createExcerptAssets } from './excerptAssets'
 import { createConfigPlugin } from './extendConfig'
@@ -134,6 +135,40 @@ export async function ViteValaxyPlugins(
     },
   }
 
+  const componentsDirs = siteComponentDirs(options)
+  const lazyComponents = createLazyComponents(componentsDirs, {
+    lazyViewportPath: resolve(options.clientRoot, 'components/ValaxyLazyViewport.vue'),
+  })
+  const userComponentResolvers = valaxyConfig.components?.resolvers
+  const normalizedComponentResolvers = Array.isArray(userComponentResolvers)
+    ? userComponentResolvers
+    : userComponentResolvers
+      ? [userComponentResolvers]
+      : []
+
+  const rawDts = valaxyConfig.components?.dts
+  const resolvedDts = typeof rawDts === 'string'
+    ? resolve(options.userRoot, rawDts)
+    : rawDts ?? resolve(options.tempDir, 'components.d.ts')
+
+  const rawDumpComponentsInfo = valaxyConfig.components?.dumpComponentsInfo
+  const resolvedDumpComponentsInfo = rawDumpComponentsInfo === true
+    ? resolve(options.userRoot, '.components-info.json')
+    : typeof rawDumpComponentsInfo === 'string'
+      ? resolve(options.userRoot, rawDumpComponentsInfo)
+      : rawDumpComponentsInfo
+
+  const componentsPlugin = createComponentsPlugin({
+    ...siteComponentOptions(options),
+    dts: resolvedDts,
+    dumpComponentsInfo: resolvedDumpComponentsInfo,
+    resolvers: [
+      ...normalizedComponentResolvers,
+      lazyComponents.resolver,
+    ],
+  })
+  lazyComponents.bindComponentsPlugin(componentsPlugin)
+
   // Parallelise heavy async plugin initialisations.
   // createMarkdownPlugin (shiki highlighter) and createUnocssPlugin (jiti config
   // loading) are the two slowest — running them concurrently with the other
@@ -156,7 +191,7 @@ export async function ViteValaxyPlugins(
     LocalSearchPlugin,
     scannedTitles,
   ] = await Promise.all([
-    createMarkdownPlugin(options, markdownBase, state).then((r) => {
+    createMarkdownPlugin(options, markdownBase, state, componentsPlugin.api!.getComponentNameMap).then((r) => {
       vLogger.debug(`  ├─ createMarkdownPlugin: ${timers.markdown()}`)
       return r
     }),
@@ -226,67 +261,6 @@ export async function ViteValaxyPlugins(
       return r
     }),
   ])
-
-  /**
-   * for built-in component auto-import (valaxy:components)
-   */
-  // Vite's root is the core client directory. Resolve user component directories
-  // explicitly so relative defaults cannot scan core again after the user root.
-  const componentsDirs = roots.flatMap(root => root === options.userRoot
-    ? [resolve(root, 'src/components'), resolve(root, 'components')]
-    : [resolve(root, 'components')])
-
-  const lazyComponents = createLazyComponents(componentsDirs, {
-    lazyViewportPath: resolve(options.clientRoot, 'components/ValaxyLazyViewport.vue'),
-  })
-  const userComponentResolvers = valaxyConfig.components?.resolvers
-  const normalizedComponentResolvers = Array.isArray(userComponentResolvers)
-    ? userComponentResolvers
-    : userComponentResolvers
-      ? [userComponentResolvers]
-      : []
-
-  const rawDts = valaxyConfig.components?.dts
-  const resolvedDts = typeof rawDts === 'string'
-    ? resolve(options.userRoot, rawDts)
-    : rawDts ?? resolve(options.tempDir, 'components.d.ts')
-
-  const rawDumpComponentsInfo = valaxyConfig.components?.dumpComponentsInfo
-  const resolvedDumpComponentsInfo = rawDumpComponentsInfo === true
-    ? resolve(options.userRoot, '.components-info.json')
-    : typeof rawDumpComponentsInfo === 'string'
-      ? resolve(options.userRoot, rawDumpComponentsInfo)
-      : rawDumpComponentsInfo
-
-  const componentsPlugin = createComponentsPlugin({
-    extensions: ['vue', 'md'],
-
-    // The production Vue compiler can inline a Markdown template into its TypeScript script module.
-    include: [/\.(?:vue|md)(?:$|\?vue)/],
-    /**
-     * 默认排除 components/.exclude
-     * `/[\\/]node_modules[\\/]/, ` 不要排除 node_modules/valaxy/client/components 下的组件
-     */
-    exclude: [/[\\/]\.git[\\/]/, /[\\/]\.exclude[\\/]/],
-
-    // allow override
-    allowOverrides: true,
-    /**
-     * override: user -> theme -> client
-     *
-     * latter override former
-     */
-    dirs: componentsDirs,
-
-    ...valaxyConfig.components,
-    dts: resolvedDts,
-    dumpComponentsInfo: resolvedDumpComponentsInfo,
-    resolvers: [
-      ...normalizedComponentResolvers,
-      lazyComponents.resolver,
-    ],
-  })
-  lazyComponents.bindComponentsPlugin(componentsPlugin)
 
   const plugins: (PluginOption | PluginOption[])[] = [
     MarkdownBasePlugin,
