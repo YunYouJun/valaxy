@@ -22,6 +22,7 @@ import {
   createSerializedWriter,
   extractStaticWatchRoots,
   getNameFromFilePath,
+  groupComponentGlobs,
   isExclude,
   matchGlobs,
   normalizeComponentInfo,
@@ -499,13 +500,14 @@ export class ComponentsContext {
   searchGlob(force = false): boolean {
     if (!force && this._searched)
       return false
-    const files = globSync(this.options.globs, {
-      ignore: this.options.globsExclude,
+    const groups = groupComponentGlobs(this.root, this.options.globs, this.options.globsExclude)
+    const files = groups.flatMap(({ patterns, cwd, ignore }) => globSync(patterns, {
+      ignore,
       onlyFiles: true,
-      cwd: this.root,
+      cwd,
       absolute: true,
       expandDirectories: false,
-    }).map(slash)
+    })).map(slash)
 
     if (!files.length && !this.options.resolvers.length)
       console.warn('[valaxy:components] no components found')

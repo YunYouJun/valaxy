@@ -9,10 +9,22 @@ import type {
   ImportInfoLegacy,
   ResolvedComponentsOptions,
 } from './types'
-import { parse, resolve } from 'node:path'
+import { parse, resolve, win32 } from 'node:path'
 import { slash, toArray } from '@antfu/utils'
 import picomatch from 'picomatch'
 import { isDynamicPattern } from 'tinyglobby'
+
+// tinyglobby makes absolute patterns relative to cwd, which cannot cross Windows volumes.
+export function groupComponentGlobs(root: string, globs: string[], exclude: string[]) {
+  const volume = (path: string) => win32.parse(path).root
+  const current = volume(root)
+  const groups = Map.groupBy(globs, volume)
+  return Array.from(groups, ([key, patterns]) => ({
+    cwd: key === current ? root : key,
+    patterns,
+    ignore: exclude.filter(pattern => volume(pattern) === key),
+  }))
+}
 
 export const DISABLE_COMMENT = '/* valaxy-components disabled */'
 export const DISABLE_COMMENTS = [

@@ -10,7 +10,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createValaxyNode, resolveOptions, ViteValaxyPlugins } from '../packages/valaxy/node'
 import { createComponentsPlugin } from '../packages/valaxy/node/plugins/components'
 import { parseDeclaration } from '../packages/valaxy/node/plugins/components/declaration'
-import { createSerializedWriter } from '../packages/valaxy/node/plugins/components/utils'
+import { createSerializedWriter, groupComponentGlobs } from '../packages/valaxy/node/plugins/components/utils'
+import { toAtFS } from '../packages/valaxy/node/utils/resolve'
 import { fixtureFolder } from './shared'
 
 const vuePkgDir = dirname(fileURLToPath(import.meta.resolve('vue/package.json')))
@@ -37,6 +38,17 @@ async function write(root: string, rel: string, content: string): Promise<string
 }
 
 describe('valaxy:components plugin', () => {
+  it('scans site and framework components on separate Windows drives', () => {
+    const core = 'D:/repo/client/components/**/*.vue'
+    const site = 'C:/site/components/**/*.vue'
+    const excluded = 'C:/site/components/internal/**'
+    expect(groupComponentGlobs('D:/repo/client', [core, site], [excluded])).toEqual([
+      { cwd: 'D:/repo/client', patterns: [core], ignore: [] },
+      { cwd: 'C:/', patterns: [site], ignore: [excluded] },
+    ])
+    expect(toAtFS('C:/site/Layout.vue')).toBe('/@fs/C:/site/Layout.vue')
+  })
+
   it('supports directoryAsNamespace, collapseSamePrefixes, globalNamespaces, index.vue, prefix, excludeNames, and literal brackets', async () => {
     const root = join(await makeTempDir(), '(site)[2026]{test}')
     await mkdir(root, { recursive: true })
@@ -454,7 +466,7 @@ describe('valaxy:components plugin', () => {
     })
     servers.push(server)
 
-    await server.transformRequest(`/@fs${layoutPath}`)
+    await server.transformRequest(toAtFS(layoutPath))
     const wsSendSpy = vi.spyOn(server.ws, 'send')
 
     // Case 1: Self-accepting Vue SFC outside clientRoot receives `/@fs/...` URL, never `/../theme/Layout.vue`.
@@ -475,7 +487,7 @@ describe('valaxy:components plugin', () => {
 
     // Case 2: Non-self-accepting plain JS consumer with no HMR boundary triggers full-reload.
     const plainEntry = await write(base, 'theme/plain-entry.js', 'import { resolveComponent as _resolveComponent } from "vue"\nexport const render = () => _resolveComponent("PlainWidget")\n')
-    await server.transformRequest(`/@fs${plainEntry}`)
+    await server.transformRequest(toAtFS(plainEntry))
     wsSendSpy.mockClear()
 
     const widgetFile = await write(base, 'theme/components/PlainWidget.vue', '<template><span /></template>')
