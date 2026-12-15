@@ -87,6 +87,8 @@ export default defineValaxyConfig({
   assert.match(cold, /\[typedoc\] Generated \d+ pages/)
   const html = await readFile(join(root, 'dist/api/functions/read.html'), 'utf8')
   assert.match(html, /Read a packaged value/)
+  assert.ok(html.includes('href="/docs/favicon.svg"'))
+  assert.ok(!html.includes('href="/favicon.svg"'))
   assert.match(html, /id="parameters"/)
   assert.match(html, /https:\/\/example.com\/docs\/api\/functions\/read/)
   const assets = join(root, 'dist/assets')

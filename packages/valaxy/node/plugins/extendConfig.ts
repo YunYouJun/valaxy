@@ -117,6 +117,7 @@ export function createConfigPlugin(options: ResolvedValaxyOptions): Plugin {
     ...addonDeps,
   ]).filter(i => !EXCLUDE.includes(i) && !cdnModuleNames.includes(i))
 
+  let base = '/'
   return {
     name: 'valaxy:site',
     // before devtools
@@ -206,9 +207,12 @@ export function createConfigPlugin(options: ResolvedValaxyOptions): Plugin {
       },
     },
 
+    configResolved(config) {
+      base = config.base
+    },
+
     async transformIndexHtml(html, ctx) {
-      // console.log(toAtFS(options.clientRoot))
-      html = await getIndexHtml(options, html)
+      html = await getIndexHtml(options, html, base)
       return {
         html,
         tags: ctx.server && options.config.devtools

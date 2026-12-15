@@ -7,6 +7,7 @@ import fs from 'fs-extra'
 import { loadConfigFromFile, mergeConfig } from 'vite'
 import { escapeHtml, sanitizeUrl, serializeInlineJsString } from '../shared'
 import { collectSupportedLocales } from '../shared/utils/i18n'
+import { joinBaseUrl } from '../shared/utils/uri'
 import { isCssI18nEnabled, resolveCssI18nLanguages } from './config/valaxy'
 import { foucGuardHtml } from './scripts/fouc-guard'
 import { toAtFS } from './utils'
@@ -89,7 +90,7 @@ export async function mergeViteConfigs(
  * generate index.html from user/theme/client
  * @internal
  */
-export async function getIndexHtml({ clientRoot, themeRoot, userRoot, config }: ResolvedValaxyOptions, rawHtml: string): Promise<string> {
+export async function getIndexHtml({ clientRoot, themeRoot, userRoot, config }: ResolvedValaxyOptions, rawHtml: string, base = '/'): Promise<string> {
   // get from template
   // use client index.html directly, than change it in transformIndexHtml
 
@@ -100,8 +101,10 @@ export async function getIndexHtml({ clientRoot, themeRoot, userRoot, config }: 
 
   if (config.siteConfig.favicon) {
     const safeFavicon = sanitizeUrl(config.siteConfig.favicon, '', { allowDataImage: true })
-    if (safeFavicon)
-      head += `<link rel="icon" href="${escapeHtml(safeFavicon)}">`
+    if (safeFavicon) {
+      const href = safeFavicon.startsWith('/') && !safeFavicon.startsWith('//') ? joinBaseUrl(base, safeFavicon) : safeFavicon
+      head += `<link rel="icon" href="${escapeHtml(href)}">`
+    }
   }
 
   const roots = [userRoot, themeRoot]
