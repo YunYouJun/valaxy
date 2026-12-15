@@ -1,5 +1,6 @@
 ---
 title: Hello, Valaxy!
+description: Try an interactive Vue constellation and learn how to write and preview your first Valaxy post.
 coverComponent: HelloValaxyCover
 date: 2022-04-01
 updated: 2022-04-01

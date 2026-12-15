@@ -27,6 +27,8 @@ export interface ContentCheckResult {
 }
 
 export interface ContentServiceOptions {
+  /** Opt in to local Vue component analysis. Disabled for public-only callers. */
+  checkVue?: boolean
   /** Apply the MCP visibility policy. CLI/API callers can inspect their own private files. */
   publicOnly?: boolean
   includeDrafts?: boolean

@@ -1,13 +1,16 @@
 import type { Argv } from 'yargs'
+import { realpathSync } from 'node:fs'
 import process from 'node:process'
 import { consola } from 'consola'
-import { resolve } from 'pathe'
+import { relative, resolve } from 'pathe'
 import { mergeConfig } from 'vite'
 import { createValaxyNode } from '../app'
 import { mergeViteConfigs } from '../common'
 import { createContentService } from '../content'
 import { logger, setLogLevel } from '../logger'
 import { resolveOptions } from '../options'
+import { readComponentMetadata } from '../plugins/components/metadata'
+import { scanSiteComponents } from '../plugins/components/site'
 import { setEnv, setTimezone } from '../utils/env'
 import { commonOptions } from './options'
 
@@ -16,12 +19,30 @@ export function registerContentCommands(cli: Argv) {
   for (const command of ['inspect', 'check'] as const) {
     cli.command(
       `${command} [root]`,
-      command === 'inspect' ? 'Inspect resolved article routes and metadata' : 'Check article metadata, routes and local links',
-      args => commonOptions(args)
-        .option('file', { type: 'string', demandOption: true, describe: 'Site-relative Markdown path, e.g. pages/posts/hello.md' })
-        .option('json', { type: 'boolean', default: false, describe: 'Output structured JSON' })
-        .strict(),
-      async ({ root, file, json }) => {
+      command === 'inspect' ? 'Inspect article routes, metadata or auto-imported components' : 'Check article metadata, routes, demos and local links',
+      (args) => {
+        const article = 'pages/posts/hello-valaxy.md'
+        const builder = commonOptions(args)
+          .option('file', { type: 'string', demandOption: command === 'check', describe: `Site-relative Markdown path, e.g. ${article}` })
+          .option('json', { type: 'boolean', default: false, describe: 'Output structured JSON' })
+          .strict()
+        if (command === 'inspect') {
+          builder.option('components', { type: 'boolean', describe: 'List file-based auto-imports and their site-relative paths' })
+            .option('component', { type: 'string', requiresArg: true, describe: 'Inspect props, events and slots by registered Vue component name' })
+            .conflicts('components', ['file', 'component'])
+            .conflicts('component', 'file')
+            .check(args => !!args.file || !!args.components || !!args.component || 'Specify --file, --components or --component <name>')
+            .example('$0 inspect --components --json', 'List auto-import names and paths without running the dev server')
+            .example('$0 inspect --component ValaxyCover --json', 'Inspect a single Vue component')
+        }
+        else {
+          builder.option('vue', { type: 'boolean', describe: 'Check Vue component names and props in Markdown' })
+            .example(`$0 check --vue --file ${article} --json`, 'Include static Vue diagnostics')
+        }
+        builder.example(`$0 ${command} --file ${article} --json`, command === 'check' ? 'Report page diagnostics with repair hints' : 'Show the resolved routes and public metadata')
+        return builder
+      },
+      async ({ root, file, json, components, component, vue }) => {
         const logLevel = consola.level
         const loggerLevel = logger.level
         let service: ReturnType<typeof createContentService> | undefined
@@ -30,6 +51,25 @@ export function registerContentCommands(cli: Argv) {
           if (json)
             setLogLevel(-999)
           const options = await resolveOptions({ userRoot: resolve(root) })
+          if (components || component) {
+            const siteRoot = options.config.vite?.resolve?.preserveSymlinks ? options.userRoot : realpathSync.native(options.userRoot)
+            const registry = scanSiteComponents(options)
+            if (component) {
+              if (typeof component !== 'string' || !Object.hasOwn(registry, component))
+                throw new Error('Unknown component. Use valaxy inspect --components --json and select one registered name.')
+              const source = registry[component].from
+              const metadata = await readComponentMetadata(siteRoot, source)
+              console.log(JSON.stringify({ name: component, from: relative(siteRoot, source), ...metadata }, null, 2))
+              return
+            }
+            const entries = Object.entries(registry)
+              .map(([name, info]) => ({ name, from: relative(siteRoot, info.from) }))
+              .sort((a, b) => a.name.localeCompare(b.name))
+            console.log(json ? JSON.stringify(entries, null, 2) : entries.map(entry => `${entry.name}\t${entry.from}`).join('\n'))
+            return
+          }
+          if (!file)
+            throw new Error('Specify a Markdown file with --file.')
           setTimezone(options.config.siteConfig.timezone)
           const app = createValaxyNode(options)
           if (options.config.loaders?.length) {
@@ -40,6 +80,7 @@ export function registerContentCommands(cli: Argv) {
           }
           const vite = mergeConfig(await mergeViteConfigs(options, 'serve'), options.config.vite || {})
           service = createContentService(app, {
+            checkVue: vue === true,
             base: vite.base,
             publicDir: vite.publicDir === false ? false : resolve(options.userRoot, vite.publicDir || 'public'),
           })
@@ -59,7 +100,7 @@ export function registerContentCommands(cli: Argv) {
           process.exitCode = 1
           const message = error instanceof Error ? error.message : 'Content inspection failed'
           if (json)
-            console.log(JSON.stringify({ path: file, ok: false, error: message }))
+            console.log(JSON.stringify({ path: file, component, ok: false, error: message }))
           else
             console.error(message)
         }

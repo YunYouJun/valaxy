@@ -26,6 +26,28 @@ Hello, Valaxy!
 
 Use your publication date. Save the file, then open `/posts/first-post` or click its title on the home page. You can also generate a file with `pnpm exec valaxy new first-post` from a second terminal in this project.
 
+### Try an interactive Vue demo
+
+The starter post at `pages/posts/hello-valaxy.md` embeds `<HelloValaxyCover />` with a custom subtitle. To let readers reset the example and copy its source, replace the component tag in the body with these three lines. Keep the frontmatter unchanged.
+
+````md
+```demo
+HelloValaxyCover
+```
+````
+
+Open `/posts/hello-valaxy`, click the constellation, reset it and expand the source panel. The demo uses the component's default props and publishes the full contents of `components/covers/HelloValaxyCover.vue`. Keep the original tag if you only want the interactive component.
+
+From the site root, list available components and check the article.
+
+```sh
+pnpm exec valaxy inspect --components --json
+pnpm exec valaxy inspect --component HelloValaxyCover --json
+pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json
+```
+
+See [Vue in Markdown](https://valaxy.site/guide/markdown-vue) ([中文](https://valaxy.site/zh/guide/markdown-vue)) for a smaller counter example.
+
 ### Config
 
 Edit `site.config.ts` for `title`, `author.name`, `description`, `lang`, and your production `url`. The URL is used in post links, RSS, the sitemap, and `llms.txt`; replace `https://example.com/` before deployment.

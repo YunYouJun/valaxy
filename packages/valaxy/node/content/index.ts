@@ -6,6 +6,8 @@ import matter from '@11ty/gray-matter'
 import { dirname, isAbsolute, relative, resolve } from 'pathe'
 import { createRoutesContext, resolveOptions } from 'vue-router/unplugin'
 import { isUnpublishedPage } from '../../shared/page-policy'
+import { scanSiteComponents } from '../plugins/components/site'
+import { resolveDemo } from '../plugins/markdown/plugins/demo'
 import { createMarkdownEngine } from '../plugins/markdown/renderer'
 import { matterOptions } from '../plugins/markdown/transform/matter'
 import { createRouterOptions } from '../plugins/vueRouter'
@@ -272,7 +274,19 @@ export function createContentService(app: ValaxyNode, settings: ContentServiceOp
       const contentLine = raw.slice(0, raw.length - content.length).split('\n').length - 1
       const tokens = parser.parse(content, {})
       const seen = new Set<string>()
+      let components: ReturnType<typeof scanSiteComponents> | undefined
+      const registry = () => components ??= scanSiteComponents(app.options)
+      if (settings.checkVue && !settings.publicOnly) {
+        const { checkVueComponents } = await import('./vue')
+        for (const diagnostic of await checkVueComponents(content, contentLine, userRoot, registry))
+          diagnostics.push(diagnostic)
+      }
       for (const token of tokens) {
+        if (token.type === 'fence' && token.info.trim() === 'demo') {
+          const demo = resolveDemo(token.content, registry)
+          if ('code' in demo)
+            add(demo.code, 'error', demo.message, demo.hint, contentLine + (token.map?.[0] || 0) + 1)
+        }
         for (const child of token.children || []) {
           if (child.type !== 'link_open' && child.type !== 'image')
             continue

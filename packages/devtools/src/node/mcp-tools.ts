@@ -120,7 +120,7 @@ export function registerValaxyMcpTools(agent: DevframeAgentHost, options: Valaxy
     const properties = { path: { type: 'string', minLength: 1, maxLength: 1000, description: 'Site-relative Markdown path, e.g. pages/posts/hello.md.' } }
     for (const [id, description, handler] of [
       ['valaxy_inspect_page', 'Resolve an article through Valaxy route generation and configured hooks. Returns route paths, aliases, preview paths, layout names, selected resolved metadata and production draft inclusion. Runtime router mutations are not included.', content.inspectPage],
-      ['valaxy_check_page', 'Check an accessible article for invalid metadata, route collisions, missing layouts, local Markdown links/images and links to drafts. Returns diagnostic codes, source line numbers and repair hints. Does not build, publish, edit files or fetch external URLs.', content.checkPage],
+      ['valaxy_check_page', 'Check an accessible article for invalid metadata, route collisions, missing layouts, local Markdown links/images, links to drafts and malformed or missing demo component references. Does not execute demos. Returns diagnostic codes, source line numbers and repair hints. Does not build, publish, edit files or fetch external URLs.', content.checkPage],
     ] as const) {
       register(id, description, schema, properties, ['path'], async ({ path }) => {
         await readPage(path)

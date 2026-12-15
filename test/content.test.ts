@@ -1,9 +1,11 @@
 import type { ValaxyNode } from '../packages/valaxy/node/types'
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
+import process from 'node:process'
 import { join } from 'pathe'
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createValaxyNode } from '../packages/valaxy/node/app'
+import { createCli } from '../packages/valaxy/node/cli'
 import { createContentService } from '../packages/valaxy/node/content'
 import { resolveOptions } from '../packages/valaxy/node/options'
 import { fixtureFolder } from './shared'
@@ -223,3 +225,183 @@ describe('framework-aware article inspection', () => {
     )
   })
 })
+
+it('checks demo references against current component names and reports Markdown lines', async () => {
+  const service = createContentService(app)
+  try {
+    await write(path, [
+      '---',
+      'title: Hello',
+      '---',
+      '',
+      '```demo',
+      'DemoCounter',
+      '```',
+      '',
+      '````md',
+      '```demo',
+      'Ignored',
+      '```',
+      '````',
+    ].join('\n'))
+    const missing = await service.checkPage(path)
+    expect(missing.ok).toBe(false)
+    expect(missing.diagnostics.filter(d => d.code.startsWith('demo-'))).toEqual([
+      expect.objectContaining({ code: 'demo-missing', line: 5, hint: expect.stringContaining('components/DemoCounter.vue') }),
+    ])
+    await write('components/DemoCounter.vue', '<template>Demo</template>')
+    expect((await service.checkPage(path)).ok).toBe(true)
+    await write(path, '```demo\n<DemoCounter />\n```')
+    expect((await service.checkPage(path)).diagnostics).toContainEqual(expect.objectContaining({ code: 'demo-invalid', line: 1 }))
+  }
+  finally {
+    await service.dispose()
+  }
+})
+
+it('prints a JSON component inventory with site overrides and no duplicate entries', async () => {
+  await write('components/ValaxyDemo.vue', '<template>Override</template>')
+  await write('components/.exclude/Skipped.vue', '<template>Excluded</template>')
+  const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+  try {
+    const cli = await createCli(['inspect', root, '--components', '--json'])
+    await cli.exitProcess(false).parseAsync()
+    const entries: { name: string, from: string }[] = JSON.parse(log.mock.calls.flat().join('\n'))
+    expect(entries.filter(entry => entry.name === 'ValaxyDemo')).toEqual([{ name: 'ValaxyDemo', from: 'components/ValaxyDemo.vue' }])
+    expect(entries.some(entry => entry.name === 'Skipped')).toBe(false)
+  }
+  finally {
+    log.mockRestore()
+  }
+})
+
+it('resolves the starter README demo and checks the example article without warnings', async () => {
+  const template = join(__dirname, '../packages/create-valaxy/template-blog')
+  const article = 'pages/posts/hello-valaxy.md'
+  const readme = await readFile(join(template, 'README.md'), 'utf8')
+  const block = readme.match(/```demo\n(\w+)\n```/)?.[0]
+  expect(block).toBeDefined()
+  const post = await readFile(join(template, article), 'utf8')
+  const example = post.replace(/<HelloValaxyCover [^>]*\/>/, block!)
+  expect(example).toContain(block)
+  await write(article, example)
+  const component = 'components/covers/HelloValaxyCover.vue'
+  await write(component, await readFile(join(template, component), 'utf8'))
+  app.options.config.siteConfig.frontmatter = {}
+  const service = createContentService(app)
+  try {
+    expect((await service.checkPage(article)).diagnostics).toEqual([])
+  }
+  finally {
+    await service.dispose()
+  }
+})
+
+it('inspects one registered Vue file using site aliases without executing its script', async () => {
+  await symlink(join(__dirname, '../node_modules'), join(root, 'node_modules'), 'junction')
+  await write('tsconfig.json', JSON.stringify({
+    compilerOptions: { strict: true, module: 'ESNext', moduleResolution: 'Bundler', paths: { '~/*': ['./*'] } },
+  }))
+  await write('types.ts', 'export interface Labels { /** Button label */\n label: string }')
+  await write('components/ActionButton.vue', `<script setup lang="ts">
+import type { Labels } from '~/types'
+withDefaults(defineProps<Labels & {
+  /** Display size */
+  size?: 'sm' | 'lg'
+}>(), { size: 'sm' })
+defineEmits<{ select: [id: number] }>()
+defineSlots<{ icon(props: { active: boolean }): any }>()
+throw new Error('must never run')
+</script>
+<template><button><slot name="icon" :active="true" /></button></template>`)
+  const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+  try {
+    const cli = await createCli(['inspect', root, '--component', 'ActionButton', '--json'])
+    await cli.exitProcess(false).parseAsync()
+    const result = JSON.parse(log.mock.calls.flat().join('\n'))
+    expect(result).toMatchObject({ name: 'ActionButton', from: 'components/ActionButton.vue' })
+    expect(result.props).toHaveLength(2)
+    expect(result.props).toContainEqual(expect.objectContaining({ name: 'label', type: 'string', required: true }))
+    expect(result.props).toContainEqual(expect.objectContaining({ name: 'size', required: false, default: '"sm"', description: 'Display size' }))
+    expect(result.events).toMatchObject([{ name: 'select', type: '[id: number]' }])
+    expect(result.slots).toMatchObject([{ name: 'icon', type: expect.stringContaining('active: boolean') }])
+  }
+  finally {
+    log.mockRestore()
+  }
+}, 20000)
+
+it.each(['../outside.vue', 'toString', 'Missing', 'MarkdownOnly'])('rejects unsupported component lookup %s', async (name) => {
+  await write('components/MarkdownOnly.md', '# Page')
+  const oldExitCode = process.exitCode
+  const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+  try {
+    const cli = await createCli(['inspect', root, '--component', name, '--json'])
+    await cli.exitProcess(false).parseAsync()
+    expect(process.exitCode).toBe(1)
+    expect(JSON.parse(log.mock.calls.flat().join('\n'))).toMatchObject({ ok: false, component: name, error: expect.stringContaining('inspect --components') })
+  }
+  finally {
+    process.exitCode = oldExitCode
+    log.mockRestore()
+  }
+})
+
+it('checks Vue tags and props at Markdown lines only when requested', async () => {
+  await symlink(join(__dirname, '../node_modules'), join(root, 'node_modules'), 'junction')
+  await write('components/UserCard.vue', `<script setup lang="ts">
+defineProps<{ userId: number, modelValue?: boolean }>()</script><template><div /></template>`)
+  await write(path, `---
+description: Hello
+---
+
+<UserCard
+  :user-id="1"
+  :bad-name="true"
+/>
+
+Text <UserCrad />.
+
+<UserCard />
+
+<user-card :user-id="2" class="test" id="sample" aria-label="User" data-user="2" @click="noop" v-model="show" />
+
+<UserCard v-bind="props" />
+
+<UserCard :[field]="value" />
+
+\`<NotAComponent />\`
+
+\`\`\`vue
+<UserCard />
+\`\`\`
+
+<!-- <Unknown /> -->
+
+<div v-pre><UserCard /></div>
+
+<script setup lang="ts">
+import Local from './Local.vue'
+</script>
+
+<Local />`)
+  const normal = createContentService(app)
+  const service = createContentService(app, { checkVue: true })
+  try {
+    expect((await normal.checkPage(path)).diagnostics).toEqual([])
+    const result = await service.checkPage(path)
+    expect(result.ok).toBe(false)
+    expect(result.diagnostics[1].hint).toContain('UserCard')
+    expect(result.diagnostics.map(d => [d.code, d.severity, d.line])).toEqual([
+      ['vue-unknown-prop', 'warning', 7],
+      ['vue-unknown-component', 'warning', 10],
+      ['vue-missing-prop', 'error', 12],
+    ])
+    await write(path, '---\ndescription: Fixed\n---\n<UserCard :user-id="1" />')
+    expect((await service.checkPage(path)).diagnostics).toEqual([])
+  }
+  finally {
+    await normal.dispose()
+    await service.dispose()
+  }
+}, 20000)
