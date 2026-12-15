@@ -14,16 +14,27 @@ it('indexes generated shared pages in each locale and updates additions/deletion
   try {
     await fs.outputFile(file, '---\nsharedLocale: true\n---\n# read\n\nRead a cached value.')
     await fs.outputFile(resolve(root, '.valaxy/content/pages/api/private.md'), '---\npassword: secret\n---\n# Private\n\nHiddenToken')
+    await fs.outputFile(resolve(root, 'pages/guide/configuration.md'), '# Configuration\n\nConfigure the application.')
+    await fs.outputFile(resolve(root, 'pages/zh/guide/start.md'), '# 开始\n\n中文文档')
     const options = { userRoot: root, config: { siteConfig: { search: { provider: 'local' }, languages: ['en', 'zh'] }, vite: {}, features: { katex: false } } } as unknown as ResolvedValaxyOptions
     const plugin = await localSearchPlugin(options)
     const watcher = new EventEmitter()
     const server = { watcher, httpServer: new EventEmitter(), moduleGraph: { onFileChange() {}, getModuleById() {} }, config: { logger: { error: vi.fn() } } } as unknown as ViteDevServer
     await (plugin.configureServer as (server: ViteDevServer) => Promise<void>)(server)
     const load = plugin.load as (id: string) => Promise<string>
-    expect(await load('/@localSearchIndex')).toContain('@localSearchIndexzh')
+    const loaders = await load('/@localSearchIndex')
+    expect(loaders).toContain('@localSearchIndexzh')
+    expect(loaders).not.toContain('@localSearchIndexen')
+    expect(loaders).toContain('@localSearchIndexroot')
+    const fallback = await load('/@localSearchIndexroot')
+    expect(fallback).toContain('/guide/configuration')
+    expect(fallback).toContain('/api/read#read')
+    expect(fallback).not.toContain('/zh/guide/start')
     const chinese = await load('/@localSearchIndexzh')
     expect(chinese).toContain('/api/read#read')
     expect(chinese).not.toContain('HiddenToken')
+    expect(chinese).toContain('/zh/guide/start')
+    expect(chinese).not.toContain('/guide/configuration')
     const added = resolve(root, '.valaxy/content/pages/api/write.md')
     await fs.outputFile(added, '---\nsharedLocale: true\n---\n# write\n\nWrite a value.')
     watcher.emit('add', added)

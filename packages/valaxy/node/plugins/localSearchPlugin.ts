@@ -263,7 +263,15 @@ export async function localSearchPlugin(
           await scanForBuild()
         }
         const records: string[] = []
+        // Shared pages alone should not shadow the unprefixed site's index.
+        const localized = new Set<string>()
+        for (const { locales, ids } of fileToDocIds.values()) {
+          if (ids.length && locales.length === 1)
+            localized.add(locales[0])
+        }
         for (const [locale] of indexByLocales) {
+          if (locale !== 'root' && !localized.has(locale))
+            continue
           records.push(
             `${JSON.stringify(locale)}: () => import('${LOCAL_SEARCH_INDEX_ID}${locale}')`,
           )
