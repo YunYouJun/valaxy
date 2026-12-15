@@ -146,7 +146,7 @@ export function createTypeDocLoader(settings: TypeDocAddonOptions, userRoot: str
           routeBase,
         ], { cwd: userRoot, stdio: ['ignore', 'pipe', 'pipe'] })
         let diagnostics = ''
-        child.stdout.on('data', chunk => process.stdout.write(chunk))
+        child.stdout.on('data', chunk => process.stderr.write(chunk))
         child.stderr.on('data', (chunk) => {
           diagnostics = (diagnostics + String(chunk)).slice(-8000)
           process.stderr.write(chunk)
@@ -203,7 +203,7 @@ export function createTypeDocLoader(settings: TypeDocAddonOptions, userRoot: str
       const next: Cache = { key: await fingerprint(finalFiles), files: finalFiles, items, navigation, source }
       await fs.writeJson(`${manifest}.tmp`, next)
       await fs.rename(`${manifest}.tmp`, manifest)
-      process.stdout.write(`[typedoc] Generated ${items.length} pages in ${((performance.now() - started) / 1000).toFixed(2)}s\n`)
+      process.stderr.write(`[typedoc] Generated ${items.length} pages in ${((performance.now() - started) / 1000).toFixed(2)}s\n`)
       return items
     },
     onLoaded(ctx: ContentLoaderContext) {

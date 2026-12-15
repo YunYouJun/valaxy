@@ -53,8 +53,7 @@ export async function parseAddons(addons: ValaxyAddons, userRoot = process.cwd()
   resolvedAddons.forEach((addon, i) => {
     const repoUrl = addon.pkg.repository?.url || addon.pkg.repository
     const displayUrl = typeof repoUrl === 'string' ? normalizeRepositoryUrl(repoUrl) : repoUrl
-    // eslint-disable-next-line no-console
-    console.log(`  ${i === resolvedAddons.length - 1 ? '└─' : '├─'} ${colors.yellow(addon.name)} ${colors.blue(`v${addon.pkg?.version}`)}${addon.global ? colors.cyan(' (global)') : ''} ${colors.dim(addon.pkg.homepage || displayUrl || '')}`)
+    logger.log(`  ${i === resolvedAddons.length - 1 ? '└─' : '├─'} ${colors.yellow(addon.name)} ${colors.blue(`v${addon.pkg?.version}`)}${addon.global ? colors.cyan(' (global)') : ''} ${colors.dim(addon.pkg.homepage || displayUrl || '')}`)
   })
   return resolvedAddons
 }
