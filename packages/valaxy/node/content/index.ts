@@ -1,29 +1,20 @@
 import type { Options } from 'vue-router/unplugin'
 import type { ValaxyNode } from '../types'
 import type { ContentCheckResult, ContentDiagnostic, ContentPageInfo, ContentServiceOptions } from './types'
-import { readFile, realpath, stat } from 'node:fs/promises'
-import matter from '@11ty/gray-matter'
-import { dirname, isAbsolute, relative, resolve } from 'pathe'
+import { stat } from 'node:fs/promises'
+import { dirname, resolve } from 'pathe'
 import { createRoutesContext, resolveOptions } from 'vue-router/unplugin'
 import { isUnpublishedPage } from '../../shared/page-policy'
 import { scanSiteComponents } from '../plugins/components/site'
 import { resolveDemo } from '../plugins/markdown/plugins/demo'
 import { createMarkdownEngine } from '../plugins/markdown/renderer'
-import { matterOptions } from '../plugins/markdown/transform/matter'
 import { createRouterOptions } from '../plugins/vueRouter'
 import { clearGitTimestampCache, getGitTimestampCache } from '../utils/getGitTimestamp'
 import { applyContentFixes } from './fixes'
 import { resolveContentLayouts } from './layouts'
+import { inside, parseMatter, readPage } from './source'
 
 export * from './types'
-
-const safeMatterOptions = {
-  ...matterOptions,
-  engines: {
-    ...matterOptions.engines,
-    javascript: () => { throw new Error('Executable frontmatter is not supported by content inspection') },
-  },
-}
 
 interface RouteInfo {
   path: string
@@ -31,11 +22,6 @@ interface RouteInfo {
   files: string[]
   layout?: string | false
   frontmatter: Record<string, unknown>
-}
-
-function inside(root: string, file: string) {
-  const path = relative(root, file)
-  return path !== '..' && !path.startsWith('../') && !isAbsolute(path)
 }
 
 function normalizeRoute(path: string) {
@@ -64,7 +50,6 @@ function metadata(data: Record<string, unknown>): ContentPageInfo['metadata'] {
 export function createContentService(app: ValaxyNode, settings: ContentServiceOptions = {}) {
   const { userRoot, config } = app.options
   const pagesRoot = resolve(userRoot, 'pages')
-  const parseMatter = (source: string) => matter(source, safeMatterOptions)
   const routerApp = { ...app, options: { ...app.options, redirects: [] } }
   let routerOptions: Promise<Options> | undefined
   let queue: Promise<unknown> = Promise.resolve()
@@ -80,19 +65,6 @@ export function createContentService(app: ValaxyNode, settings: ContentServiceOp
     const keptPrivate = unpublished(pagePath) || Boolean(data.draft)
     if (settings.publicOnly && (data.password || data.encrypt || data.gallery_password || data.hide || (keptPrivate && !settings.includeDrafts)))
       throw new Error('Page unavailable under the MCP visibility policy.')
-  }
-
-  async function read(path: string) {
-    if (isAbsolute(path) || !path.startsWith('pages/') || path.includes('\\') || path.split('/').includes('..') || !path.endsWith('.md'))
-      throw new Error('Use a site-relative Markdown path beginning with pages/, without parent directory segments.')
-    const file = resolve(userRoot, path)
-    const [realRoot, realPages, realFile] = await Promise.all([realpath(userRoot), realpath(pagesRoot), realpath(file)])
-    if (!inside(realRoot, realPages) || !inside(realPages, realFile))
-      throw new Error('Page must stay inside the project pages directory.')
-    const info = await stat(realFile)
-    if (!info.isFile() || info.size > 1024 * 1024)
-      throw new Error('Only Markdown files up to 1 MiB are supported.')
-    return { file, realFile, raw: await readFile(realFile, 'utf8') }
   }
 
   async function scanRoutes(): Promise<RouteInfo[]> {
@@ -168,7 +140,7 @@ export function createContentService(app: ValaxyNode, settings: ContentServiceOp
 
   async function inspectPage(path: string): Promise<ContentPageInfo> {
     return serialized(async () => {
-      const { raw, file } = await read(path)
+      const { raw, file } = await readPage(userRoot, path)
       const { data } = parseMatter(raw)
       const merged = { ...config.siteConfig.frontmatter, ...data }
       visible(path, merged)
@@ -181,7 +153,7 @@ export function createContentService(app: ValaxyNode, settings: ContentServiceOp
     if (fix && (!settings.checkVue || settings.publicOnly))
       throw new Error('Fixes require a local Vue check.')
     const checked = await serialized(async () => {
-      const { raw, file, realFile } = await read(path)
+      const { raw, file, realFile } = await readPage(userRoot, path)
       const diagnostics: ContentDiagnostic[] = []
       const add = (code: string, severity: ContentDiagnostic['severity'], message: string, hint: string, line?: number) => diagnostics.push({ code, severity, message, hint, ...(line ? { line } : {}) })
       const result = (page?: ContentPageInfo): ContentCheckResult => ({ path, ok: !diagnostics.some(d => d.severity === 'error'), ...(page ? { page } : {}), diagnostics: diagnostics.slice(0, 100), totalDiagnostics: diagnostics.length })

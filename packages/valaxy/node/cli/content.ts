@@ -29,11 +29,14 @@ export function registerContentCommands(cli: Argv) {
         if (command === 'inspect') {
           builder.option('components', { type: 'boolean', describe: 'List file-based auto-imports and their site-relative paths' })
             .option('component', { type: 'string', requiresArg: true, describe: 'Inspect props, events and slots by registered Vue component name' })
+            .option('examples', { type: 'boolean', describe: 'Include up to five distinct uses from local Markdown pages' })
+            .check(args => !args.examples || !!args.component || '--examples requires --component <name>')
             .conflicts('components', ['file', 'component'])
             .conflicts('component', 'file')
             .check(args => !!args.file || !!args.components || !!args.component || 'Specify --file, --components or --component <name>')
             .example('$0 inspect --components --json', 'List auto-import names and paths without running the dev server')
             .example('$0 inspect --component ValaxyCover --json', 'Inspect a single Vue component')
+            .example('$0 inspect --component ValaxyCover --examples --json', 'Include Markdown tags and demo fences')
         }
         else {
           builder.option('vue', { type: 'boolean', describe: 'Check Vue component names and props in Markdown' })
@@ -44,7 +47,7 @@ export function registerContentCommands(cli: Argv) {
         builder.example(`$0 ${command} --file ${article} --json`, command === 'check' ? 'Report page diagnostics with repair hints' : 'Show the resolved routes and public metadata')
         return builder
       },
-      async ({ root, file, json, components, component, vue, fix }) => {
+      async ({ root, file, json, components, component, examples, vue, fix }) => {
         const logLevel = consola.level
         const loggerLevel = logger.level
         let service: ReturnType<typeof createContentService> | undefined
@@ -61,7 +64,10 @@ export function registerContentCommands(cli: Argv) {
                 throw new Error('Unknown component. Use valaxy inspect --components --json and select one registered name.')
               const source = registry[component].from
               const metadata = await readComponentMetadata(siteRoot, source)
-              console.log(JSON.stringify({ name: component, from: relative(siteRoot, source), ...metadata }, null, 2))
+              const usages = examples
+                ? await (await import('../content/examples')).findComponentExamples(options, component, () => registry)
+                : undefined
+              console.log(JSON.stringify({ name: component, from: relative(siteRoot, source), ...metadata, examples: usages }, null, 2))
               return
             }
             const entries = Object.entries(registry)

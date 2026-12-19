@@ -21,9 +21,10 @@ markdown.use(componentPlugin as unknown as (md: typeof markdown) => void)
 // Keep Vue tags at their Markdown line numbers, excluding code fences, inline
 // code, escaped tags and prose. No project rendering hooks or scripts run here.
 function templateSource(content: string, registry: Registry) {
-  const originals = content.split('\n')
+  const originals = content.split(/\r?\n/)
   const lines = originals.map(() => '')
   const unmapped = new Set<number>()
+  const demos = new Map<number, string>()
   for (const token of markdown.parse(content, {})) {
     if (!token.map)
       continue
@@ -31,8 +32,10 @@ function templateSource(content: string, registry: Registry) {
     // A demo mounts its entry component without any props.
     if (token.type === 'fence' && token.info.trim() === 'demo') {
       const demo = resolveDemo(token.content, registry)
-      if ('name' in demo)
+      if ('name' in demo) {
+        demos.set(line, originals.slice(line, token.map[1]).join('\n'))
         lines[line] = `<${demo.name} />`
+      }
     }
     if (token.type !== 'inline' && token.type !== 'html_block' && token.type !== 'html_inline')
       continue
@@ -60,7 +63,7 @@ function templateSource(content: string, registry: Registry) {
         line += child.content.split('\n').length - 1
     }
   }
-  return { lines, unmapped }
+  return { lines, unmapped, demos, originals }
 }
 
 async function localBindings(script: string) {
@@ -167,8 +170,7 @@ function checkProps(node: ElementNode, name: string, props: PropertyMeta[], offs
   }
 }
 
-export async function checkVueComponents(raw: string, content: string, offset: number, root: string, registry: Registry) {
-  const diagnostics: ContentDiagnostic[] = []
+export async function parseVueUsage(content: string, registry: Registry) {
   const nodes: ElementNode[] = []
   const scripts: string[] = []
   function visit(children: TemplateChildNode[]) {
@@ -185,13 +187,19 @@ export async function checkVueComponents(raw: string, content: string, offset: n
     }
   }
   // Markdown fragments can have unbalanced HTML. Leave syntax errors to Vue.
-  const { lines, unmapped } = templateSource(content, registry)
-  const locate = sourcePosition(raw, content, unmapped)
+  const { lines, unmapped, demos, originals } = templateSource(content, registry)
   visit(parse(lines.join('\n'), { onError: () => {} }).children)
+  const local = nodes.length && scripts.length ? await localBindings(scripts.join('\n')) : new Set<string>()
+  return { nodes, local, unmapped, demos, originals }
+}
+
+export async function checkVueComponents(raw: string, content: string, offset: number, root: string, registry: Registry) {
+  const diagnostics: ContentDiagnostic[] = []
+  const { nodes, local, unmapped } = await parseVueUsage(content, registry)
   if (!nodes.length)
     return diagnostics
 
-  const local = scripts.length ? await localBindings(scripts.join('\n')) : new Set<string>()
+  const locate = sourcePosition(raw, content, unmapped)
   const components = registry()
   const files = new Map<string, ElementNode[]>()
   let suggestions: Fuse<string> | undefined

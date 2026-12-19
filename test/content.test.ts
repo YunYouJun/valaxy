@@ -7,6 +7,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { createValaxyNode } from '../packages/valaxy/node/app'
 import { createCli } from '../packages/valaxy/node/cli'
 import { createContentService } from '../packages/valaxy/node/content'
+import { findComponentExamples } from '../packages/valaxy/node/content/examples'
 import { resolveOptions } from '../packages/valaxy/node/options'
 import { fixtureFolder } from './shared'
 
@@ -320,6 +321,7 @@ throw new Error('must never run')
     await cli.exitProcess(false).parseAsync()
     const result = JSON.parse(log.mock.calls.flat().join('\n'))
     expect(result).toMatchObject({ name: 'ActionButton', from: 'components/ActionButton.vue' })
+    expect(result).not.toHaveProperty('examples')
     expect(result.props).toHaveLength(2)
     expect(result.props).toContainEqual(expect.objectContaining({ name: 'label', type: 'string', required: true }))
     expect(result.props).toContainEqual(expect.objectContaining({ name: 'size', required: false, default: '"sm"', description: 'Display size' }))
@@ -518,4 +520,58 @@ it('rejects stale articles and overlapping edits without writing', async () => {
   await expect(applyContentFixes(file, raw, [diagnostic])).rejects.toThrow('changed')
   await expect(applyContentFixes(file, raw, [diagnostic, diagnostic])).rejects.toThrow('overlapping')
   expect(await readFile(file, 'utf8')).toBe(`${raw} changed`)
+})
+
+it('includes real tags, slot text and demo fences alongside component metadata on request', async () => {
+  await symlink(join(__dirname, '../node_modules'), join(root, 'node_modules'), 'junction')
+  await write('components/ActionButton.vue', '<script setup lang="ts">defineProps<{ label?: string }>()</script>')
+  const tag = '<ActionButton label="a > b">Run now</ActionButton>'
+  const multiline = '<action-button\n  label="save"\n/>'
+  const demo = '```demo\nActionButton\n```'
+  await write(path, ['---', 'title: Test', '---', `Try 🌱 ${tag} here.`, '', multiline, '', demo, '', tag].join('\n').replaceAll('\n', '\r\n'))
+  const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+  try {
+    const cli = await createCli(['inspect', root, '--component', 'ActionButton', '--examples', '--json'])
+    await cli.exitProcess(false).parseAsync()
+    const result = JSON.parse(log.mock.calls.flat().join('\n'))
+    expect(result.props).toContainEqual(expect.objectContaining({ name: 'label' }))
+    expect(result.examples).toEqual([
+      { path, line: 4, kind: 'tag', source: tag },
+      { path, line: 6, kind: 'tag', source: multiline },
+      { path, line: 10, kind: 'demo', source: demo },
+    ])
+  }
+  finally {
+    log.mockRestore()
+  }
+}, 20000)
+
+it('skips private, excluded, malformed, shadowed and non-rendered examples', async () => {
+  const tag = '<ActionButton />'
+  const registry = () => ({ ActionButton: { from: 'components/ActionButton.vue', as: 'ActionButton' } })
+  for (const [i, field] of ['draft: true', 'password: secret', 'gallery_password: secret', 'hide: index', 'encrypt: true', 'search: false', 'broken: ['].entries())
+    await write(`pages/private-${i}.md`, `---\n${field}\n---\n${tag}`)
+  await write('pages/_draft.md', tag)
+  await write('pages/README.md', tag)
+  await write('pages/internal/test.md', tag)
+  app.options.config.router = { exclude: ['internal/**'] }
+  await write('pages/shadow.md', `<script setup>import ActionButton from './other.vue'</script>\n\n${tag}`)
+  await write('pages/partial.md', `<!-- valaxy-encrypt-start:secret -->\n\n${tag}\n\n<!-- valaxy-encrypt-end -->`)
+  await write('pages/help.md', [`\`${tag}\``, '```vue', tag, '```', '', `<!-- ${tag} -->`, '', `<div v-pre>${tag}</div>`, '', `<pre>${tag}</pre>`].join('\n'))
+  await write('.valaxy/content/pages/generated.md', tag)
+  await write('outside/private.md', tag)
+  await symlink(join(root, 'outside'), join(root, 'pages/linked'), 'junction')
+  expect(await findComponentExamples(app.options, 'ActionButton', registry)).toEqual([])
+  await write(path, tag)
+  app.options.config.siteConfig.frontmatter = { hide: true }
+  expect(await findComponentExamples(app.options, 'ActionButton', registry)).toEqual([])
+})
+
+it('limits distinct examples in path order and omits oversized snippets', async () => {
+  const registry = () => ({ ActionButton: { from: 'components/ActionButton.vue', as: 'ActionButton' } })
+  await write('pages/0.md', `<ActionButton label="${'a'.repeat(600)}" />`)
+  for (let i = 6; i > 0; i--)
+    await write(`pages/${i}.md`, `<ActionButton label="${i}" />`)
+  const examples = await findComponentExamples(app.options, 'ActionButton', registry)
+  expect(examples.map(item => item.path)).toEqual(['pages/1.md', 'pages/2.md', 'pages/3.md', 'pages/4.md', 'pages/5.md'])
 })
