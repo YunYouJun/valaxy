@@ -288,6 +288,7 @@ From `valaxy` package exports:
 | `valaxy build [root]` | Build for production | `--ssg`, `--output` (default `dist`), `--log` |
 | `valaxy new <title>` | Create new post | `--folder`, `--path`, `--layout` (default `post`), `--date` |
 | `valaxy inspect/check [root] --affected <path>` | Find or check local articles using a shared fragment or auto-imported Vue file | Site-relative path, `--json`, optional `--vue` for checks |
+| `valaxy inspect [root] --capabilities` | Discover versioned site conventions | Use `--schema` or `--collections` separately for frontmatter or source paths |
 | `valaxy inspect [root]` | List file-based auto-imports or inspect a page | Choose `--components`, `--component ValaxyCover` (add `--examples` for Markdown usage) or `--file pages/posts/hello-valaxy.md`, optionally `--json` |
 | `valaxy check [root] --fix-dry-run` | Preview validated edits for each article | `fixPlan.edits` and `manualDiagnostics`, optional `--runtime http://localhost:4859` for local Chromium diagnostics |
 | `valaxy check [root] --changed` | Check articles affected by local Git changes | Optional `--base <commit>`, `--vue`, `--json`. Read-only |

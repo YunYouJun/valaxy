@@ -5,6 +5,22 @@ categories:
 end: false
 ---
 
+## Discover local content {#discovery}
+
+CMS clients, editors and AI assistants can run these read-only queries from the site root. Select one target per call. Check the returned `version` first. Version `1` clients should ignore unknown fields and stop automatic editing on unsupported versions.
+
+```sh
+pnpm exec valaxy inspect --capabilities --json
+pnpm exec valaxy inspect --schema --json
+pnpm exec valaxy inspect --collections --json
+```
+
+- `capabilities` lists site languages, publishing rules, recommended content formats and supported `inspect` and `check` operations. CLI support does not guarantee local prerequisites such as Git or Chromium are installed.
+- `schema` is a JSON Schema (2020-12) for common frontmatter fields. All fields are optional. Preserve unknown fields and the Markdown body when editing. Run [`check --file`](/guide/commands#inspect-check) after saving to verify dates, routes and other site rules.
+- `collections[].files` lists site-relative Markdown paths once each. Files in `pages/posts/` belong to `posts`, series directories become `collections/<directory>`, and the rest belong to `pages`. The `posts` and `pages` groups remain available when empty. Use `inspect --file` for preview routes, which may differ from source paths.
+
+`--schema` skips site configuration. The other queries resolve local project configuration, so run them only in trusted projects. Discovery does not run content loaders or import series `index.ts` files. The inventory respects publishing path rules and router exclusions. It omits generated pages but may reveal paths to drafts, hidden and protected articles. Keep it private.
+
 ::: warning Experimental
 
 Content Loader is an experimental feature (`@experimental`). The API may change in future releases.

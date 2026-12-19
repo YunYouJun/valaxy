@@ -16,7 +16,7 @@ Commands:
   valaxy build [root]  build your blog to static content
   valaxy rss [root]    generate rss feed
   valaxy new <title>   Draft a new post
-  valaxy inspect [root]  Inspect a page or list auto-imported components
+  valaxy inspect [root]  Inspect content conventions, articles or auto-imported components
   valaxy check [root]    Check a Markdown page and its demo references
   valaxy debug         Display debug information for your Valaxy project
 
@@ -88,6 +88,8 @@ pnpm add -g valaxy
 
 ## 查询组件与检查文章 {#inspect-check}
 
+每次 `inspect` 只选择一个查询目标。使用 [`--schema`、`--collections`、`--capabilities`](/zh/guide/third-party/cms#discovery) 查询 Frontmatter 结构、文章清单和站点能力。
+
 在站点根目录运行以下命令，无需启动开发服务器或 MCP。将示例路径换成你的文章路径。
 
 ```sh
@@ -98,7 +100,7 @@ pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json
 ```
 
 - `inspect --components` 列出[自动导入名和来源文件](/zh/guide/custom/components#component-source)。
-- `inspect --component ValaxyCover` 按注册名查询单个 Vue 组件的 [props、事件和插槽](/zh/guide/custom/components#component-api)。每次查询只使用 `--components`、`--component`、`--file`、`--affected` 中的一项。
+- `inspect --component ValaxyCover` 按注册名查询单个 Vue 组件的 [props、事件和插槽](/zh/guide/custom/components#component-api)。
 - `inspect --component HelloValaxyCover --examples --json` 在组件 API 中附加最多 5 个[文章用例](/zh/guide/custom/components#component-examples)。
 - `inspect --file` 返回页面路由、预览路径、公开元数据和[直接及嵌套引用](/zh/guide/markdown-includes#check)的文件路径（`dependencies`）。
 - `inspect --affected <path>` [反查引用片段或 Vue 组件的文章](/zh/guide/markdown-includes#affected)。用 `check --affected <path> --vue` 批量检查，路径相对站点根目录。

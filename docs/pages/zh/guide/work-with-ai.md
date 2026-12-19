@@ -134,6 +134,8 @@ AI 可以直接修改 Markdown；MCP 的额外价值是让它查询 Valaxy 如�
 
 ### CLI 与 Node API {#content-cli}
 
+第一次打开可信的站点时，用 [`inspect --capabilities --json`](/zh/guide/third-party/cms#discovery) 确认支持的操作。用 `--collections` 选择源文件，按 `--schema` 提示修改字段，保留自定义字段。
+
 在站点根目录执行以下命令。组件清单和[单组件 API](/zh/guide/custom/components#component-api)由本地 CLI 提供，MCP 的页面检查工具提供基础诊断。额外的 [Vue 组件检查](/zh/guide/markdown-vue#check) 仅在本地 CLI 加上 `--vue` 或使用本地 Node API 的 `checkVue: true` 时启用。
 
 ```bash

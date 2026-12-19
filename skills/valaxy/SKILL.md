@@ -47,6 +47,8 @@ User components/layouts/styles override theme which overrides core — by filena
 
 ### Routing
 
+On trusted sites supporting discovery, run `pnpm exec valaxy inspect --capabilities --json`. For version 1, use `inspect --collections --json` for local source paths and `inspect --schema --json` for common frontmatter fields. Preserve unknown fields.
+
 File-based via `vue-router/vite`. Files in `pages/` become routes. Layout auto-assigned:
 - `pages/posts/**` → `post` layout
 - `pages/tags/**` → `tags` layout

@@ -16,7 +16,7 @@ Commands:
   valaxy build [root]  build your blog to static content
   valaxy rss [root]    generate rss feed
   valaxy new <title>   Draft a new post
-  valaxy inspect [root]  Inspect a page or list auto-imported components
+  valaxy inspect [root]  Inspect content conventions, articles or auto-imported components
   valaxy check [root]    Check a Markdown page and its demo references
   valaxy debug         Display debug information for your Valaxy project
 
@@ -88,6 +88,8 @@ pnpm add -g valaxy
 
 ## Inspect components and check a page {#inspect-check}
 
+Choose one target per `inspect` call. Use [`--schema`, `--collections` or `--capabilities`](/guide/third-party/cms#discovery) for frontmatter fields, source files or site capabilities.
+
 Run these commands from the site root. Substitute the path to your own article. No dev server or MCP connection is needed.
 
 ```sh
@@ -98,7 +100,7 @@ pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json
 ```
 
 - `inspect --components` lists [auto-import names and source files](/guide/custom/components#component-source).
-- `inspect --component ValaxyCover` reports [props, events and slots](/guide/custom/components#component-api) for one registered Vue file. Use one of `--components`, `--component`, `--file` or `--affected` per query.
+- `inspect --component ValaxyCover` reports [props, events and slots](/guide/custom/components#component-api) for one registered Vue file.
 - `inspect --component HelloValaxyCover --examples --json` adds up to five [examples from articles](/guide/custom/components#component-examples) to the API response.
 - `inspect --file` reports resolved routes, preview paths, public metadata and the paths of [direct and nested includes](/guide/markdown-includes#check) in `dependencies`.
 - `inspect --affected <path>` [finds articles using a fragment or Vue component](/guide/markdown-includes#affected). Use `check --affected <path> --vue` to check them together. Paths are site-relative.

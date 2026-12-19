@@ -18,6 +18,8 @@ pnpm exec valaxy new your-post-slug
 
 ## Where to edit
 
+On trusted sites supporting discovery, run `pnpm exec valaxy inspect --capabilities --json`. For version 1, use `inspect --collections --json` for local source paths and `inspect --schema --json` for common frontmatter fields. Preserve unknown fields.
+
 - `pages/posts/` — Markdown posts. Frontmatter between `---` sets title, date, tags, and other metadata.
 - `site.config.ts` — site title, author, description, and the production `url` (`defineSiteConfig`).
 - `valaxy.config.ts` — theme and framework options (`defineValaxyConfig`). Yun's large home-page text is `themeConfig.banner.title`.

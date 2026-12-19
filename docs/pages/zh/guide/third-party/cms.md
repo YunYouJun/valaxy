@@ -5,6 +5,22 @@ categories:
 end: false
 ---
 
+## 发现本地内容 {#discovery}
+
+CMS、编辑器和 AI 助手可在站点根目录运行以下只读查询。每次选择一个目标，先检查返回的 `version`。当前版本为 `1`，请忽略未知的新增字段，遇到不支持的版本时停止自动编辑。
+
+```sh
+pnpm exec valaxy inspect --capabilities --json
+pnpm exec valaxy inspect --schema --json
+pnpm exec valaxy inspect --collections --json
+```
+
+- `capabilities` 提供站点语言、发布规则、推荐内容格式和 `inspect`、`check` 支持的操作。操作名表示 CLI 支持该功能。Git、浏览器等运行条件仍需单独满足。
+- `schema` 是可直接用于表单的 JSON Schema（2020-12），描述常用 Frontmatter 字段。所有字段可选。编辑时保留未知字段和 Markdown 正文，保存后用 [`check --file`](/zh/guide/commands#inspect-check) 复查日期、路由等站点规则。
+- `collections[].files` 列出相对站点根目录的 Markdown 文件。每个文件只出现一次。`posts` 对应 `pages/posts/`，`collections/<目录>` 对应专栏目录，其余文件归入 `pages`。即使暂时没有内容，也保留 `posts` 和 `pages` 两组。分组依据源文件路径，具体预览路由用 `inspect --file` 查询。
+
+`--schema` 不读取站点配置。其余两项会解析本地项目配置，仅在可信项目中运行。查询不运行 Content Loader，也不导入专栏的 `index.ts`。文件清单遵循发布路径和路由排除规则，不包含生成的页面，但可能包含草稿、隐藏和加密文章的路径，请勿直接公开。
+
 ::: warning 实验性功能
 
 Content Loader 是一个实验性功能（`@experimental`），API 可能会在后续版本中发生变化。

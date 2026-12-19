@@ -130,6 +130,8 @@ Inspection runs configured Markdown/route hooks and trusts project code, just li
 
 ### CLI and Node API {#content-cli}
 
+When opening a trusted site, use [`inspect --capabilities --json`](/guide/third-party/cms#discovery) to discover supported operations. Select a source file with `--collections` and consult `--schema` before editing. Preserve custom fields.
+
 Run these commands at the site root. The local CLI provides the component inventory and [individual component APIs](/guide/custom/components#component-api). The MCP page checker returns basic article diagnostics. Enable [Vue component checks](/guide/markdown-vue#check) locally with `--vue` or the Node API option `checkVue: true`.
 
 ```bash
