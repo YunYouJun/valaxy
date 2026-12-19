@@ -575,3 +575,37 @@ it('limits distinct examples in path order and omits oversized snippets', async 
   const examples = await findComponentExamples(app.options, 'ActionButton', registry)
   expect(examples.map(item => item.path)).toEqual(['pages/1.md', 'pages/2.md', 'pages/3.md', 'pages/4.md', 'pages/5.md'])
 })
+
+it('locates errors in ranged fragments, tracks missing dependencies and only fixes the entry file', async () => {
+  await symlink(join(__dirname, '../node_modules'), join(root, 'node_modules'), 'junction')
+  await write('components/InfoCard.vue', '<script setup lang="ts">defineProps<{ count: number }>()</script>')
+  const main = '---\ndescription: Split article\n---\n<!-- @include: @/parts/one.md -->\n\n<InfoCard count="2" />'
+  const child = 'Skip\n\n<InfoCard count="1" />\n\n```demo\nBadDemo\n```\n\n[missing](./absent.md)\n\n<!-- @include: ./absent.md -->'
+  await write(path, main)
+  await write('parts/one.md', '<!-- @include: ./two.md{3,} -->')
+  await write('parts/two.md', child)
+  const service = createContentService(app, { checkVue: true })
+  const restricted = createContentService(app, { publicOnly: true })
+  try {
+    const page = await service.inspectPage(path)
+    expect(page.dependencies).toEqual(['parts/one.md', 'parts/two.md', 'parts/absent.md'])
+    expect((await restricted.inspectPage(path)).dependencies).toBeUndefined()
+    expect((await restricted.checkPage(path)).diagnostics).toEqual([])
+    const report = await service.checkPage(path, { fix: true })
+    expect(report.fixed).toBe(1)
+    expect(report.ok).toBe(false)
+    expect(report.diagnostics.map(d => [d.code, d.file, d.line])).toEqual([
+      ['include-missing', 'parts/two.md', 11],
+      ['vue-prop-type', 'parts/two.md', 3],
+      ['demo-missing', 'parts/two.md', 5],
+      ['missing-link', 'parts/two.md', 9],
+    ])
+    expect(report.diagnostics.every(d => !d.fix)).toBe(true)
+    expect(await readFile(join(root, path), 'utf8')).toBe(main.replace('count=', ':count='))
+    expect(await readFile(join(root, 'parts/two.md'), 'utf8')).toBe(child)
+  }
+  finally {
+    await service.dispose()
+    await restricted.dispose()
+  }
+}, 20000)

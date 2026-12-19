@@ -2,12 +2,13 @@ import type { Options } from 'vue-router/unplugin'
 import type { ValaxyNode } from '../types'
 import type { ContentCheckResult, ContentDiagnostic, ContentPageInfo, ContentServiceOptions } from './types'
 import { stat } from 'node:fs/promises'
-import { dirname, resolve } from 'pathe'
+import { dirname, relative, resolve } from 'pathe'
 import { createRoutesContext, resolveOptions } from 'vue-router/unplugin'
 import { isUnpublishedPage } from '../../shared/page-policy'
 import { scanSiteComponents } from '../plugins/components/site'
 import { resolveDemo } from '../plugins/markdown/plugins/demo'
 import { createMarkdownEngine } from '../plugins/markdown/renderer'
+import { resolveMarkdownIncludes } from '../plugins/markdown/utils/processInclude'
 import { createRouterOptions } from '../plugins/vueRouter'
 import { clearGitTimestampCache, getGitTimestampCache } from '../utils/getGitTimestamp'
 import { applyContentFixes } from './fixes'
@@ -141,11 +142,16 @@ export function createContentService(app: ValaxyNode, settings: ContentServiceOp
   async function inspectPage(path: string): Promise<ContentPageInfo> {
     return serialized(async () => {
       const { raw, file } = await readPage(userRoot, path)
-      const { data } = parseMatter(raw)
+      const { data, content } = parseMatter(raw)
       const merged = { ...config.siteConfig.frontmatter, ...data }
       visible(path, merged)
       const routes = await scanRoutes()
-      return project(path, file, routes, merged)
+      const page = project(path, file, routes, merged)
+      if (!settings.publicOnly) {
+        const { dependencies } = resolveMarkdownIncludes(userRoot, content, file)
+        page.dependencies = Array.from(dependencies, target => relative(userRoot, target))
+      }
+      return page
     })
   }
 
@@ -247,13 +253,21 @@ export function createContentService(app: ValaxyNode, settings: ContentServiceOp
         catch { return false }
       }
       const contentLine = raw.slice(0, raw.length - content.length).split('\n').length - 1
-      const tokens = parser.parse(content, {})
+      const expanded = settings.publicOnly ? undefined : resolveMarkdownIncludes(userRoot, content, file, contentLine)
+      if (expanded) {
+        page.dependencies = Array.from(expanded.dependencies, target => relative(userRoot, target))
+        for (const issue of expanded.errors)
+          diagnostics.push({ ...issue, severity: 'error' })
+      }
+      const body = expanded?.code ?? content
+      const bodyStart = diagnostics.length
+      const tokens = parser.parse(body, {})
       const seen = new Set<string>()
       let components: ReturnType<typeof scanSiteComponents> | undefined
       const registry = () => components ??= scanSiteComponents(app.options)
       if (settings.checkVue && !settings.publicOnly) {
         const { checkVueComponents } = await import('./vue')
-        for (const diagnostic of await checkVueComponents(raw, content, contentLine, userRoot, registry))
+        for (const diagnostic of await checkVueComponents(raw.slice(0, raw.length - content.length) + body, body, contentLine, userRoot, registry))
           diagnostics.push(diagnostic)
       }
       for (const token of tokens) {
@@ -262,7 +276,10 @@ export function createContentService(app: ValaxyNode, settings: ContentServiceOp
           if ('code' in demo)
             add(demo.code, 'error', demo.message, demo.hint, contentLine + (token.map?.[0] || 0) + 1)
         }
+        let row = token.map?.[0] ?? 0
         for (const child of token.children || []) {
+          if (child.type === 'softbreak' || child.type === 'hardbreak')
+            row++
           if (child.type !== 'link_open' && child.type !== 'image')
             continue
           const target = child.attrGet(child.type === 'image' ? 'src' : 'href') || ''
@@ -273,14 +290,15 @@ export function createContentService(app: ValaxyNode, settings: ContentServiceOp
             url = decodeURIComponent(target.split(/[?#]/)[0])
           }
           catch {
-            add('invalid-link', 'error', 'A local link contains invalid URL encoding.', 'Correct the percent-encoded characters.', contentLine + (token.map?.[0] || 0) + 1)
+            add('invalid-link', 'error', 'A local link contains invalid URL encoding.', 'Correct the percent-encoded characters.', contentLine + row + 1)
             continue
           }
-          const key = `${child.type}:${url}`
+          const origin = expanded?.origins[row]
+          const key = `${origin?.file ?? path}:${child.type}:${url}`
           if (seen.has(key))
             continue
           seen.add(key)
-          const line = contentLine + (token.map?.[0] || 0) + 1
+          const line = contentLine + row + 1
           const base = new URL(settings.base ?? config.vite?.base ?? '/', 'http://valaxy.local').pathname.replace(/\/$/, '')
           const pathname = base && url.startsWith(`${base}/`) ? url.slice(base.length) : url
           // Preserve URL encoding for router comparisons; decode only when
@@ -309,6 +327,31 @@ export function createContentService(app: ValaxyNode, settings: ContentServiceOp
           }
           if (!found)
             add(child.type === 'image' ? 'missing-image' : 'missing-link', 'warning', `Local ${child.type === 'image' ? 'image' : 'link'} target not found: ${target}`, 'Check the resolved route, source-relative file path or public asset path. Custom runtime routes and asset resolvers are not checked.', line)
+        }
+      }
+      if (expanded?.origins.length) {
+        const starts = [0]
+        for (let i = 0; i < raw.length; i++) {
+          if (raw[i] === '\n')
+            starts.push(i + 1)
+        }
+        for (const issue of diagnostics.slice(bodyStart)) {
+          const origin = expanded.origins[(issue.line ?? 0) - contentLine - 1]
+          if (!origin) {
+            delete issue.fix
+            continue
+          }
+          issue.line = origin.line
+          if (origin.file !== path)
+            issue.file = origin.file
+          if (issue.fix) {
+            // Never edit a shared fragment through a referring article.
+            const start = starts[origin.line - 1] + (issue.column ?? 1) - 1
+            if (issue.file || !raw.startsWith(issue.fix.original, start))
+              delete issue.fix
+            else
+              issue.fix = { ...issue.fix, start, end: start + issue.fix.original.length }
+          }
         }
       }
       const report = result(page)

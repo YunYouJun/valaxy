@@ -3,6 +3,8 @@ export interface ContentDiagnostic {
   severity: 'error' | 'warning'
   message: string
   hint: string
+  /** Declaring source when a diagnostic points into a fragment. */
+  file?: string
   line?: number
   /** One-based UTF-16 column in the original Markdown. */
   column?: number
@@ -23,6 +25,8 @@ export interface ContentEdit {
 
 export interface ContentPageInfo {
   path: string
+  /** Direct and transitive Markdown include paths relative to the site root. */
+  dependencies?: string[]
   /** Routes after configured build-time hooks; runtime router changes are excluded. */
   routes: { path: string, aliases: string[], previewPath: string, layout: string | false }[]
   /** Only public article metadata, never raw configuration or frontmatter. */

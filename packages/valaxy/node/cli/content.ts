@@ -103,7 +103,7 @@ export function registerContentCommands(cli: Argv) {
               console.log(`Applied ${result.fixed} fixes.`)
             console.log(`${result.path}: ${result.ok ? 'passed' : 'failed'} (${result.totalDiagnostics} diagnostics)`)
             for (const diagnostic of result.diagnostics)
-              console.log(`  ${diagnostic.severity} ${diagnostic.code}${diagnostic.line ? `:${diagnostic.line}` : ''}: ${diagnostic.message}\n    ${diagnostic.hint}`)
+              console.log(`  ${diagnostic.severity} ${diagnostic.code}${diagnostic.file ? ` ${diagnostic.file}` : ''}${diagnostic.line ? `:${diagnostic.line}` : ''}: ${diagnostic.message}\n    ${diagnostic.hint}`)
           }
         }
         catch (error) {
