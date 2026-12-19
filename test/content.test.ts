@@ -838,3 +838,80 @@ it('prefers the test runner browser over a different hoisted Playwright version'
   const checker = createRuntimeChecker(root, 'http://localhost:4859')
   await expect(checker.check('/')).rejects.toThrow('runner')
 })
+
+describe('content discovery', () => {
+  async function inspect(target: string) {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    try {
+      const cli = await createCli(['inspect', root, target, '--json'])
+      await cli.exitProcess(false).parseAsync()
+      return JSON.parse(log.mock.calls.flat().join('\n'))
+    }
+    finally {
+      log.mockRestore()
+    }
+  }
+
+  it('provides an open JSON Schema without loading project configuration', async () => {
+    await write('valaxy.config.ts', 'throw new Error("unexpected config load")')
+    expect(await inspect('--schema')).toMatchObject({
+      version: 1,
+      schema: {
+        type: 'object',
+        additionalProperties: true,
+        properties: {
+          title: { type: 'string' },
+          layout: { anyOf: [{ type: 'string' }, { const: false }] },
+          draft: { type: 'boolean' },
+          hide: { enum: [false, true, 'index'] },
+        },
+      },
+    })
+  })
+
+  it('groups each local entry once and exposes only selected site conventions', async () => {
+    await write('site.config.ts', `export default {
+      lang: 'fr', languages: ['fr'], publishing: { readme: true },
+      frontmatter: { password: 'secret-default' }, author: { email: 'private@example.org' },
+    }`)
+    await write('valaxy.config.ts', `export default {
+      router: { exclude: ['skip.md'] },
+      loaders: [{ name: 'test', load() { throw new Error('unexpected loader') } }],
+    }`)
+    await write('pages/README.md', '---\npassword: secret\n---\nPrivate body')
+    await write('pages/skip.md', 'Excluded')
+    await write('pages/_notes.md', 'Unpublished')
+    await write('pages/posts/a.md', '---\ndraft: true\n---')
+    await write('pages/collections/指南/index.ts', 'throw new Error("unexpected collection import")')
+    await write('pages/collections/指南/part/1.md', '---\nbroken: [\n---')
+    await write('.valaxy/content/pages/imported.md', 'Generated')
+    expect(await inspect('--collections')).toEqual({
+      version: 1,
+      collections: [
+        { name: 'pages', path: 'pages', files: ['pages/README.md'] },
+        { name: 'posts', path: 'pages/posts', files: ['pages/posts/a.md', path] },
+        { name: 'collections/指南', path: 'pages/collections/指南', files: ['pages/collections/指南/part/1.md'] },
+      ],
+    })
+    const result = await inspect('--capabilities')
+    expect(result).toMatchObject({
+      version: 1,
+      capabilities: {
+        lang: 'fr',
+        languages: ['fr'],
+        publishing: { drafts: false, readme: true, underscore: false },
+        inspect: expect.arrayContaining(['schema', 'collections', 'capabilities']),
+        check: expect.arrayContaining(['changed', 'fix-dry-run', 'runtime']),
+      },
+    })
+    expect(JSON.stringify(result)).not.toMatch(/secret|private@example|Private body/)
+  })
+
+  it('rejects ambiguous discovery requests before loading a project', async () => {
+    const cli = await createCli(['inspect', root, '--schema', '--components'])
+    cli.exitProcess(false).fail((message) => {
+      throw new Error(message)
+    })
+    expect(() => cli.parseSync()).toThrow('exactly one')
+  })
+})

@@ -8,12 +8,17 @@ import { mergeConfig } from 'vite'
 import { createValaxyNode } from '../app'
 import { mergeViteConfigs } from '../common'
 import { createContentService } from '../content'
+import { contentCapabilities, contentCollections, frontmatterSchema, inspectTargets } from '../content/discovery'
 import { logger, setLogLevel } from '../logger'
 import { resolveOptions } from '../options'
 import { readComponentMetadata } from '../plugins/components/metadata'
 import { scanSiteComponents } from '../plugins/components/site'
 import { setEnv, setTimezone } from '../utils/env'
 import { commonOptions } from './options'
+
+function printDiscovery(data: object) {
+  console.log(JSON.stringify({ version: 1, ...data }, null, 2))
+}
 
 function printDiagnostic(diagnostic: ContentDiagnostic, path: string) {
   const location = diagnostic.source ?? `${diagnostic.file ?? path}${diagnostic.line ? `:${diagnostic.line}` : ''}`
@@ -36,7 +41,7 @@ export function registerContentCommands(cli: Argv) {
   for (const command of ['inspect', 'check'] as const) {
     cli.command(
       `${command} [root]`,
-      command === 'inspect' ? 'Inspect article routes, metadata or auto-imported components' : 'Check article metadata, routes, demos and local links',
+      command === 'inspect' ? 'Inspect content conventions, articles or auto-imported components' : 'Check article metadata, routes, demos and local links',
       (args) => {
         const article = 'pages/posts/hello-valaxy.md'
         const builder = commonOptions(args)
@@ -47,14 +52,15 @@ export function registerContentCommands(cli: Argv) {
           .option('json', { type: 'boolean', default: false, describe: 'Output structured JSON' })
           .strict()
         if (command === 'inspect') {
-          builder.option('components', { type: 'boolean', describe: 'List file-based auto-imports and their site-relative paths' })
+          builder.option('schema', { type: 'boolean', describe: 'Show the core frontmatter JSON Schema' })
+            .option('collections', { type: 'boolean', describe: 'Group local Markdown files by source directory' })
+            .option('capabilities', { type: 'boolean', describe: 'Show supported content operations and site conventions' })
+            .option('components', { type: 'boolean', describe: 'List file-based auto-imports and their site-relative paths' })
             .option('component', { type: 'string', requiresArg: true, describe: 'Inspect props, events and slots by registered Vue component name' })
             .option('examples', { type: 'boolean', describe: 'Include up to five distinct uses from local Markdown pages' })
             .check(args => !args.examples || !!args.component || '--examples requires --component <name>')
-            .conflicts('affected', ['component', 'components'])
-            .conflicts('components', ['file', 'component'])
-            .conflicts('component', 'file')
-            .check(args => !!args.file || !!args.affected || !!args.components || !!args.component || 'Specify --file, --affected, --components or --component <name>')
+            .check(args => inspectTargets.filter(key => args[key]).length === 1 || `Specify exactly one of ${inspectTargets.map(key => `--${key}`).join(', ')}.`)
+            .example('$0 inspect --capabilities --json', 'Discover supported operations before opening a site')
             .example('$0 inspect --components --json', 'List auto-import names and paths without running the dev server')
             .example('$0 inspect --component ValaxyCover --json', 'Inspect a single Vue component')
             .example('$0 inspect --component ValaxyCover --examples --json', 'Include Markdown tags and demo fences')
@@ -80,7 +86,7 @@ export function registerContentCommands(cli: Argv) {
         builder.example(`$0 ${command} --file ${article} --json`, command === 'check' ? 'Report page diagnostics with repair hints' : 'Show the resolved routes and public metadata')
         return builder
       },
-      async ({ root, file, affected, changed, base, json, components, component, examples, vue, fix, fixDryRun, runtime }) => {
+      async ({ root, file, affected, changed, base, json, schema, collections, capabilities, components, component, examples, vue, fix, fixDryRun, runtime }) => {
         const logLevel = consola.level
         const loggerLevel = logger.level
         let service: ReturnType<typeof createContentService> | undefined
@@ -88,7 +94,13 @@ export function registerContentCommands(cli: Argv) {
           setEnv()
           if (json)
             setLogLevel(-999)
+          if (schema)
+            return printDiscovery({ schema: frontmatterSchema })
           const options = await resolveOptions({ userRoot: resolve(root) })
+          if (collections)
+            return printDiscovery({ collections: await contentCollections(options) })
+          if (capabilities)
+            return printDiscovery({ capabilities: contentCapabilities(options) })
           if (components || component) {
             const siteRoot = options.config.vite?.resolve?.preserveSymlinks ? options.userRoot : realpathSync.native(options.userRoot)
             const registry = scanSiteComponents(options)
