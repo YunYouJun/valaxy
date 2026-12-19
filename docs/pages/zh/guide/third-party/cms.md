@@ -23,6 +23,25 @@ pnpm exec valaxy inspect --collections --json
 
 `--schema` 不读取站点配置。其余两项会解析本地项目配置，仅在可信项目中运行。查询不运行 Content Loader，也不导入专栏的 `index.ts`。文件清单遵循发布路径和路由排除规则，不包含生成的页面，但可能包含草稿、隐藏和加密文章的路径，请勿直接公开。
 
+## 在独立 CMS 中编辑和预览 {#round-trip}
+
+在可信站点内运行上面的三个命令，把 JSON 交给 CMS。以下是用云栈桌面端的文档和预览模块验证过的映射。适配代码在 CMS 一侧运行，内容编辑器无需执行站点代码。
+
+| Valaxy 输出 | CMS 用法 |
+| --- | --- |
+| `capabilities.format`、`capabilities.frontmatter` | 选择 Markdown 和 YAML 编解码器。 |
+| `collections` 中的 `posts` | 用 `path` 设置集合根目录，用 `files` 选择站点相对路径，不再拼接根目录。 |
+| `schema` | 将响应中的 `schema` 对象交给校验器，只校验解析后的 Frontmatter。 |
+
+例如，把 `draft` 写成字符串 `"false"` 应在保存前得到 `/draft` 类型错误。改成布尔值后，编辑字段和正文并预览草稿。内容预览可用占位符表示 Vue 组件。
+
+1. 打开文章时记录原始文件版本。若 `capabilities.revision` 为 `sha256`，用完整 UTF-8 源文件计算 SHA-256 小写十六进制值，保留 BOM、换行、注释和正文。它应与 `inspect --file` 的 `revision` 一致。
+2. 保存时由 CMS 校验旧版本，发生冲突时保留草稿并重新读取。Valaxy 不锁定或写入 CMS 文档。
+3. 保存后运行 `check --file <路径> --vue --json`，核对 `ok` 和 `page.revision`。版本缺失或与保存结果不符时，不要沿用这次检查。批量结果对应 `pages[].revision`。
+4. 按 `page.routes[].previewPath` 打开已授权的本地站点，验证标题、正文和组件交互。可用 [`--runtime`](/zh/guide/markdown-vue#runtime) 检查首次挂载。
+
+版本只覆盖入口文件。共享片段或组件变更时仍需 [反查受影响的文章](/zh/guide/markdown-includes#affected)。公开只读 MCP 不返回文件版本。
+
 ::: warning 实验性功能
 
 Content Loader 是一个实验性功能（`@experimental`），API 可能会在后续版本中发生变化。

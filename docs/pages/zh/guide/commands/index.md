@@ -109,6 +109,8 @@ pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json
 - `check --runtime http://localhost:4859` 使用可选的 Playwright [检查浏览器挂载和控制台](/zh/guide/markdown-vue#runtime)。两项均支持 `--file`、`--affected` 和 `--changed`，不能与 `--fix` 同用。
 - `check --vue --fix --file pages/posts/hello-valaxy.md --json` 写入可确定的数值和布尔绑定，随后重新检查。先去掉 `--fix` 预览[具体改动](/zh/guide/markdown-vue#fix-props)。
 
+本地 `inspect --file` 返回 `revision`，可与 `check --file` 的 `page.revision` 对比，确认[检查对应的文章版本](/zh/guide/third-party/cms#round-trip)。
+
 `--file` 相对站点根目录解析。例如在站点外可运行 `valaxy check ./blog --file pages/posts/hello-valaxy.md`。省略 `--json` 可阅读文本诊断。参阅[与 AI 协作](/zh/guide/work-with-ai#content-cli)了解如何处理检查结果。
 
 ## 按 Git 变更检查文章 {#changed}

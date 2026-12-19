@@ -23,6 +23,25 @@ pnpm exec valaxy inspect --collections --json
 
 `--schema` skips site configuration. The other queries resolve local project configuration, so run them only in trusted projects. Discovery does not run content loaders or import series `index.ts` files. The inventory respects publishing path rules and router exclusions. It omits generated pages but may reveal paths to drafts, hidden and protected articles. Keep it private.
 
+## Edit and preview in an independent CMS {#round-trip}
+
+Run the three commands above in a trusted site and pass the JSON to the CMS. This mapping was tested with YunZhan’s desktop document and preview modules. The adapter runs on the CMS side so the content editor can work without executing site code.
+
+| Valaxy output | CMS use |
+| --- | --- |
+| `capabilities.format` and `capabilities.frontmatter` | Select the Markdown and YAML codecs. |
+| The `posts` entry in `collections` | Set the collection root from `path`. Choose an entry from `files`, which already contains site-relative paths. |
+| `schema` | Pass the inner schema object to the validator. Validate only the parsed frontmatter. |
+
+For example, a string `"false"` in `draft` should produce a type error at `/draft` before saving. Change it to a boolean, edit the fields and body, and preview the draft. A content preview can show placeholders for Vue components.
+
+1. Record the original file revision when opening the article. If `capabilities.revision` is `sha256`, hash the entire UTF-8 source including any BOM, original line endings, comments and body. The lowercase hex digest should match `revision` from `inspect --file`.
+2. Have the CMS enforce the expected revision when saving. On conflict, keep the draft and reload the source. Valaxy does not lock or write CMS documents.
+3. After saving, run `check --file <path> --vue --json`. Check `ok` and compare `page.revision` with the saved revision. Discard stale or unversioned results. Batch checks expose `pages[].revision`.
+4. Open `page.routes[].previewPath` on an authorized local server to verify the title, body and component interaction. Use [`--runtime`](/guide/markdown-vue#runtime) for initial mount diagnostics.
+
+The revision covers only the entry file. [Check affected articles](/guide/markdown-includes#affected) separately after changing shared fragments or components. Public read-only MCP omits revisions.
+
 ::: warning Experimental
 
 Content Loader is an experimental feature (`@experimental`). The API may change in future releases.

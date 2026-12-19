@@ -109,6 +109,8 @@ pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json
 - `check --runtime http://localhost:4859` uses optional Playwright to [check mounting and the browser console](/guide/markdown-vue#runtime). Both options work with `--file`, `--affected` or `--changed` and conflict with `--fix`.
 - `check --vue --fix --file pages/posts/hello-valaxy.md --json` applies verified numeric and Boolean bindings and checks the file again. Omit `--fix` to [preview the edits](/guide/markdown-vue#fix-props).
 
+Compare local `inspect --file` output `revision` with `page.revision` from `check --file` to [identify the checked article version](/guide/third-party/cms#round-trip).
+
 Paths passed to `--file` are relative to the site root. For example, from the parent folder run `valaxy check ./blog --file pages/posts/hello-valaxy.md`. Omit `--json` for readable diagnostics. See [Work with AI](/guide/work-with-ai#content-cli) for handling results.
 
 ## Check articles affected by Git changes {#changed}
