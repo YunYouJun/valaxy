@@ -1,4 +1,5 @@
 import type { ValaxyNode } from '../packages/valaxy/node/types'
+import { execFileSync } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import process from 'node:process'
@@ -694,5 +695,97 @@ describe('affected articles', () => {
       await service.dispose()
       await restricted.dispose()
     }
+  })
+})
+
+it('checks static event and slot names with fragment locations and Vue listener conventions', async () => {
+  await symlink(join(__dirname, '../node_modules'), join(root, 'node_modules'), 'junction')
+  await write('components/ActionCard.vue', `<script setup lang="ts">
+defineProps<{ onClose?: () => void }>()
+defineEmits<{ saveItem: [], 'update:modelValue': [value: string] }>()
+defineSlots<{ icon(props: { active: boolean }): any, default(): any }>()
+</script>`)
+  await write(path, '<!-- @include: @/snippets/card.md -->')
+  await write('snippets/card.md', `<ActionCard @save-item.once="save" @click.stop="go" @update:model-value="set" @close="close" @vue:mounted="init">
+  <template #icon="{ active }">{{ active }}</template>
+  <template #default><ActionCard @saev="save" /></template>
+  <template #icno>Wrong</template>
+</ActionCard>
+
+<ActionCard v-on:wrong="save" v-slot:other />
+
+<ActionCard @[event]="fn" v-on="listeners">
+  <template #[slot]>Dynamic</template>
+</ActionCard>
+
+<ActionCard v-slot="data" />`)
+  const service = createContentService(app, { checkVue: true })
+  try {
+    const result = await service.checkPage(path)
+    expect(result.ok).toBe(true)
+    expect(result.diagnostics.filter(d => d.code.startsWith('vue-'))).toMatchObject([
+      { code: 'vue-unknown-event', severity: 'warning', component: 'ActionCard', event: 'saev', file: 'snippets/card.md', line: 3, hint: expect.stringContaining('saveItem') },
+      { code: 'vue-unknown-slot', slot: 'icno', line: 4, hint: expect.stringContaining('icon') },
+      { code: 'vue-unknown-event', event: 'wrong', line: 7 },
+      { code: 'vue-unknown-slot', slot: 'other', line: 7 },
+    ])
+  }
+  finally {
+    await service.dispose()
+  }
+}, 20000)
+
+describe('changed articles', () => {
+  function git(...args: string[]) {
+    execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd: root })
+  }
+
+  it('merges staged, unstaged and untracked paths and compares a commit in a nested site', async () => {
+    git('init', '-q')
+    const site = join(root, 'blog')
+    const fragment = 'snippets/共享 intro.md'
+    const post = 'pages/post.md'
+    const component = 'components/ActionButton.vue'
+    await write(`blog/${post}`, `<!-- @include: @/${fragment} -->`)
+    await write(`blog/${fragment}`, '<ActionButton />')
+    await write(`blog/${component}`, '<template>Go</template>')
+    await write('blog/pages/unrelated.md', 'Other')
+    await write('blog/.gitignore', 'ignored.md')
+    git('add', '.')
+    git('commit', '-qm', 'Initial')
+    const service = createContentService(createValaxyNode({ ...app.options, userRoot: site, roots: [site] }))
+    try {
+      await write(path, 'Outside site')
+      await write('blog/pages/ignored.md', 'Ignored')
+      expect(await service.checkChanged()).toMatchObject({ ok: true, changed: [], pages: [] })
+      await write(`blog/${fragment}`, '<ActionButton />\n')
+      git('add', 'blog/snippets')
+      await write(`blog/${component}`, '<template>Save</template>')
+      await write('blog/pages/new.md', 'New')
+      const result = await service.checkChanged()
+      expect(result.changed).toEqual([component, 'pages/new.md', fragment])
+      expect(result.pages).toMatchObject([
+        { path: 'pages/new.md', references: [{ kind: 'entry', target: 'pages/new.md' }] },
+        { path: post, references: [{ kind: 'include', target: fragment }, { kind: 'tag', target: component }] },
+      ])
+      git('add', 'blog')
+      git('commit', '-qm', 'Edit')
+      expect((await service.checkChanged('HEAD~1')).changed).toEqual(result.changed)
+      await expect(service.checkChanged('bad-ref')).rejects.toThrow()
+      await rm(join(site, fragment))
+      expect(await service.checkChanged()).toMatchObject({ ok: false, pages: [{ path: post, diagnostics: expect.arrayContaining([expect.objectContaining({ code: 'include-missing' })]) }] })
+      await rm(join(site, component))
+      const fallback = await service.checkChanged()
+      expect(fallback.fallback).toEqual([component])
+      expect(fallback.pages.map(page => page.path)).toEqual(['pages/ignored.md', 'pages/new.md', post, 'pages/unrelated.md'])
+    }
+    finally {
+      await service.dispose()
+    }
+  }, 20000)
+
+  it('rejects public access and non-repositories', async () => {
+    await expect(createContentService(app, { publicOnly: true }).checkChanged()).rejects.toThrow('local access')
+    await expect(createContentService(app).checkChanged()).rejects.toThrow()
   })
 })

@@ -43,17 +43,22 @@ export function registerContentCommands(cli: Argv) {
             .example('$0 inspect --component ValaxyCover --examples --json', 'Include Markdown tags and demo fences')
         }
         else {
-          builder.option('vue', { type: 'boolean', describe: 'Check Vue component names and props in Markdown' })
+          builder.option('vue', { type: 'boolean', describe: 'Check Vue component names, props, events and slots in Markdown' })
             .option('fix', { type: 'boolean', describe: 'Apply verified Vue literal bindings and recheck the article' })
+            .option('changed', { type: 'boolean', describe: 'Check articles affected by Git changes under this site' })
+            .option('base', { type: 'string', requiresArg: true, describe: 'Compare the working tree to this Git commit with --changed' })
+            .conflicts('changed', ['affected', 'file', 'fix'])
             .conflicts('affected', 'fix')
-            .check(args => !!args.file || !!args.affected || 'Specify --file or --affected.')
+            .check(args => args.base === undefined || args.changed === true || '--base requires --changed')
+            .example('$0 check --changed --vue --json', 'Check staged, unstaged and untracked changes')
+            .check(args => !!args.file || !!args.affected || args.changed === true || 'Specify --file, --affected or --changed.')
             .check(args => !args.fix || args.vue === true || '--fix requires --vue')
             .example(`$0 check --vue --file ${article} --json`, 'Include static Vue diagnostics')
         }
         builder.example(`$0 ${command} --file ${article} --json`, command === 'check' ? 'Report page diagnostics with repair hints' : 'Show the resolved routes and public metadata')
         return builder
       },
-      async ({ root, file, affected, json, components, component, examples, vue, fix }) => {
+      async ({ root, file, affected, changed, base, json, components, component, examples, vue, fix }) => {
         const logLevel = consola.level
         const loggerLevel = logger.level
         let service: ReturnType<typeof createContentService> | undefined
@@ -96,21 +101,28 @@ export function registerContentCommands(cli: Argv) {
             base: vite.base,
             publicDir: vite.publicDir === false ? false : resolve(options.userRoot, vite.publicDir || 'public'),
           })
-          if (affected) {
-            if (typeof affected !== 'string')
+          if (affected || changed) {
+            if (!changed && typeof affected !== 'string')
               throw new Error('Specify one path with --affected.')
-            const result = await service.inspectAffected(affected, { check: command === 'check' })
+            if (base !== undefined && typeof base !== 'string')
+              throw new Error('Specify one Git revision with --base.')
+            const result = changed
+              ? await service.checkChanged(base)
+              : await service.inspectAffected(affected!, { check: command === 'check' })
             if (!result.ok)
               process.exitCode = 1
             if (json) {
               console.log(JSON.stringify(result, null, 2))
             }
             else {
-              console.log(`${result.affected}: ${result.pages.length} affected articles`)
+              const summary = 'changed' in result ? `${result.changed.length} changed files` : result.affected
+              console.log(`${summary}: ${result.pages.length} affected articles`)
+              if ('fallback' in result && result.fallback.length)
+                console.log(`Checking every article due to removed Vue files: ${result.fallback.join(', ')}`)
               for (const page of result.pages) {
                 console.log(page.path)
                 for (const ref of page.references)
-                  console.log(`  ${ref.kind} ${ref.file}:${ref.line}`)
+                  console.log(`  ${ref.kind} ${ref.file}:${ref.line}${ref.target ? ` -> ${ref.target}` : ''}`)
                 for (const diagnostic of page.diagnostics ?? [])
                   console.log(`  ${diagnostic.severity} ${diagnostic.code} ${diagnostic.file ?? page.path}:${diagnostic.line ?? 1} ${diagnostic.message}\n    ${diagnostic.hint}`)
               }

@@ -9,6 +9,8 @@ export interface ContentDiagnostic {
   /** One-based UTF-16 column in the original Markdown. */
   column?: number
   component?: string
+  event?: string
+  slot?: string
   prop?: string
   expected?: string
   actual?: string | number | boolean | null
@@ -60,6 +62,7 @@ export interface ContentServiceOptions {
 }
 
 export interface AffectedReference {
+  target?: string
   kind: 'entry' | 'include' | 'tag' | 'demo'
   file: string
   line: number
@@ -70,9 +73,18 @@ export interface AffectedPage {
   references: AffectedReference[]
 }
 
-export interface AffectedResult {
-  affected: string
+export interface BatchResult {
   ok: boolean
   skipped: string[]
   pages: (AffectedPage & Partial<Pick<ContentCheckResult, 'ok' | 'diagnostics' | 'totalDiagnostics'>>)[]
+}
+
+export interface AffectedResult extends BatchResult {
+  affected: string
+}
+
+export interface ChangedResult extends BatchResult {
+  changed: string[]
+  /** Deleted Vue files that require scanning every entry. */
+  fallback: string[]
 }

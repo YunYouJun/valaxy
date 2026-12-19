@@ -1,6 +1,6 @@
 import type { Options } from 'vue-router/unplugin'
 import type { ValaxyNode } from '../types'
-import type { AffectedResult, ContentCheckResult, ContentDiagnostic, ContentPageInfo, ContentServiceOptions } from './types'
+import type { AffectedResult, BatchResult, ChangedResult, ContentCheckResult, ContentDiagnostic, ContentPageInfo, ContentServiceOptions } from './types'
 import { stat } from 'node:fs/promises'
 import { dirname, relative, resolve } from 'pathe'
 import { createRoutesContext, resolveOptions } from 'vue-router/unplugin'
@@ -380,23 +380,38 @@ export function createContentService(app: ValaxyNode, settings: ContentServiceOp
     return fix ? { ...checked, fixed: 0 } : checked
   }
 
+  async function scanBatch(input: string | string[], check: boolean) {
+    const { findAffectedPages } = await import('./affected')
+    const { registry, checkOne } = createPageChecker()
+    const { pages, skipped, fallback } = await findAffectedPages(app.options, input, registry)
+    const result: BatchResult = { pages, skipped, ok: !skipped.length }
+    if (check) {
+      for (const entry of result.pages) {
+        const { ok, diagnostics, totalDiagnostics } = await checkOne(entry.path)
+        Object.assign(entry, { ok, diagnostics, totalDiagnostics })
+        if (!ok)
+          result.ok = false
+      }
+    }
+    return { ...result, fallback }
+  }
+
   async function inspectAffected(input: string, { check = false } = {}): Promise<AffectedResult> {
     if (settings.publicOnly)
       throw new Error('Affected page discovery requires local access.')
     return serialized(async () => {
-      const { findAffectedPages } = await import('./affected')
-      const { registry, checkOne } = createPageChecker()
-      const found = await findAffectedPages(app.options, input, registry)
-      const result: AffectedResult = { ...found, ok: !found.skipped.length }
-      if (check) {
-        for (const entry of result.pages) {
-          const { ok, diagnostics, totalDiagnostics } = await checkOne(entry.path)
-          Object.assign(entry, { ok, diagnostics, totalDiagnostics })
-          if (!ok)
-            result.ok = false
-        }
-      }
-      return result
+      const { pages, skipped, ok } = await scanBatch(input, check)
+      return { affected: relative(userRoot, resolve(userRoot, input)), pages, skipped, ok }
+    })
+  }
+
+  async function checkChanged(base?: string): Promise<ChangedResult> {
+    if (settings.publicOnly)
+      throw new Error('Git change discovery requires local access.')
+    return serialized(async () => {
+      const { changedFiles } = await import('./changed')
+      const changed = await changedFiles(userRoot, base)
+      return { changed, ...await scanBatch(changed, true) }
     })
   }
 
@@ -407,5 +422,5 @@ export function createContentService(app: ValaxyNode, settings: ContentServiceOp
     release = undefined
   }
 
-  return { inspectPage, checkPage, inspectAffected, dispose }
+  return { inspectPage, checkPage, inspectAffected, checkChanged, dispose }
 }

@@ -1,11 +1,11 @@
 import type { ElementNode, TemplateChildNode } from '@vue/compiler-dom'
 import type { TypeChecker } from 'typescript'
-import type { PropertyMeta } from 'vue-component-meta'
+import type { ComponentMeta, PropertyMeta } from 'vue-component-meta'
 import type { ComponentsPluginAPI } from '../plugins/components'
 import type { ContentDiagnostic } from './types'
 import { componentPlugin } from '@mdit-vue/plugin-component'
 import { ElementTypes, NodeTypes, parse } from '@vue/compiler-dom'
-import { camelize, isKnownHtmlAttr, isReservedProp } from '@vue/shared'
+import { camelize, isKnownHtmlAttr, isReservedProp, toHandlerKey } from '@vue/shared'
 import Fuse from 'fuse.js'
 import { createComponentChecker } from '../plugins/components/metadata'
 import { pascalCase } from '../plugins/components/utils'
@@ -170,6 +170,56 @@ function checkProps(node: ElementNode, name: string, props: PropertyMeta[], offs
   }
 }
 
+function checkListenersAndSlots(node: ElementNode, name: string, meta: ComponentMeta, offset: number, diagnostics: ContentDiagnostic[], native: Set<string>) {
+  function checkSlot(element: ElementNode) {
+    for (const attr of element.props) {
+      if (attr.type !== NodeTypes.DIRECTIVE || attr.name !== 'slot')
+        continue
+      if (attr.arg && (attr.arg.type !== NodeTypes.SIMPLE_EXPRESSION || !attr.arg.isStatic))
+        continue
+      const slot = attr.arg?.content ?? 'default'
+      const slots = meta.slots.map(item => item.name)
+      if (slots.includes(slot))
+        continue
+      diagnostics.push({
+        code: 'vue-unknown-slot',
+        component: name,
+        slot,
+        severity: 'warning',
+        line: offset + attr.loc.start.line,
+        message: `<${name}> does not declare a "${slot}" slot.`,
+        hint: slots.length ? `Available slots: ${slots.join(', ')}.` : 'Check for dynamic slots or forwarding in the component.',
+      })
+    }
+  }
+
+  for (const attr of node.props) {
+    if (attr.type !== NodeTypes.DIRECTIVE || attr.name !== 'on' || attr.arg?.type !== NodeTypes.SIMPLE_EXPRESSION || !attr.arg.isStatic)
+      continue
+    const event = attr.arg.content
+    const key = camelize(event)
+    if (native.has(event) || event.startsWith('vue:') || meta.props.some(prop => prop.name === toHandlerKey(key)))
+      continue
+    const events = meta.events.map(item => item.name)
+    if (events.some(item => camelize(item) === key))
+      continue
+    diagnostics.push({
+      code: 'vue-unknown-event',
+      component: name,
+      event,
+      severity: 'warning',
+      line: offset + attr.loc.start.line,
+      message: `<${name}> does not declare the "${event}" event.`,
+      hint: events.length ? `Declared events: ${events.join(', ')}. Check listener fallthrough.` : 'Check listener fallthrough or forwarding in the component.',
+    })
+  }
+  checkSlot(node)
+  for (const child of node.children) {
+    if (child.type === NodeTypes.ELEMENT && child.tag === 'template')
+      checkSlot(child)
+  }
+}
+
 export async function parseVueUsage(content: string, registry: Registry) {
   const nodes: ElementNode[] = []
   const scripts: string[] = []
@@ -232,15 +282,21 @@ export async function checkVueComponents(raw: string, content: string, offset: n
     return diagnostics
 
   const checker = await getChecker(root, [...files.keys()])
+  const types = checker.getProgram()!.getTypeChecker()
+  const { SymbolFlags } = await import('typescript')
+  const dom = types.resolveName('HTMLElementEventMap', undefined, SymbolFlags.Type, false)
+  const native = new Set(dom && types.getDeclaredTypeOfSymbol(dom).getProperties().map(prop => prop.name))
   for (const [file, uses] of files) {
     try {
       const meta = checker.getComponentMeta(file)
       if (!meta.type)
         throw new Error('Unresolved component')
       const props = meta.props
-      const types = checker.getProgram()!.getTypeChecker()
-      for (const node of uses)
-        checkProps(node, pascalCase(node.tag), props, offset, diagnostics, types, locate)
+      for (const node of uses) {
+        const name = pascalCase(node.tag)
+        checkProps(node, name, props, offset, diagnostics, types, locate)
+        checkListenersAndSlots(node, name, meta, offset, diagnostics, native)
+      }
     }
     catch {
       diagnostics.push({
