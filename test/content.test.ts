@@ -9,7 +9,7 @@ import { join } from 'pathe'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createValaxyNode } from '../packages/valaxy/node/app'
 import { createCli } from '../packages/valaxy/node/cli'
-import { createContentService } from '../packages/valaxy/node/content'
+import { createContentService, discoverContent } from '../packages/valaxy/node/content'
 import { findComponentExamples } from '../packages/valaxy/node/content/examples'
 import { resolveOptions } from '../packages/valaxy/node/options'
 import { fixtureFolder } from './shared'
@@ -913,7 +913,8 @@ describe('content discovery', () => {
     await write('pages/collections/指南/index.ts', 'throw new Error("unexpected collection import")')
     await write('pages/collections/指南/part/1.md', '---\nbroken: [\n---')
     await write('.valaxy/content/pages/imported.md', 'Generated')
-    expect(await query('inspect', '--collections')).toEqual({
+    const collections = await query('inspect', '--collections')
+    expect(collections).toEqual({
       version: 1,
       collections: [
         { name: 'pages', path: 'pages', files: ['pages/README.md'] },
@@ -922,6 +923,12 @@ describe('content discovery', () => {
       ],
     })
     const result = await query('inspect', '--capabilities')
+    const options = await resolveOptions({ userRoot: root })
+    expect(await discoverContent(options)).toEqual({
+      ...await query('inspect', '--schema'),
+      ...collections,
+      ...result,
+    })
     expect(result).toMatchObject({
       version: 1,
       capabilities: {

@@ -25,7 +25,17 @@ pnpm exec valaxy inspect --collections --json
 
 ## Edit and preview in an independent CMS {#round-trip}
 
-Run the three commands above in a trusted site and pass the JSON to the CMS. This mapping was tested with YunZhan’s desktop document and preview modules. The adapter runs on the CMS side so the content editor can work without executing site code.
+After the user authorizes and starts a site preview, YunZhan Desktop reads discovery data from the project's installed Valaxy. Node clients with a running site can reuse its resolved options to get the same v1 data as the three commands in one call.
+
+```ts
+import * as valaxy from 'valaxy'
+
+if (typeof valaxy.discoverContent === 'function') {
+  const { version, capabilities, schema, collections } = await valaxy.discoverContent(app.options)
+}
+```
+
+YunZhan supplements the local form for listed articles with description, table of contents, comments and site languages. Explicit CMS settings take precedence. Local editing still works without preview or when older versions lack this API. The following mapping is a guide for other clients.
 
 | Valaxy output | CMS use |
 | --- | --- |

@@ -19,6 +19,7 @@ import { resolveContentLayouts } from './layouts'
 import { createRuntimeChecker } from './runtime'
 import { inside, parseMatter, readPage } from './source'
 
+export { discoverContent } from './discovery'
 export * from './types'
 
 interface RouteInfo {

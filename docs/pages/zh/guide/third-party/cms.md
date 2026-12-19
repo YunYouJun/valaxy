@@ -25,7 +25,17 @@ pnpm exec valaxy inspect --collections --json
 
 ## 在独立 CMS 中编辑和预览 {#round-trip}
 
-在可信站点内运行上面的三个命令，把 JSON 交给 CMS。以下是用云栈桌面端的文档和预览模块验证过的映射。适配代码在 CMS 一侧运行，内容编辑器无需执行站点代码。
+云栈桌面端在用户授权并启动真实站点预览后，从项目安装的 Valaxy 读取发现信息。已有站点实例的 Node 客户端可以复用解析好的配置，一次获取与三个命令相同的 v1 数据。
+
+```ts
+import * as valaxy from 'valaxy'
+
+if (typeof valaxy.discoverContent === 'function') {
+  const { version, capabilities, schema, collections } = await valaxy.discoverContent(app.options)
+}
+```
+
+云栈只对清单内的文章补充描述、目录、评论和站点语言选项，优先使用显式 CMS 配置。未启动预览或旧版 Valaxy 缺少此接口时，仍可用本地表单编辑。以下是通用接入建议。
 
 | Valaxy 输出 | CMS 用法 |
 | --- | --- |

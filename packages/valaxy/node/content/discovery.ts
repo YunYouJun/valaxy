@@ -56,3 +56,13 @@ export async function contentCollections(options: ResolvedValaxyOptions) {
   }
   return Array.from(groups, ([name, files]) => ({ name, path: name === 'pages' ? 'pages' : `pages/${name}`, files }))
 }
+
+/** Reuse the running site's resolved options for a single v1 discovery snapshot. */
+export async function discoverContent(options: ResolvedValaxyOptions) {
+  return {
+    version: 1 as const,
+    capabilities: contentCapabilities(options),
+    schema: frontmatterSchema,
+    collections: await contentCollections(options),
+  }
+}
