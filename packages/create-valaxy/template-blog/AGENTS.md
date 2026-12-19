@@ -27,7 +27,7 @@ Replace `https://example.com/` in `site.config.ts` before publishing. The sitema
 
 ## Split articles
 
-Keep the entry and frontmatter in `pages/`. Use `<!-- @include: @/snippets/intro.md -->` for reusable body content. Nested relative paths resolve from the declaring fragment. Read `dependencies` with `valaxy inspect --file pages/posts/guide.md --json` using the actual entry path. For diagnostics use `file` when present, otherwise the entry path. Recheck all referring articles after editing a shared fragment.
+Keep the entry and frontmatter in `pages/`. Use `<!-- @include: @/snippets/intro.md -->` for reusable body content. Nested relative paths resolve from the declaring fragment. Read `dependencies` with `valaxy inspect --file pages/posts/guide.md --json` using the actual entry path. For diagnostics use `file` when present, otherwise the entry path. Locate references with `valaxy inspect --affected snippets/intro.md --json`. After editing a fragment or registered Vue component, run `valaxy check --affected <site-relative-path> --vue --json`. Check `ok`, `skipped` and each page’s diagnostics. Batch checks are read-only and may include private paths.
 
 ## Vue in posts
 

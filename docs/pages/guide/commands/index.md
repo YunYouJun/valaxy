@@ -98,9 +98,10 @@ pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json
 ```
 
 - `inspect --components` lists [auto-import names and source files](/guide/custom/components#component-source).
-- `inspect --component ValaxyCover` reports [props, events and slots](/guide/custom/components#component-api) for one registered Vue file. Use one of `--components`, `--component` or `--file` per query.
+- `inspect --component ValaxyCover` reports [props, events and slots](/guide/custom/components#component-api) for one registered Vue file. Use one of `--components`, `--component`, `--file` or `--affected` per query.
 - `inspect --component HelloValaxyCover --examples --json` adds up to five [examples from articles](/guide/custom/components#component-examples) to the API response.
 - `inspect --file` reports resolved routes, preview paths, public metadata and the paths of [direct and nested includes](/guide/markdown-includes#check) in `dependencies`.
+- `inspect --affected <path>` [finds articles using a fragment or Vue component](/guide/markdown-includes#affected). Use `check --affected <path> --vue` to check them together. Paths are site-relative.
 - `check --file` checks metadata, routes, layouts, local links, images and [demo references](/guide/markdown-vue#check). Errors set exit code 1. Warnings alone leave it at 0. Add `--vue` to check auto-imported component names, required props and undeclared attributes locally. This also checks static values and simple bound literals.
 - `check --vue --fix --file pages/posts/hello-valaxy.md --json` applies verified numeric and Boolean bindings and checks the file again. Omit `--fix` to [preview the edits](/guide/markdown-vue#fix-props).
 

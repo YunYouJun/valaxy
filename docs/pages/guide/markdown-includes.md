@@ -59,3 +59,21 @@ If the component name is missing from the registry, `check` reports `demo-missin
 | `include-limit` | Reduce nesting or repetition. Each article allows 32 levels including the entry and 1,024 includes. |
 
 The development server warns about include errors. Production builds and local `check` fail to prevent publishing an incomplete article.
+
+## Find affected articles {#affected}
+
+Before changing a shared fragment or component, locate its uses. Then check all matching articles after the edit. Run this example from the Valaxy repository’s `docs/` directory. In your own site, substitute paths relative to the site root.
+
+```sh
+pnpm exec valaxy inspect --affected snippets/article/counter.md --json
+pnpm exec valaxy check --affected snippets/article/counter.md --vue --json
+pnpm exec valaxy check --affected components/DemoCounter.vue --vue --json
+```
+
+The first command finds the English and Chinese versions of this guide. Each appears once in `pages`. The article’s `path` identifies the entry. Its `references` point to the declaration, here line 1 of `snippets/article/interaction.md` for both entries. The reference is still discoverable if you delete the counter fragment.
+
+- Each reference gives a source `file`, a one-based `line` and a `kind` of `entry` (the article itself), `include`, `tag` or `demo`.
+- `check` runs the full set of requested checks on each matching article. For each item in its `diagnostics`, use `diagnostic.file ?? page.path`. Batch checks cannot use `--fix`.
+- Check top-level `ok` and `skipped` first. Unreadable or unparseable entries and check errors produce exit code 1. A complete scan with no matches returns an empty `pages` array.
+
+Local scans cover Markdown entries under `pages/` after exclusions, including drafts, hidden and protected articles. Review paths and diagnostics before sharing results. Vue files must still be registered for auto-import. Discovery covers static tags and demos in expanded Markdown. It does not follow dynamic components or imports inside Vue files.

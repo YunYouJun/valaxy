@@ -59,3 +59,21 @@ pnpm exec valaxy check --file pages/posts/guide.md --vue --json
 | `include-limit` | 减少嵌套或重复引用。每篇最多 32 层（含入口）、1,024 次引用。 |
 
 开发服务器会提示引用错误。生产构建和本地 `check` 会失败，避免发布缺少章节的文章。
+
+## 反查受影响的文章 {#affected}
+
+修改共享片段或组件时，先找出引用位置，再批量检查。以下命令在 Valaxy 仓库的 `docs/` 下运行。自己的站点请换成相对站点根目录的路径。
+
+```sh
+pnpm exec valaxy inspect --affected snippets/article/counter.md --json
+pnpm exec valaxy check --affected snippets/article/counter.md --vue --json
+pnpm exec valaxy check --affected components/DemoCounter.vue --vue --json
+```
+
+第一条命令的 `pages` 包含本文的中英文入口。每篇文章只列一次。`path` 是文章入口，`references` 指向实际写下引用的位置。这里两篇文章都在 `snippets/article/interaction.md` 第 1 行间接引用计数器。删除计数器片段后仍能查到这条引用。
+
+- `kind` 为 `entry`（入口自身）、`include`（片段引用）、`tag`（Vue 标签）或 `demo`（Demo 代码块）。`file` 和 `line` 给出源文件和从 1 开始的行号。
+- `check` 对每个入口执行完整检查，结果写入各自的 `diagnostics`。按 `diagnostic.file ?? page.path` 定位问题。批量检查不能与 `--fix` 同用。
+- 先检查顶层 `ok` 和 `skipped`。跳过无法读取或解析的入口、或检查发现错误时，退出码为 1。完整扫描且没有匹配时返回空数组。
+
+本地扫描覆盖 `pages/` 中未被排除的 Markdown 入口，包括草稿、隐藏和受保护的文章。分享结果前请检查路径和诊断。Vue 文件必须仍在自动导入列表中，扫描只识别展开片段后的静态标签和 Demo，不追踪动态组件或 Vue 文件内部的导入。
