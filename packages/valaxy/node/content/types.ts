@@ -29,6 +29,8 @@ export interface ContentEdit {
 
 export interface ContentPageInfo {
   path: string
+  /** Local SHA-256 hex of the UTF-8 entry, before parsing or expanding includes. */
+  revision?: string
   /** Direct and transitive Markdown include paths relative to the site root. */
   dependencies?: string[]
   /** Routes after configured build-time hooks; runtime router changes are excluded. */
@@ -80,6 +82,7 @@ export interface AffectedReference {
 
 export interface AffectedPage {
   path: string
+  revision?: string
   references: AffectedReference[]
 }
 

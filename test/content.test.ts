@@ -1,6 +1,7 @@
 import type { ContentDiagnostic } from '../packages/valaxy/node/content'
 import type { ValaxyNode } from '../packages/valaxy/node/types'
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import process from 'node:process'
@@ -88,6 +89,31 @@ describe('framework-aware article inspection', () => {
     expect(app.options.redirects).toEqual([])
     await rm(join(root, path))
     await expect(service.inspectPage(path)).rejects.toThrow()
+  })
+
+  it('identifies the exact entry version checked by a local editor', async () => {
+    const service = createContentService(app)
+    const restricted = createContentService(app, { publicOnly: true })
+    const raw = '\uFEFF---\r\ntitle: Bonjour\r\n---\r\n正文\r\n<!-- @include: @/part.md -->\r\n'
+    const revision = createHash('sha256').update(raw).digest('hex')
+    await write('part.md', 'First')
+    await write(path, raw)
+    try {
+      expect((await service.inspectPage(path)).revision).toBe(revision)
+      await write('part.md', 'Second')
+      expect((await service.checkPage(path)).page?.revision).toBe(revision)
+      expect((await service.inspectAffected('part.md', { check: true })).pages[0].revision).toBe(revision)
+      expect(await restricted.inspectPage(path)).not.toHaveProperty('revision')
+      expect((await restricted.checkPage(path)).page).not.toHaveProperty('revision')
+      await write(path, raw.replace('Bonjour', 'Salut'))
+      expect((await service.inspectPage(path)).revision).not.toBe(revision)
+      await write(path, raw.replace('正文', '修改'))
+      expect((await service.inspectPage(path)).revision).not.toBe(revision)
+    }
+    finally {
+      await service.dispose()
+      await restricted.dispose()
+    }
   })
 
   it('keeps hidden routes in production and projects only selected metadata', async () => {
@@ -603,6 +629,8 @@ it('locates errors in ranged fragments, tracks missing dependencies and only fix
     expect((await restricted.checkPage(path)).diagnostics).toEqual([])
     const report = await service.checkPage(path, { fix: true })
     expect(report.fixed).toBe(1)
+    expect(report.page?.revision).not.toBe(page.revision)
+    expect(report.page?.revision).toBe((await service.inspectPage(path)).revision)
     expect(report.ok).toBe(false)
     expect(report.diagnostics.map(d => [d.code, d.file, d.line])).toEqual([
       ['include-missing', 'parts/two.md', 11],
@@ -897,6 +925,7 @@ describe('content discovery', () => {
     expect(result).toMatchObject({
       version: 1,
       capabilities: {
+        revision: 'sha256',
         lang: 'fr',
         languages: ['fr'],
         publishing: { drafts: false, readme: true, underscore: false },

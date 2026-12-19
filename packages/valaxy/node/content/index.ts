@@ -1,6 +1,7 @@
 import type { Options } from 'vue-router/unplugin'
 import type { ValaxyNode } from '../types'
 import type { AffectedResult, BatchResult, ChangedResult, ContentCheckResult, ContentDiagnostic, ContentPageInfo, ContentServiceOptions } from './types'
+import { createHash } from 'node:crypto'
 import { stat } from 'node:fs/promises'
 import { dirname, relative, resolve } from 'pathe'
 import { createRoutesContext, resolveOptions } from 'vue-router/unplugin'
@@ -122,7 +123,7 @@ export function createContentService(app: ValaxyNode, settings: ContentServiceOp
     }
   }
 
-  function project(path: string, file: string, routes: RouteInfo[], data: Record<string, unknown>): ContentPageInfo {
+  function project(path: string, file: string, routes: RouteInfo[], data: Record<string, unknown>, raw: string): ContentPageInfo {
     const matches = routes.filter(route => route.files.includes(file))
     for (const route of matches)
       visible(path, route.frontmatter)
@@ -132,6 +133,7 @@ export function createContentService(app: ValaxyNode, settings: ContentServiceOp
     const basePath = new URL(base, 'http://valaxy.local').pathname.replace(/\/$/, '')
     return {
       path,
+      ...(!settings.publicOnly && { revision: createHash('sha256').update(raw).digest('hex') }),
       routes: matches.map(route => ({
         path: route.path,
         aliases: route.aliases,
@@ -160,7 +162,7 @@ export function createContentService(app: ValaxyNode, settings: ContentServiceOp
       const merged = { ...config.siteConfig.frontmatter, ...data }
       visible(path, merged)
       const routes = await scanRoutes()
-      const page = project(path, file, routes, merged)
+      const page = project(path, file, routes, merged, raw)
       if (!settings.publicOnly) {
         const { dependencies } = resolveMarkdownIncludes(userRoot, content, file)
         page.dependencies = Array.from(dependencies, target => relative(userRoot, target))
@@ -228,7 +230,7 @@ export function createContentService(app: ValaxyNode, settings: ContentServiceOp
         add('route-resolution-failed', 'error', 'The project route pipeline could not complete.', 'Check frontmatter in other pages and configured route/Markdown hooks; run valaxy dev for full local errors.')
         return result()
       }
-      const page = project(path, file, routes, data)
+      const page = project(path, file, routes, data, raw)
       if (!page.routes.length && !unpublished(path))
         add('route-missing', 'error', 'This file does not appear in the resolved route tree.', 'Check router exclusions, page overrides and route hooks.')
       const routePaths = new Map<string, Set<RouteInfo>>()
@@ -420,8 +422,8 @@ export function createContentService(app: ValaxyNode, settings: ContentServiceOp
     const result: BatchResult = { pages, skipped, ok: !skipped.length }
     if (check) {
       for (const entry of result.pages) {
-        const { ok, diagnostics, totalDiagnostics, fixPlan, runtimeUrls } = await checkOne(entry.path)
-        Object.assign(entry, { ok, diagnostics, totalDiagnostics, fixPlan, runtimeUrls })
+        const { page, ok, diagnostics, totalDiagnostics, fixPlan, runtimeUrls } = await checkOne(entry.path)
+        Object.assign(entry, { revision: page?.revision, ok, diagnostics, totalDiagnostics, fixPlan, runtimeUrls })
         if (!ok)
           result.ok = false
       }

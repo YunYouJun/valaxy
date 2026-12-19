@@ -35,6 +35,7 @@ export function contentCapabilities({ config }: ResolvedValaxyOptions) {
   return {
     format: 'markdown',
     frontmatter: 'yaml',
+    revision: 'sha256',
     lang,
     languages,
     publishing: { drafts: publishing.drafts, underscore: publishing.underscore, readme: publishing.readme },
