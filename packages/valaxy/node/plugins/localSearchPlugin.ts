@@ -20,7 +20,7 @@ import { stripEncryptedContent } from '../../shared/seo'
 import { discoverPageFiles, getPagePath, resolvePageFile } from '../utils/pageSources'
 import { createLightMarkdownRenderer } from './markdown'
 import { matterOptions } from './markdown/transform/matter'
-import { processIncludes } from './markdown/utils/processInclude'
+import { resolveMarkdownIncludes } from './markdown/utils/processInclude'
 
 const debug = _debug('valaxy:local-search')
 
@@ -58,6 +58,7 @@ export async function localSearchPlugin(
 
   const srcDir = path.resolve(options.userRoot, 'pages')
   const md = await createLightMarkdownRenderer(options, base)
+  let server: ViteDevServer | undefined
 
   async function render(file: string) {
     if (!fs.existsSync(file))
@@ -72,14 +73,18 @@ export async function localSearchPlugin(
     if (fm.search === false || (fm.draft && !siteConfig.publishing?.drafts) || fm.hide || fm.password || fm.encrypt === true)
       return { html: '', shared: false }
     // Strip before expanding includes, and again afterward for encrypted included content.
-    const mdSrc = stripEncryptedContent(processIncludes(srcDir, stripEncryptedContent(content), file))
+    const expanded = resolveMarkdownIncludes(options.userRoot, stripEncryptedContent(content), file)
+    const mdSrc = stripEncryptedContent(expanded.code)
+    if (server && expanded.dependencies.size)
+      server.watcher.add?.([...expanded.dependencies])
     const html = await md.renderAsync(mdSrc, env)
-    return { html, shared: fm.sharedLocale === true }
+    return { html, shared: fm.sharedLocale === true, dependencies: expanded.dependencies }
   }
 
   const indexByLocales = new Map<string, MiniSearch<IndexObject>>()
   // Track which document IDs belong to each page file for incremental HMR updates
-  const fileToDocIds = new Map<string, { locales: string[], ids: string[] }>()
+  const dependents = new Map<string, Set<string>>()
+  const fileToDocIds = new Map<string, { locales: string[], ids: string[], dependencies?: Set<string> }>()
 
   function getIndexByLocale(locale: string) {
     let index = indexByLocales.get(locale)
@@ -93,10 +98,10 @@ export async function localSearchPlugin(
     return index
   }
 
-  let server: ViteDevServer | undefined
-
   function onIndexUpdated() {
     if (server) {
+      for (const locale of indexByLocales.keys())
+        server.moduleGraph.onFileChange(LOCAL_SEARCH_INDEX_REQUEST_PATH + locale)
       server.moduleGraph.onFileChange(LOCAL_SEARCH_INDEX_REQUEST_PATH)
       const mod = server.moduleGraph.getModuleById(
         LOCAL_SEARCH_INDEX_REQUEST_PATH,
@@ -139,7 +144,7 @@ export async function localSearchPlugin(
     if (!file)
       return
     const fileId = getDocId(file)
-    const { html, shared } = await render(file)
+    const { html, shared, dependencies } = await render(file)
     const locales = shared ? [...new Set(['root', ...siteConfig.languages || []])] : [getLocaleForPath(page)]
     const indexes = locales.map(getIndexByLocale)
     const sections = splitPageIntoSections(html)
@@ -159,7 +164,12 @@ export async function localSearchPlugin(
       for (const index of indexes)
         index.add(record)
     }
-    fileToDocIds.set(page, { locales, ids: docIds })
+    fileToDocIds.set(page, { locales, ids: docIds, dependencies })
+    for (const target of dependencies ?? []) {
+      const parents = dependents.get(target) ?? new Set<string>()
+      parents.add(page)
+      dependents.set(target, parents)
+    }
   }
 
   /**
@@ -185,6 +195,12 @@ export async function localSearchPlugin(
     }
     // Discard is lazy: vacuum before exposing the index so private terms do not linger.
     await Promise.all(entry.locales.map(locale => indexByLocales.get(locale)?.vacuum()))
+    for (const target of entry.dependencies ?? []) {
+      const parents = dependents.get(target)
+      parents?.delete(page)
+      if (!parents?.size)
+        dependents.delete(target)
+    }
     fileToDocIds.delete(page)
     return true
   }
@@ -193,6 +209,7 @@ export async function localSearchPlugin(
     debug('Indexing files for search...')
     indexByLocales.clear()
     fileToDocIds.clear()
+    dependents.clear()
     await pMap([...(await discoverPageFiles(options.userRoot)).keys()], indexFile, {
       concurrency: 10,
     })
@@ -202,6 +219,15 @@ export async function localSearchPlugin(
   let pendingUpdate = Promise.resolve()
   const changedPages = new Set<string>()
   let timer: ReturnType<typeof setTimeout> | undefined
+  function queueFile(file: string) {
+    const page = getPagePath(file, options.userRoot)
+    if (page && file.endsWith('.md'))
+      changedPages.add(page)
+    for (const parent of dependents.get(slash(file)) ?? [])
+      changedPages.add(parent)
+    return changedPages.size > 0
+  }
+
   function flushUpdates() {
     clearTimeout(timer)
     const pages = [...changedPages]
@@ -233,9 +259,7 @@ export async function localSearchPlugin(
     async configureServer(_server) {
       server = _server
       const onPageChange = (file: string) => {
-        const page = getPagePath(file, options.userRoot)
-        if (file.endsWith('.md') && page) {
-          changedPages.add(page)
+        if (queueFile(file)) {
           clearTimeout(timer)
           timer = setTimeout(() => {
             void flushUpdates().catch(error => server?.config.logger.error(String(error)))
@@ -290,13 +314,8 @@ export async function localSearchPlugin(
     },
 
     async handleHotUpdate({ file }) {
-      if (file.endsWith('.md')) {
-        const relPath = getPagePath(file, options.userRoot) || slash(path.relative(srcDir, file))
-        if (!relPath.startsWith('..')) {
-          changedPages.add(relPath)
-          await flushUpdates()
-        }
-      }
+      if (queueFile(file))
+        await flushUpdates()
     },
   }
 }

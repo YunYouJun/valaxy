@@ -14,7 +14,6 @@ import { createScanDeadLinks } from './transform/dead-links'
 import { createTransformEncrypt } from './transform/encrypt'
 import { transformFootnoteTooltip } from './transform/footnoteTooltip'
 import { transformHexoTags } from './transform/hexo'
-import { resolveTransformIncludes } from './transform/include'
 import { createTransformMarkdown } from './transform/markdown'
 import { generatePageData } from './transform/page-data'
 
@@ -149,9 +148,7 @@ export async function createMarkdownToVueRenderFn(
     const pageData = await generatePageData(code, context, options)
 
     code = transformHexoTags(code, id)
-    const data = resolveTransformIncludes(code, id, options)
-    const includes = [...data.includes, ...(fileInfo?.demoFiles ?? [])]
-    code = data.code
+    const includes = [...new Set([...(fileInfo?.includes ?? []), ...(fileInfo?.demoFiles ?? [])])]
     code = transformCodeBlock(code, context)
 
     // Preserve this before encryption and script injection remove credentials

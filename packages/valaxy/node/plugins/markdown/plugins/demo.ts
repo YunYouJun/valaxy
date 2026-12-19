@@ -1,6 +1,8 @@
 import type { ComponentsPluginAPI } from '../../components'
+import type { MarkdownEnv } from '../env'
 import type { MarkdownRenderer } from '../renderer'
 import { readFileSync } from 'node:fs'
+import { getIncludeOrigin } from '../transform/include'
 import { mapRenderResult } from './async-utils'
 
 type ComponentMap = ComponentsPluginAPI['getComponentNameMap']
@@ -41,8 +43,11 @@ export function demoPlugin(md: MarkdownRenderer, components?: ComponentMap) {
       return ''
 
     const demo = resolveDemo(token.content, components)
-    if ('code' in demo)
-      throw new Error(`[${demo.code}] ${env.id}:${(token.map?.[0] ?? 0) + 1} ${demo.message} ${demo.hint}`)
+    if ('code' in demo) {
+      const row = token.map?.[0] ?? 0
+      const origin = getIncludeOrigin(env as MarkdownEnv, row)
+      throw new Error(`[${demo.code}] ${origin?.file ?? env.id}:${origin?.line ?? row + 1} ${demo.message} ${demo.hint}`)
+    }
 
     env.demoFiles?.push(demo.file)
     token.content = readFileSync(demo.file, 'utf8')

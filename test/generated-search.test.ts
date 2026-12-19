@@ -49,3 +49,37 @@ it('indexes generated shared pages in each locale and updates additions/deletion
     await fs.remove(root)
   }
 })
+
+it('refreshes every referring page when a nested fragment outside pages changes', async () => {
+  const root = await mkdtemp(resolve(tmpdir(), 'valaxy-search-fragments-'))
+  const file = resolve(root, 'parts/body.txt')
+  const watcher = Object.assign(new EventEmitter(), { add: vi.fn() })
+  const server = { watcher, httpServer: new EventEmitter(), moduleGraph: { onFileChange() {}, getModuleById() {} }, config: { logger: { error: vi.fn() } } } as unknown as ViteDevServer
+  try {
+    await fs.outputFile(file, 'FirstToken')
+    await fs.outputFile(resolve(root, 'parts/section.md'), '<!-- @include: ./body.txt -->')
+    for (const page of ['one', 'two'])
+      await fs.outputFile(resolve(root, `pages/${page}.md`), `# ${page}\n\n<!-- @include: @/parts/section.md -->`)
+    const options = { userRoot: root, config: { siteConfig: { search: { provider: 'local' } }, vite: {}, features: { katex: false } } } as unknown as ResolvedValaxyOptions
+    const plugin = await localSearchPlugin(options)
+    await (plugin.configureServer as (server: ViteDevServer) => Promise<void>)(server)
+    const load = plugin.load as (id: string) => Promise<string>
+    const index = async () => (await load('/@localSearchIndexroot')).toLowerCase()
+    expect(await index()).toContain('firsttoken')
+    expect(watcher.add).toHaveBeenCalledWith(expect.arrayContaining([file.replaceAll('\\', '/')]))
+    await fs.outputFile(file, 'SecondToken')
+    await (plugin.handleHotUpdate as (ctx: { file: string }) => Promise<void>)({ file })
+    expect(await index()).not.toContain('firsttoken')
+    expect(await index()).toContain('secondtoken')
+    await fs.remove(file)
+    watcher.emit('unlink', file)
+    await vi.waitFor(async () => expect(await index()).not.toContain('secondtoken'))
+    await fs.outputFile(file, 'RestoredToken')
+    watcher.emit('add', file)
+    await vi.waitFor(async () => expect(await index()).toContain('restoredtoken'))
+  }
+  finally {
+    server.httpServer!.emit('close')
+    await fs.remove(root)
+  }
+})

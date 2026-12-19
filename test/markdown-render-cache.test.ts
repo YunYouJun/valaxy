@@ -1,6 +1,6 @@
 import type { ResolvedValaxyOptions } from '../packages/valaxy/node'
 import type { MarkdownRenderer } from '../packages/valaxy/node/plugins/markdown/renderer'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -40,7 +40,7 @@ async function fixture(mode: 'build' | 'dev' = 'build', setup?: (md: MarkdownRen
     },
   } as unknown as ResolvedValaxyOptions
   const base = createMarkdownBaseContext('/')
-  const plugin = await createMarkdownPlugin(options, base, state)
+  const plugin = await createMarkdownPlugin(options, base, state, () => ({}))
   const transform = plugin.transform as (this: { error: (error: unknown) => never }, code: string, id: string) => Promise<{ code: string }>
   const id = join(root, 'page.md')
   const render = (code: string) => transform.call({
@@ -152,4 +152,42 @@ it('keeps cached metadata tied to its render when the same file renders concurre
   await f.render('# First\n\nText')
   expect(f.state.take(f.id)?.title).toBe('First')
   expect(f.parsed).toHaveBeenCalledTimes(2)
+})
+
+it('tracks nested includes by resolved path across parser cache hits and edits', async () => {
+  const f = await fixture()
+  const dir = join(f.root, 'sections')
+  await mkdir(dir)
+  const section = join(dir, 'intro.md')
+  const leaf = join(dir, 'nested.md')
+  const other = join(dir, 'other.md')
+  await writeFile(section, '<!-- @include: ./nested.md{2,2} -->')
+  await writeFile(leaf, 'skip\nIncluded paragraph\nskip')
+  await writeFile(other, 'Included paragraph')
+  const source = '# Post\n\n<!-- @include: @/sections/intro.md -->\n\n<!-- @include: @/sections/intro.md -->'
+  for (const target of [leaf, leaf, other]) {
+    if (target === other)
+      await writeFile(section, '<!-- @include: ./other.md -->')
+    const { code } = await f.render(source)
+    expect(code.match(/Included paragraph/g)).toHaveLength(2)
+    expect(code).not.toContain('@included:')
+    expect(f.state.take(f.id)?.includes).toEqual([section, target].map(path => path.replaceAll('\\', '/')))
+  }
+})
+
+it('rejects a cycle with its declaring file and ignores examples in Markdown code', async () => {
+  const f = await fixture()
+  await writeFile(join(f.root, 'part.md'), 'Intro\n\n<!-- @include: ./page.md -->')
+  await writeFile(f.id, 'placeholder')
+  await expect(f.render('<!-- @include: ./part.md -->')).rejects.toThrow('[include-cycle] part.md:3')
+  await expect(f.render('<!-- @include: ./absent.md -->')).rejects.toThrow('[include-missing] page.md:1')
+  const literal = '<!-- @include: ./absent.md -->'
+  await f.render([`\`${literal}\``, '', '```md', literal, '```'].join('\n'))
+  expect(f.state.take(f.id)?.includes).toBeUndefined()
+})
+
+it('reports a demo compilation failure at the selected source line', async () => {
+  const f = await fixture()
+  await writeFile(join(f.root, 'part.md'), 'skip\ntext\n\n```demo\nUnknown\n```')
+  await expect(f.render('---\ntitle: Entry\n---\n\n<!-- @include: ./part.md{2,} -->')).rejects.toThrow('[demo-missing] part.md:4')
 })

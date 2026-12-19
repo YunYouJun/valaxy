@@ -11,7 +11,7 @@ import { logger } from '../../../logger'
 import { getSharedHighlighter } from '../highlighterCache'
 import { cacheMarkdownRender } from '../renderCache'
 import { defaultCodeTheme, setupMarkdownPageMetadata, setupMarkdownPlugins } from '../setup'
-import { createTransformIncludes } from './include'
+import { setupIncludes } from './include'
 import { matterOptions } from './matter'
 import { sanitizeCommentedSfcBlocks } from './sanitize-comment'
 
@@ -31,7 +31,6 @@ export async function createMarkdownPlugin(
   const mdOptions = options?.config.markdown || {}
   const theme = mdOptions.theme ?? defaultCodeTheme
 
-  const transformIncludes = createTransformIncludes(options)
   // const mdItHighlight = await highlight(theme, mdOptions)
 
   const [highlight, dispose] = mdOptions.highlight
@@ -116,6 +115,7 @@ export async function createMarkdownPlugin(
           // Link renderer rules append after the core metadata rule runs.
           // Share the same array so first-pass dead-link validation sees them.
           links: env.links ?? (env.links = []),
+          includes: env.includes,
           demoFiles: env.demoFiles ??= [],
           headers: env.headers ?? [],
           frontmatter: env.frontmatter ?? {},
@@ -133,19 +133,10 @@ export async function createMarkdownPlugin(
       mdIt.use(initEnv)
       if (options.mode === 'build')
         cacheMarkdownRender(mdIt, state, base || options.config.vite?.base || '/', env => environments.get(env))
+      setupIncludes(mdIt, options)
     },
 
     transforms: {
-      before(code, id) {
-        // features
-        code = transformIncludes(code, id)
-        // PlantUML is not built-in (requires external server).
-        // See https://valaxy.site/guide/markdown#plantuml
-
-        // Run user's before transform if provided
-        return userTransforms?.before?.(code, id) ?? code
-      },
-
       async after(html, id) {
         // Run user's after transform first
         if (userTransforms?.after)

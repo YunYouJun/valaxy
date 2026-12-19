@@ -61,6 +61,9 @@ export async function createValaxyPlugin(
   const valaxyPrefix = '/@valaxy'
 
   let hasDeadLinks = false
+  // Vite resolves addWatchFile entries as imports. Keep missing fragments
+  // in the graph so creating the file can recover a development preview.
+  const missingIncludes = new Map<string, Set<string>>()
   const protectedMarkdown = new Set<string>()
   const protectedSourceAliases = new Set<string>()
 
@@ -90,7 +93,9 @@ export async function createValaxyPlugin(
         ])
       },
 
-      resolveId(id) {
+      resolveId(id, importer) {
+        if (importer && missingIncludes.get(importer)?.has(id))
+          return id
         if (id.startsWith(valaxyPrefix))
           return id
         return null
@@ -142,6 +147,13 @@ export async function createValaxyPlugin(
 
             consola.error(`Dead links found in ${id}`)
             consola.error(deadLinks)
+          }
+          if (options.mode === 'dev') {
+            const missing = includes.filter(file => !fs.existsSync(file))
+            if (missing.length)
+              missingIncludes.set(id, new Set(missing))
+            else
+              missingIncludes.delete(id)
           }
           if (includes.length) {
             includes.forEach((i) => {

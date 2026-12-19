@@ -1,33 +1,41 @@
 import type { ResolvedValaxyOptions } from '../../../types'
-import { slash } from '@antfu/utils'
-import path from 'pathe'
-import { processIncludes } from '../utils'
+import type { MarkdownEnv } from '../env'
+import type { MarkdownRenderer } from '../renderer'
+import { logger } from '../../../logger'
+import { resolveMarkdownIncludes } from '../utils/processInclude'
 
-// eslint-disable-next-line regexp/no-super-linear-backtracking
-const includedRE = /<!--\s*@included:\s*(.*?)\s*-->/g
+// Source locations are only needed while rendering, never in cached page data.
+const includeOrigins = new WeakMap<MarkdownEnv, ReturnType<typeof resolveMarkdownIncludes>['origins']>()
 
-export function createTransformIncludes(options: ResolvedValaxyOptions) {
-  const srcDir = options.userRoot
-
-  return (code: string, id: string) => {
-    const fileOrig = id
-    return processIncludes(srcDir, code, fileOrig)
-  }
+export function getIncludeOrigin(env: MarkdownEnv, row: number) {
+  const origins = includeOrigins.get(env)
+  if (!origins)
+    return
+  // Frontmatter is removed by @mdit-vue before token.map is assigned.
+  const offset = env.content === undefined ? 0 : origins.length - env.content.split('\n').length
+  return origins[offset + row]
 }
 
-export function resolveTransformIncludes(code: string, id: string, options: ResolvedValaxyOptions) {
-  const includes: string[] = []
-  const dir = path.dirname(id)
-  code = code.replace(includedRE, (m, m1) => {
-    const atPresent = m1.startsWith('@')
-    const includePath = atPresent
-      ? path.resolve(options.userRoot, m1.slice(m1[1] === '/' ? 2 : 1))
-      : path.join(dir, m1)
-    includes.push(slash(includePath))
-    return ''
-  })
-  return {
-    code,
-    includes,
+// Keep dependencies on the render's own environment. HTML comments can be
+// stripped by plugins and resolving them after rendering loses nested paths.
+export function setupIncludes(md: MarkdownRenderer, options: ResolvedValaxyOptions) {
+  const render = md.renderAsync.bind(md)
+  const before = options.config.markdown?.transforms?.before
+  md.renderAsync = async (source, env: MarkdownEnv = {}) => {
+    if (!env.id)
+      return render(source, env)
+    const { code, dependencies, errors, origins } = resolveMarkdownIncludes(options.userRoot, source, env.id)
+    if (errors.length) {
+      const message = errors.map(e => `[${e.code}] ${e.file}:${e.line} ${e.message} ${e.hint}`).join('\n')
+      if (options.mode === 'build')
+        throw new Error(message)
+      logger.warn(message)
+    }
+    if (dependencies.size)
+      env.includes = [...dependencies]
+    const transformed = await before?.(code, env.id) ?? code
+    if (origins.length && transformed === code)
+      includeOrigins.set(env, origins)
+    return render(transformed, env)
   }
 }

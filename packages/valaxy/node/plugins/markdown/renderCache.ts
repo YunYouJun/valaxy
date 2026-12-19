@@ -27,9 +27,9 @@ export function cacheMarkdownRender(md: MarkdownRenderer, state: StateManager, b
   md.renderAsync = async (source, env: MarkdownEnv = {}) => {
     // unplugin-vue-markdown starts with { id }. Leave custom render calls with
     // other input state alone, since that state may affect a user's renderer.
-    if (!active || !env.id || Object.keys(env).some(key => key !== 'id'))
+    if (!active || !env.id || Object.keys(env).some(key => key !== 'id' && key !== 'includes'))
       return render(source, env)
-    const key = createHash('sha256').update(env.id).update('\0').update(getBase()).update('\0').update(source).digest('base64url')
+    const key = createHash('sha256').update(env.id).update('\0').update(getBase()).update('\0').update(JSON.stringify(env.includes ?? [])).update('\0').update(source).digest('base64url')
     const cached = cache.get(key)
     if (cached) {
       const snapshot = structuredClone({ env: cached.env, fileInfo: cached.fileInfo })
