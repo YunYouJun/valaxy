@@ -492,109 +492,15 @@ export default defineValaxyConfig({
 })
 ```
 
-## Markdown File Inclusion<!--  -->
+## Markdown File Inclusion {#markdown-file-inclusion}
 
-
-::: tip
-You can also prefix the markdown path with `@`, it will act as the source root. By default, it's the Valaxy project root.
-:::
-
-**Input**
-
-
-```md [your-file.md]
-## Docs
-
-<!--@include: @/TEST.md-->
-<!--@include: ./parts/basics.md-->
-```
-
-**Part file**
-
-
-::: code-group
-
-```md [parts/basics.md]
-Some getting started stuff.
-
-### Configuration
-
-Can be created using `.foorc.json`.
-```
-
-```md [TEST.md]
-I'm a TEST.
-```
-
-:::
-
-**Equivalent code**
-
+Keep reusable content in the site's `snippets/` directory and include it on its own line.
 
 ```md
-## Docs
-
-I'm a TEST.
-Some getting started stuff.
-
-### Configuration
-
-Can be created using `.foorc.json`.
+<!-- @include: @/snippets/intro.md -->
 ```
 
-It also supports selecting a line range:
-
-
-**Input**
-
-
-```md
-## Docs
-
-<!--@include: @/TEST.md-->
-<!--@include: ./parts/basics.md{3,}-->
-```
-
-**Part file**
-
-
-::: code-group
-
-```md [parts/basics.md]
-Some getting started stuff.
-
-### Configuration
-
-Can be created using `.foorc.json`.
-```
-
-```md [TEST.md]
-I'm a TEST.
-```
-
-:::
-
-**Equivalent code**
-
-
-```md
-## Docs
-
-I'm a TEST.
-### Configuration
-
-Can be created using `.foorc.json`.
-```
-
-The format of the selected line range can be: `{3,}`, `{,10}`, `{1,10}`
-
-
-::: warning
-
-Note that this does not throw errors if your file is not present. Hence, when using this feature make sure that the contents are being rendered as expected.
-
-
-:::
+`@/` starts at the site root. Relative paths start at the file containing the directive. See [Split a Markdown article](/guide/markdown-includes) for nested includes, line ranges, hot updates and error locations. Broken includes fail the build.
 
 ## UnoCSS
 

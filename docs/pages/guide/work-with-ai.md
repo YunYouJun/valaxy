@@ -145,6 +145,8 @@ Try this task with an assistant that has access to your project.
 
 You can pass a site directory, for example `valaxy check ./blog --file pages/posts/hello-valaxy.md`. `--file` is always relative to the site root. Omit `--json` for readable diagnostics. Errors or command failures set exit code 1; warnings alone leave exit code 0. The local CLI can inspect the author's own drafts, hidden and protected pages, while still excluding passwords and raw frontmatter from its output.
 
+For [split articles](/guide/markdown-includes#check), read `dependencies` with local `inspect --file`. Use `diagnostic.file ?? result.path` and `diagnostic.line` to locate issues. `--fix` only edits the entry file. Recheck each referring article after editing a shared fragment. Read-only MCP does not expand includes.
+
 For [component examples](/guide/custom/components#component-examples), use each entry’s `path` and `line` to check bindings and slots in context. If `examples` is empty, build a minimal example from `props`, `events` and `slots`, then run `check --vue`.
 
 For [Vue type diagnostics](/guide/markdown-vue#fix-props), read `component`, `prop`, `expected` and the typed JSON value in `actual`. When a file starts with `<Counter count="3" />` and the prop requires a number, the diagnostic includes this `fix` object.

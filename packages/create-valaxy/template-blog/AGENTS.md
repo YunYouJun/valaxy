@@ -25,6 +25,10 @@ pnpm exec valaxy new your-post-slug
 
 Replace `https://example.com/` in `site.config.ts` before publishing. The sitemap, RSS, and `llms.txt` use that address.
 
+## Split articles
+
+Keep the entry and frontmatter in `pages/`. Use `<!-- @include: @/snippets/intro.md -->` for reusable body content. Nested relative paths resolve from the declaring fragment. Read `dependencies` with `valaxy inspect --file pages/posts/guide.md --json` using the actual entry path. For diagnostics use `file` when present, otherwise the entry path. Recheck all referring articles after editing a shared fragment.
+
 ## Vue in posts
 
 1. Run `pnpm exec valaxy inspect --components --json` at the site root. Choose a file-based auto-import by `name`. Inspect its props, events, slots and article examples with `pnpm exec valaxy inspect --component HelloValaxyCover --examples --json`, substituting the registered name. Check `from` for runtime behavior.

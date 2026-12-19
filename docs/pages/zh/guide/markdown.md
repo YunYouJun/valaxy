@@ -615,108 +615,15 @@ export default defineValaxyConfig({
 ```
 
 
-## 包含 MarkDown 文件<!-- --> {#markdown-file-inclusion}
+## 包含 Markdown 文件 {#markdown-file-inclusion}
 
-::: tip
-You can also prefix the markdown path with `@`, it will act as the source root. By default, it's the Valaxy project root.
-:::
-
-
-**输入**
-
-```md [your-file.md]
-## Docs
-
-<!--@include: @/TEST.md-->
-<!--@include: ./parts/basics.md-->
-```
-
-
-**部分文件**
-
-::: code-group
-
-```md [parts/basics.md]
-Some getting started stuff.
-
-### Configuration
-
-Can be created using `.foorc.json`.
-```
-
-```md [TEST.md]
-I'm a TEST.
-```
-
-:::
-
-
-**等效代码**
+将可复用的正文放在站点的 `snippets/` 目录，在文章中单独写一行引用。
 
 ```md
-## Docs
-
-I'm a TEST.
-Some getting started stuff.
-
-### Configuration
-
-Can be created using `.foorc.json`.
+<!-- @include: @/snippets/intro.md -->
 ```
 
-
-它还支持选择行范围：
-
-
-**输入**
-
-```md
-## Docs
-
-<!--@include: @/TEST.md-->
-<!--@include: ./parts/basics.md{3,}-->
-```
-
-
-**部分文件**
-
-::: code-group
-
-```md [parts/basics.md]
-Some getting started stuff.
-
-### Configuration
-
-Can be created using `.foorc.json`.
-```
-
-```md [TEST.md]
-I'm a TEST.
-```
-
-:::
-
-
-**等效代码**
-
-```md
-## Docs
-
-I'm a TEST.
-### Configuration
-
-Can be created using `.foorc.json`.
-```
-
-
-所选行范围的格式可以是： `{3,}`, `{,10}`, `{1,10}`
-
-::: warning
-
-
-请注意，如果文件不存在，该功能不会出错。因此，在使用此功能时，请确保内容已按预期渲染。
-
-:::
+`@/` 指向站点根目录，`./` 相对写下这条引用的文件。参阅[拆分与复用文章片段](/zh/guide/markdown-includes)，了解嵌套引用、行范围、热更新和错误定位。引用错误会导致构建失败。
 
 ## UnoCSS
 

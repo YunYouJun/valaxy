@@ -149,6 +149,8 @@ pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json
 
 也可以把站点目录作为参数，例如 `valaxy check ./blog --file pages/posts/hello-valaxy.md`。`--file` 始终相对站点根目录；省略 `--json` 可阅读诊断文本。存在 error 或命令执行失败时，退出码为 1；只有 warning 时退出码为 0。本地 CLI 可以检查作者自己的草稿、隐藏页和受保护页，输出仍不包含密码或原始 frontmatter。
 
+检查[拆分后的文章](/zh/guide/markdown-includes#check)时，先用本地 `inspect --file` 读取 `dependencies`。诊断位置取 `diagnostic.file ?? result.path` 和 `diagnostic.line`。`--fix` 仅修改入口文件。编辑共享片段后，逐篇复查引用它的文章。只读 MCP 不展开引用。
+
 查看[组件示例](/zh/guide/custom/components#component-examples)时，用 `examples[].path` 和 `line` 回到原文，确认绑定变量和插槽的来源。若数组为空，依据 `props`、`events` 和 `slots` 编写最小用例，再用 `check --vue` 验证。
 
 处理 [Vue 类型诊断](/zh/guide/markdown-vue#fix-props) 时，读取 `component`、`prop`、`expected` 和保留 JSON 类型的 `actual`。例如 Markdown 文件以 `<Counter count="3" />` 开头时，若 `count` 要求数字，诊断中的 `fix` 如下。

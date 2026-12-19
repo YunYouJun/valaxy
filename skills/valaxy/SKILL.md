@@ -85,6 +85,10 @@ Create `styles/index.ts` (or `.scss`/`.css`) — auto-loaded. Override CSS vars 
 
 Place `.vue` files in `components/` — auto-registered, overrides theme/core components by name.
 
+### Split articles
+
+Keep the entry and frontmatter in `pages/`. Use `<!-- @include: @/snippets/intro.md -->` for reusable body content. Nested relative paths resolve from the declaring fragment. Read `dependencies` with `valaxy inspect --file pages/posts/guide.md --json` using the actual entry path. For diagnostics use `file` when present, otherwise the entry path. Recheck all referring articles after editing a shared fragment.
+
 ### Interactive articles
 
 Check the installed version with `pnpm exec valaxy inspect --help`. When `--components` is available, run `pnpm exec valaxy inspect --components --json` in the site root. Pass the registered `name` to `pnpm exec valaxy inspect --component ValaxyCover --json` when available. Use `props`, `events` and `slots` to check the API. When supported, add `--examples` to the single component query for Markdown examples. Check each snippet in context at its `path` and `line` before reusing bindings. Inspect the file at `from` for unresolved types or runtime behavior. On older sites, inspect the component directories and use a Vue tag directly.
