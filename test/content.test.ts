@@ -1,3 +1,4 @@
+import type { ContentDiagnostic } from '../packages/valaxy/node/content'
 import type { ValaxyNode } from '../packages/valaxy/node/types'
 import { execFileSync } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
@@ -483,6 +484,14 @@ defineProps<{ itemCount: number, active?: boolean }>()
     for (const { fix } of report.diagnostics)
       expect(raw.slice(fix.start, fix.end)).toBe(fix.original)
     expect(await readFile(join(root, path), 'utf8')).toBe(raw)
+    const preview = await check('--fix-dry-run')
+    expect(preview.fixPlan).toMatchObject({
+      path,
+      manualDiagnostics: 0,
+      edits: report.diagnostics.map((d: ContentDiagnostic) => ({ ...d.fix, code: d.code, line: d.line, column: d.column })),
+    })
+    expect(process.exitCode).toBe(1)
+    expect(await readFile(join(root, path), 'utf8')).toBe(raw)
     expect(await check('--fix')).toMatchObject({ ok: true, fixed: 3, diagnostics: [] })
     expect(process.exitCode).toBe(0)
     expect(await readFile(join(root, path), 'utf8')).toBe(raw.replace('item-count="2"', ':item-count="2"').replace('item-count="3"', ':item-count="3"').replace('active=\'false\'', ':active=\'false\''))
@@ -788,4 +797,36 @@ describe('changed articles', () => {
     await expect(createContentService(app, { publicOnly: true }).checkChanged()).rejects.toThrow('local access')
     await expect(createContentService(app).checkChanged()).rejects.toThrow()
   })
+})
+
+it('previews batch edits past the diagnostic cap while leaving shared fragments and entries untouched', async () => {
+  await symlink(join(__dirname, '../node_modules'), join(root, 'node_modules'), 'junction')
+  await write('components/ItemCount.vue', '<script setup lang="ts">defineProps<{ count: number }>()</script>')
+  const tag = '<ItemCount count="2" />'
+  const fragment = 'snippets/count.md'
+  const raw = `---\ndescription: Test\n---\n<!-- @include: @/${fragment} -->\n\n${Array.from({ length: 101 }).fill(tag).join('\n\n')}`
+  await write(fragment, tag)
+  await write(path, raw)
+  const service = createContentService(app, { previewFixes: true })
+  try {
+    const report = await service.inspectAffected(fragment, { check: true })
+    const page = report.pages[0]
+    expect(page.diagnostics).toHaveLength(100)
+    expect(page.fixPlan?.manualDiagnostics).toBe(1)
+    expect(page.fixPlan?.edits).toHaveLength(101)
+    expect(page.fixPlan?.edits[0]).toMatchObject({ prop: 'count', line: 6, replacement: ':count="2"' })
+    expect(await readFile(join(root, path), 'utf8')).toBe(raw)
+    expect(await readFile(join(root, fragment), 'utf8')).toBe(tag)
+    await expect(service.checkPage(path, { fix: true })).rejects.toThrow('separately')
+  }
+  finally {
+    await service.dispose()
+  }
+}, 20000)
+
+it('keeps local previews out of public checks and rejects non-local or ambiguous browser targets', () => {
+  expect(() => createContentService(app, { publicOnly: true, runtime: 'http://localhost' })).toThrow('local access')
+  expect(() => createContentService(app, { publicOnly: true, previewFixes: true })).toThrow('local access')
+  for (const runtime of ['https://example.org', 'http://localhost/blog/', 'http://localhost?query', 'http://user@localhost', 'file:///tmp'])
+    expect(() => createContentService(app, { runtime })).toThrow('local server origin')
 })

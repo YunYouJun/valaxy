@@ -5,6 +5,8 @@ export interface ContentDiagnostic {
   hint: string
   /** Declaring source when a diagnostic points into a fragment. */
   file?: string
+  /** Browser console source with one-based line and column, when available. */
+  source?: string
   line?: number
   /** One-based UTF-16 column in the original Markdown. */
   column?: number
@@ -47,11 +49,19 @@ export interface ContentCheckResult {
   totalDiagnostics: number
   /** Edits applied before the final check, when requested. */
   fixed?: number
+  fixPlan?: {
+    path: string
+    edits: (ContentEdit & Pick<ContentDiagnostic, 'code' | 'line' | 'column' | 'component' | 'prop'>)[]
+    manualDiagnostics: number
+  }
+  runtimeUrls?: string[]
 }
 
 export interface ContentServiceOptions {
   /** Opt in to local Vue component analysis. Disabled for public-only callers. */
   checkVue?: boolean
+  previewFixes?: boolean
+  runtime?: string
   /** Apply the MCP visibility policy. CLI/API callers can inspect their own private files. */
   publicOnly?: boolean
   includeDrafts?: boolean
@@ -76,7 +86,7 @@ export interface AffectedPage {
 export interface BatchResult {
   ok: boolean
   skipped: string[]
-  pages: (AffectedPage & Partial<Pick<ContentCheckResult, 'ok' | 'diagnostics' | 'totalDiagnostics'>>)[]
+  pages: (AffectedPage & Partial<Pick<ContentCheckResult, 'ok' | 'diagnostics' | 'totalDiagnostics' | 'fixPlan' | 'runtimeUrls'>>)[]
 }
 
 export interface AffectedResult extends BatchResult {

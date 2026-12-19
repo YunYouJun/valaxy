@@ -1,4 +1,5 @@
 import type { Argv } from 'yargs'
+import type { ContentCheckResult, ContentDiagnostic } from '../content'
 import { realpathSync } from 'node:fs'
 import process from 'node:process'
 import { consola } from 'consola'
@@ -13,6 +14,22 @@ import { readComponentMetadata } from '../plugins/components/metadata'
 import { scanSiteComponents } from '../plugins/components/site'
 import { setEnv, setTimezone } from '../utils/env'
 import { commonOptions } from './options'
+
+function printDiagnostic(diagnostic: ContentDiagnostic, path: string) {
+  const location = diagnostic.source ?? `${diagnostic.file ?? path}${diagnostic.line ? `:${diagnostic.line}` : ''}`
+  console.log(`  ${diagnostic.severity} ${diagnostic.code} ${location}: ${diagnostic.message}\n    ${diagnostic.hint}`)
+}
+
+function printPreview(result: Pick<ContentCheckResult, 'fixPlan' | 'runtimeUrls'>) {
+  if (result.fixPlan) {
+    const { edits, manualDiagnostics, path } = result.fixPlan
+    console.log(`Preview: ${edits.length} edits, ${manualDiagnostics} diagnostics without edits`)
+    for (const edit of edits)
+      console.log(`  ${path}:${edit.line}:${edit.column} ${edit.original} -> ${edit.replacement}`)
+  }
+  for (const url of result.runtimeUrls ?? [])
+    console.log(`  Browser: ${url}`)
+}
 
 /** Article diagnostics also work without an MCP client or a running dev server. */
 export function registerContentCommands(cli: Argv) {
@@ -45,6 +62,11 @@ export function registerContentCommands(cli: Argv) {
         else {
           builder.option('vue', { type: 'boolean', describe: 'Check Vue component names, props, events and slots in Markdown' })
             .option('fix', { type: 'boolean', describe: 'Apply verified Vue literal bindings and recheck the article' })
+            .option('fix-dry-run', { type: 'boolean', describe: 'Preview validated Vue edits without writing files' })
+            .option('runtime', { type: 'string', requiresArg: true, describe: 'Check mounted pages with Chromium against a local server origin' })
+            .conflicts('fix', ['fix-dry-run', 'runtime'])
+            .example('$0 check --changed --fix-dry-run --json', 'Review edits grouped by article')
+            .example(`$0 check --file ${article} --runtime http://localhost:4859`, 'Report browser errors after mounting')
             .option('changed', { type: 'boolean', describe: 'Check articles affected by Git changes under this site' })
             .option('base', { type: 'string', requiresArg: true, describe: 'Compare the working tree to this Git commit with --changed' })
             .conflicts('changed', ['affected', 'file', 'fix'])
@@ -58,7 +80,7 @@ export function registerContentCommands(cli: Argv) {
         builder.example(`$0 ${command} --file ${article} --json`, command === 'check' ? 'Report page diagnostics with repair hints' : 'Show the resolved routes and public metadata')
         return builder
       },
-      async ({ root, file, affected, changed, base, json, components, component, examples, vue, fix }) => {
+      async ({ root, file, affected, changed, base, json, components, component, examples, vue, fix, fixDryRun, runtime }) => {
         const logLevel = consola.level
         const loggerLevel = logger.level
         let service: ReturnType<typeof createContentService> | undefined
@@ -96,8 +118,12 @@ export function registerContentCommands(cli: Argv) {
             await app.hooks.callHook('content:loaded')
           }
           const vite = mergeConfig(await mergeViteConfigs(options, 'serve'), options.config.vite || {})
+          if (runtime !== undefined && typeof runtime !== 'string')
+            throw new Error('Specify one origin with --runtime.')
           service = createContentService(app, {
             checkVue: vue === true,
+            previewFixes: fixDryRun === true,
+            runtime,
             base: vite.base,
             publicDir: vite.publicDir === false ? false : resolve(options.userRoot, vite.publicDir || 'public'),
           })
@@ -121,10 +147,11 @@ export function registerContentCommands(cli: Argv) {
                 console.log(`Checking every article due to removed Vue files: ${result.fallback.join(', ')}`)
               for (const page of result.pages) {
                 console.log(page.path)
+                printPreview(page)
                 for (const ref of page.references)
                   console.log(`  ${ref.kind} ${ref.file}:${ref.line}${ref.target ? ` -> ${ref.target}` : ''}`)
                 for (const diagnostic of page.diagnostics ?? [])
-                  console.log(`  ${diagnostic.severity} ${diagnostic.code} ${diagnostic.file ?? page.path}:${diagnostic.line ?? 1} ${diagnostic.message}\n    ${diagnostic.hint}`)
+                  printDiagnostic(diagnostic, page.path)
               }
               for (const path of result.skipped)
                 console.log(`Skipped: ${path}`)
@@ -140,11 +167,12 @@ export function registerContentCommands(cli: Argv) {
             console.log(JSON.stringify(result, null, 2))
           }
           else {
+            printPreview(result)
             if (result.fixed !== undefined)
               console.log(`Applied ${result.fixed} fixes.`)
             console.log(`${result.path}: ${result.ok ? 'passed' : 'failed'} (${result.totalDiagnostics} diagnostics)`)
             for (const diagnostic of result.diagnostics)
-              console.log(`  ${diagnostic.severity} ${diagnostic.code}${diagnostic.file ? ` ${diagnostic.file}` : ''}${diagnostic.line ? `:${diagnostic.line}` : ''}: ${diagnostic.message}\n    ${diagnostic.hint}`)
+              printDiagnostic(diagnostic, result.path)
           }
         }
         catch (error) {

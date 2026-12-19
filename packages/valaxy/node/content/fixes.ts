@@ -4,10 +4,8 @@ import { randomUUID } from 'node:crypto'
 import { open, readFile, rename, rm, stat } from 'node:fs/promises'
 import { dirname, join } from 'pathe'
 
-export async function applyContentFixes(file: string, raw: string, diagnostics: ContentDiagnostic[]) {
-  const edits = diagnostics.flatMap(d => d.fix ? [d.fix] : []).sort((a, b) => a.start - b.start)
-  if (!edits.length)
-    return 0
+export function planContentFixes(raw: string, diagnostics: ContentDiagnostic[]) {
+  const edits = diagnostics.flatMap(d => d.fix ? [{ ...d.fix, code: d.code, line: d.line, column: d.column, component: d.component, prop: d.prop }] : []).sort((a, b) => a.start - b.start)
   let cursor = 0
   const parts: string[] = []
   for (const { start, end, original, replacement } of edits) {
@@ -20,6 +18,14 @@ export async function applyContentFixes(file: string, raw: string, diagnostics: 
   const next = parts.join('')
   if (Buffer.byteLength(next) > 1024 * 1024)
     throw new Error('Fixed article would exceed the 1 MiB check limit.')
+
+  return { edits, next }
+}
+
+export async function applyContentFixes(file: string, raw: string, diagnostics: ContentDiagnostic[]) {
+  const { edits, next } = planContentFixes(raw, diagnostics)
+  if (!edits.length)
+    return 0
 
   // Stage beside the validated real path so a failed write leaves the article intact.
   const temp = join(dirname(file), `.valaxy-${randomUUID()}.tmp`)

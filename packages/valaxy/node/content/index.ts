@@ -12,8 +12,9 @@ import { createMarkdownEngine } from '../plugins/markdown/renderer'
 import { resolveMarkdownIncludes } from '../plugins/markdown/utils/processInclude'
 import { createRouterOptions } from '../plugins/vueRouter'
 import { clearGitTimestampCache, getGitTimestampCache } from '../utils/getGitTimestamp'
-import { applyContentFixes } from './fixes'
+import { applyContentFixes, planContentFixes } from './fixes'
 import { resolveContentLayouts } from './layouts'
+import { createRuntimeChecker } from './runtime'
 import { inside, parseMatter, readPage } from './source'
 
 export * from './types'
@@ -51,6 +52,9 @@ function metadata(data: Record<string, unknown>): ContentPageInfo['metadata'] {
  */
 export function createContentService(app: ValaxyNode, settings: ContentServiceOptions = {}) {
   const { userRoot, config } = app.options
+  if (settings.publicOnly && (settings.previewFixes || settings.runtime !== undefined))
+    throw new Error('Fix previews and runtime checks require local access.')
+  const runtime = settings.runtime === undefined ? undefined : createRuntimeChecker(userRoot, settings.runtime)
   const pagesRoot = resolve(userRoot, 'pages')
   const routerApp = { ...app, options: { ...app.options, redirects: [] } }
   let routerOptions: Promise<Options> | undefined
@@ -274,7 +278,7 @@ export function createContentService(app: ValaxyNode, settings: ContentServiceOp
       const bodyStart = diagnostics.length
       const tokens = parser.parse(body, {})
       const seen = new Set<string>()
-      if (settings.checkVue && !settings.publicOnly) {
+      if ((settings.checkVue || settings.previewFixes) && !settings.publicOnly) {
         const { checkVueComponents } = await import('./vue')
         for (const diagnostic of await checkVueComponents(raw.slice(0, raw.length - content.length) + body, body, contentLine, userRoot, registry, getChecker))
           diagnostics.push(diagnostic)
@@ -363,15 +367,33 @@ export function createContentService(app: ValaxyNode, settings: ContentServiceOp
           }
         }
       }
+      const runtimeUrls: string[] = []
+      if (runtime) {
+        for (const route of page.routes) {
+          const { url, diagnostics: issues } = await runtime.check(route.previewPath)
+          runtimeUrls.push(url)
+          diagnostics.push(...issues)
+        }
+        if (!runtimeUrls.length && !diagnostics.some(issue => issue.code === 'route-missing'))
+          add('runtime-navigation', 'error', 'No preview route for this article.', 'Check publishing exclusions and route configuration.')
+      }
       const report = result(page)
+      if (runtime)
+        report.runtimeUrls = runtimeUrls
+      if (settings.previewFixes) {
+        const { edits } = planContentFixes(raw, diagnostics)
+        report.fixPlan = { path, edits, manualDiagnostics: diagnostics.length - edits.length }
+      }
       if (fix)
-        report.fixed = await applyContentFixes(realFile, raw, report.diagnostics)
+        report.fixed = await applyContentFixes(realFile, raw, diagnostics)
       return report
     }
     return { checkOne, registry }
   }
 
   async function checkPage(path: string, { fix = false } = {}): Promise<ContentCheckResult> {
+    if (fix && (settings.previewFixes || runtime))
+      throw new Error('Run previews and runtime checks separately from --fix.')
     if (fix && (!settings.checkVue || settings.publicOnly))
       throw new Error('Fixes require a local Vue check.')
     const checked = await serialized(() => createPageChecker().checkOne(path, fix))
@@ -387,8 +409,8 @@ export function createContentService(app: ValaxyNode, settings: ContentServiceOp
     const result: BatchResult = { pages, skipped, ok: !skipped.length }
     if (check) {
       for (const entry of result.pages) {
-        const { ok, diagnostics, totalDiagnostics } = await checkOne(entry.path)
-        Object.assign(entry, { ok, diagnostics, totalDiagnostics })
+        const { ok, diagnostics, totalDiagnostics, fixPlan, runtimeUrls } = await checkOne(entry.path)
+        Object.assign(entry, { ok, diagnostics, totalDiagnostics, fixPlan, runtimeUrls })
         if (!ok)
           result.ok = false
       }
@@ -419,6 +441,7 @@ export function createContentService(app: ValaxyNode, settings: ContentServiceOp
     disposed = true
     await queue
     release?.()
+    await runtime?.close()
     release = undefined
   }
 
