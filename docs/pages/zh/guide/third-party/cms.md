@@ -19,6 +19,8 @@ pnpm exec valaxy inspect --collections --json
 - `schema` 是可直接用于表单的 JSON Schema（2020-12），描述常用 Frontmatter 字段。所有字段可选。编辑时保留未知字段和 Markdown 正文，保存后用 [`check --file`](/zh/guide/commands#inspect-check) 复查日期、路由等站点规则。
 - `collections[].files` 列出相对站点根目录的 Markdown 文件。每个文件只出现一次。`posts` 对应 `pages/posts/`，`collections/<目录>` 对应专栏目录，其余文件归入 `pages`。即使暂时没有内容，也保留 `posts` 和 `pages` 两组。分组依据源文件路径，具体预览路由用 `inspect --file` 查询。
 
+`title` 可以是字符串或非空的语言到文本的映射，如 `{ en: Hello, zh-CN: 你好 }`。`inspect --file` 的 `metadata.title` 按站点默认语言取值，缺少翻译时回退到首项。编辑时读取原始字段，避免用单个显示值覆盖其他翻译。[查看 Codex 编辑示例](/zh/guide/work-with-ai#content-cli)。
+
 `--schema` 不读取站点配置。其余两项会解析本地项目配置，仅在可信项目中运行。查询不运行 Content Loader，也不导入专栏的 `index.ts`。文件清单遵循发布路径和路由排除规则，不包含生成的页面，但可能包含草稿、隐藏和加密文章的路径，请勿直接公开。
 
 ::: warning 实验性功能

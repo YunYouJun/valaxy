@@ -45,9 +45,16 @@ roots = [clientRoot, themeRoot, ...addonRoots, userRoot]
 
 User components/layouts/styles override theme which overrides core — by filename matching.
 
-### Routing
+### Editing an existing article
 
-On trusted sites supporting discovery, run `pnpm exec valaxy inspect --capabilities --json`. For version 1, use `inspect --collections --json` for local source paths and `inspect --schema --json` for common frontmatter fields. Preserve unknown fields.
+Run these commands from a trusted site root with `pnpm exec valaxy`. If discovery is unavailable, inspect the source and local conventions directly.
+
+1. Read `inspect --capabilities --json`. Use the advertised `inspect` and `check` operations. Check `version: 1` on each discovery response before automating edits.
+2. Match the requested article in `inspect --collections --json` using `collections[].files`. Resolve ambiguous matches before writing. Read the actual Markdown and consult `inspect --schema --json` for the target field.
+3. Patch only the requested text. Preserve unknown keys, comments, other translations and the body. For localized titles, use the site's language codes. Never rebuild frontmatter from the resolved metadata.
+4. Run `check --file <path> --vue --json`, then `inspect --file <path> --json`. Verify `ok`, the resolved metadata and `routes[].previewPath`. Review the diff before reporting success.
+
+### Routing
 
 File-based via `vue-router/vite`. Files in `pages/` become routes. Layout auto-assigned:
 - `pages/posts/**` → `post` layout

@@ -134,7 +134,11 @@ AI 可以直接修改 Markdown；MCP 的额外价值是让它查询 Valaxy 如�
 
 ### CLI 与 Node API {#content-cli}
 
-第一次打开可信的站点时，用 [`inspect --capabilities --json`](/zh/guide/third-party/cms#discovery) 确认支持的操作。用 `--collections` 选择源文件，按 `--schema` 提示修改字段，保留自定义字段。
+在新建的可信站点中，可以让 Codex 等能运行本地命令的客户端试做一次[内容发现](/zh/guide/third-party/cms#discovery)和编辑。以下提示词可直接使用。
+
+> 给 Hello, Valaxy! 文章补一个中文标题「你好，Valaxy！」，保留英文标题。先运行 `pnpm exec valaxy inspect --capabilities --json`，确认支持的操作和语言。分别用 `inspect --collections --json` 定位源文件、`inspect --schema --json` 核对标题格式。只改标题，保留正文、注释和自定义字段。运行 `check --file <路径> --vue --json` 和 `inspect --file <路径> --json`，报告差异、诊断和预览路径。
+
+在默认脚手架上，`metadata.title` 应为「你好，Valaxy！」，`routes[0].previewPath` 仍为 `/posts/hello-valaxy`。在浏览器切换到英文，确认原标题仍在。
 
 在站点根目录执行以下命令。组件清单和[单组件 API](/zh/guide/custom/components#component-api)由本地 CLI 提供，MCP 的页面检查工具提供基础诊断。额外的 [Vue 组件检查](/zh/guide/markdown-vue#check) 仅在本地 CLI 加上 `--vue` 或使用本地 Node API 的 `checkVue: true` 时启用。
 

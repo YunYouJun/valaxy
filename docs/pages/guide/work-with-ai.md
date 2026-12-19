@@ -130,7 +130,11 @@ Inspection runs configured Markdown/route hooks and trusts project code, just li
 
 ### CLI and Node API {#content-cli}
 
-When opening a trusted site, use [`inspect --capabilities --json`](/guide/third-party/cms#discovery) to discover supported operations. Select a source file with `--collections` and consult `--schema` before editing. Preserve custom fields.
+Try [content discovery](/guide/third-party/cms#discovery) in a trusted starter site with a client that can run local commands, such as Codex. Give it this task.
+
+> Add the Chinese title “你好，Valaxy！” to the Hello, Valaxy! post and keep its English title. Run `pnpm exec valaxy inspect --capabilities --json` to check supported operations and languages. Locate the source with `inspect --collections --json` and verify the title format with `inspect --schema --json`. Change only the title, preserving the body, comments and custom fields. Run `check --file <path> --vue --json` and `inspect --file <path> --json`. Report the diff, diagnostics and preview path.
+
+With the starter defaults, `metadata.title` should be “你好，Valaxy！” and `routes[0].previewPath` should remain `/posts/hello-valaxy`. Switch to English in the browser to verify the original title.
 
 Run these commands at the site root. The local CLI provides the component inventory and [individual component APIs](/guide/custom/components#component-api). The MCP page checker returns basic article diagnostics. Enable [Vue component checks](/guide/markdown-vue#check) locally with `--vue` or the Node API option `checkVue: true`.
 

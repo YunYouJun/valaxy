@@ -18,7 +18,7 @@ pnpm exec valaxy new your-post-slug
 
 ## Where to edit
 
-On trusted sites supporting discovery, run `pnpm exec valaxy inspect --capabilities --json`. For version 1, use `inspect --collections --json` for local source paths and `inspect --schema --json` for common frontmatter fields. Preserve unknown fields.
+Before editing an article, run `pnpm exec valaxy inspect --capabilities --json`. With discovery v1, match the path in `inspect --collections --json` and check the field in `inspect --schema --json`. Patch the source directly, preserving custom fields, comments and other languages. Verify the diff and the preview path from `inspect --file <path> --json`.
 
 - `pages/posts/` — Markdown posts. Frontmatter between `---` sets title, date, tags, and other metadata.
 - `site.config.ts` — site title, author, description, and the production `url` (`defineSiteConfig`).

@@ -19,6 +19,8 @@ pnpm exec valaxy inspect --collections --json
 - `schema` is a JSON Schema (2020-12) for common frontmatter fields. All fields are optional. Preserve unknown fields and the Markdown body when editing. Run [`check --file`](/guide/commands#inspect-check) after saving to verify dates, routes and other site rules.
 - `collections[].files` lists site-relative Markdown paths once each. Files in `pages/posts/` belong to `posts`, series directories become `collections/<directory>`, and the rest belong to `pages`. The `posts` and `pages` groups remain available when empty. Use `inspect --file` for preview routes, which may differ from source paths.
 
+`title` accepts a string or a non-empty map of locales to strings, such as `{ en: Hello, zh-CN: 你好 }`. The `metadata.title` from `inspect --file` uses the site's default language and falls back to the first entry. Edit the original field to preserve other translations. See the [Codex editing example](/guide/work-with-ai#content-cli).
+
 `--schema` skips site configuration. The other queries resolve local project configuration, so run them only in trusted projects. Discovery does not run content loaders or import series `index.ts` files. The inventory respects publishing path rules and router exclusions. It omits generated pages but may reveal paths to drafts, hidden and protected articles. Keep it private.
 
 ::: warning Experimental
