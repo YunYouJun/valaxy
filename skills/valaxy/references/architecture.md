@@ -289,7 +289,8 @@ From `valaxy` package exports:
 | `valaxy new <title>` | Create new post | `--folder`, `--path`, `--layout` (default `post`), `--date` |
 | `valaxy inspect/check [root] --affected <path>` | Find or check local articles using a shared fragment or auto-imported Vue file | Site-relative path, `--json`, optional `--vue` for checks |
 | `valaxy inspect [root]` | List file-based auto-imports or inspect a page | Choose `--components`, `--component ValaxyCover` (add `--examples` for Markdown usage) or `--file pages/posts/hello-valaxy.md`, optionally `--json` |
-| `valaxy check [root]` | Check metadata, routes, links, layouts and demo references | `--file pages/posts/hello-valaxy.md --json`, add `--vue` for local name and prop checks or `--vue --fix` to apply literal bindings and recheck |
+| `valaxy check [root] --changed` | Check articles affected by local Git changes | Optional `--base <commit>`, `--vue`, `--json`. Read-only |
+| `valaxy check [root]` | Check metadata, routes, links, layouts and demo references | `--file pages/posts/hello-valaxy.md --json`, add `--vue` for local name, prop, event and slot checks or `--vue --fix` to apply literal bindings and recheck |
 | `valaxy clean` | Remove `dist/` and `.valaxy/` cache | — |
 | `valaxy deploy` | Interactive deploy | — |
 | `valaxy debug` | Show version info | — |

@@ -29,6 +29,8 @@ Replace `https://example.com/` in `site.config.ts` before publishing. The sitema
 
 Keep the entry and frontmatter in `pages/`. Use `<!-- @include: @/snippets/intro.md -->` for reusable body content. Nested relative paths resolve from the declaring fragment. Read `dependencies` with `valaxy inspect --file pages/posts/guide.md --json` using the actual entry path. For diagnostics use `file` when present, otherwise the entry path. Locate references with `valaxy inspect --affected snippets/intro.md --json`. After editing a fragment or registered Vue component, run `valaxy check --affected <site-relative-path> --vue --json`. Check `ok`, `skipped` and each page’s diagnostics. Batch checks are read-only and may include private paths.
 
+Before committing, run `pnpm exec valaxy check --changed --vue --json` from the site root. Use `--base <commit>` for committed changes. Review `fallback`, `skipped` and `pages[].diagnostics`. For `vue-unknown-event` or `vue-unknown-slot`, compare `event` or `slot` with `inspect --component <name> --json` and check forwarding before editing.
+
 ## Vue in posts
 
 1. Run `pnpm exec valaxy inspect --components --json` at the site root. Choose a file-based auto-import by `name`. Inspect its props, events, slots and article examples with `pnpm exec valaxy inspect --component HelloValaxyCover --examples --json`, substituting the registered name. Check `from` for runtime behavior.

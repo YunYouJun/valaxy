@@ -73,9 +73,15 @@ pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json
 | `vue-missing-prop` | 缺少必填属性。根据提示传值，或给示例增加包装组件。 |
 | `vue-prop-type` | 字面量与声明类型不符。检查 `expected`、`actual` 和可选的 `fix`。 |
 | `vue-unknown-prop` | 未声明该属性。检查拼写，并确认是否有意透传给根元素。 |
+| `vue-unknown-event` | 对照组件的 `events` 和监听器属性检查 `event`，确认是否有意透传。 |
+| `vue-unknown-slot` | 对照组件的 `slots` 检查 `slot` 的拼写和大小写，确认是否动态转发。 |
 | `vue-metadata-unavailable` | 无法解析组件类型。检查组件导入和站点的 `tsconfig.json`。 |
 
 缺少必填属性或字面量类型不匹配会导致检查失败。检查支持字符串、数字、布尔值、`null` 以及简单的联合类型，如 `'small' | 'large'`。普通代码块、行内代码、变量和函数调用会跳过。使用对象形式的 `v-bind` 或动态参数时，该标签会跳过必填属性和类型检查。
+
+例如，组件声明了事件 `saveItem` 和插槽 `icon`，可写 `@save-item.once="save"` 和 `<template #icon>`。误写为 `@saev` 或 `#icno` 会在对应行给出警告。用 `inspect --component <name> --json` 核对声明。
+
+仅检查静态 `v-on`、`v-slot` 及其简写，包含组件自身和直接子级 `template` 上的显式插槽。跳过动态参数、监听器对象和 TypeScript DOM 类型中的原生事件。不推断回调参数或插槽作用域类型。这两类警告不会自动修复，也不会单独导致检查失败。
 
 ## 预览并修复属性绑定 {#fix-props}
 

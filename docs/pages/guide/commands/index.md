@@ -107,6 +107,19 @@ pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json
 
 Paths passed to `--file` are relative to the site root. For example, from the parent folder run `valaxy check ./blog --file pages/posts/hello-valaxy.md`. Omit `--json` for readable diagnostics. See [Work with AI](/guide/work-with-ai#content-cli) for handling results.
 
+## Check articles affected by Git changes {#changed}
+
+```sh
+pnpm exec valaxy check --changed --vue --json
+pnpm exec valaxy check --changed --base HEAD~1 --vue --json
+```
+
+The first command finds staged, unstaged and untracked changes under the site root, excluding ignored untracked files. Checks read current files on disk. The second compares the working tree to a specific commit and includes untracked files. Fetch the base commit in CI. A missing Git repository or revision fails the command.
+
+`changed` lists site-relative paths. Valaxy checks each matching article once using [entries, includes and component uses](/guide/markdown-includes#affected). Each `pages[].references[].target` identifies the change that triggered the match. Changes to CSS, configuration, ordinary link targets and imports inside Vue files do not by themselves trigger checks of related articles.
+
+When Vue files are deleted or renamed, the previous registrations may be unavailable. Valaxy lists the removed paths in `fallback` and checks all eligible Markdown entries, including Git-ignored articles still published by the site. Use `--changed` separately from `--file`, `--affected` and `--fix`.
+
 ## SSG Engine
 
 

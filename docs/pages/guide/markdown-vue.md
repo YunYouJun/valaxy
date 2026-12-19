@@ -73,9 +73,15 @@ Add `--vue` to check direct component tags and demo entries locally. If `UserCar
 | `vue-missing-prop` | Supply the required prop directly or inside a demo wrapper. |
 | `vue-prop-type` | Compare the literal in `actual` with the declared type in `expected`. Review `fix` when present. |
 | `vue-unknown-prop` | Check the spelling or confirm the attribute should fall through to the root element. |
+| `vue-unknown-event` | Compare `event` with the component’s `events` and listener props. Check intentional fallthrough. |
+| `vue-unknown-slot` | Compare `slot` with the component’s case-sensitive `slots` and check dynamic forwarding. |
 | `vue-metadata-unavailable` | Check component imports and the site's `tsconfig.json`. |
 
 Missing required props and incompatible literals fail the check. It recognizes strings, numbers, booleans, `null` and simple unions such as `'small' | 'large'`. It skips ordinary code fences, inline code, variables and calls. Object bindings and dynamic arguments disable required prop and value checks on that tag.
+
+For a component declaring the event `saveItem` and slot `icon`, use `@save-item.once="save"` and `<template #icon>`. Typos such as `@saev` or `#icno` produce warnings at the declaration line. Verify names with `inspect --component <name> --json`.
+
+Checks cover static `v-on`, `v-slot` and their shorthands, including explicit slots on the component and its direct `template` children. They skip dynamic arguments, listener objects and native events from the TypeScript DOM types. Handler arguments and scoped slot values are not type-checked. Neither warning triggers a fix or fails the check on its own.
 
 ## Preview and fix prop bindings {#fix-props}
 

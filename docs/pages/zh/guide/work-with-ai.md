@@ -134,7 +134,7 @@ AI 可以直接修改 Markdown；MCP 的额外价值是让它查询 Valaxy 如�
 
 ### CLI 与 Node API {#content-cli}
 
-在站点根目录执行以下命令。组件清单和[单组件 API](/zh/guide/custom/components#component-api)由本地 CLI 提供，MCP 的页面检查工具提供基础诊断。额外的 [Vue 属性检查](/zh/guide/markdown-vue#check) 仅在本地 CLI 加上 `--vue` 或使用本地 Node API 的 `checkVue: true` 时启用。
+在站点根目录执行以下命令。组件清单和[单组件 API](/zh/guide/custom/components#component-api)由本地 CLI 提供，MCP 的页面检查工具提供基础诊断。额外的 [Vue 组件检查](/zh/guide/markdown-vue#check) 仅在本地 CLI 加上 `--vue` 或使用本地 Node API 的 `checkVue: true` 时启用。
 
 ```bash
 pnpm exec valaxy inspect --components --json
@@ -150,6 +150,8 @@ pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json
 也可以把站点目录作为参数，例如 `valaxy check ./blog --file pages/posts/hello-valaxy.md`。`--file` 始终相对站点根目录；省略 `--json` 可阅读诊断文本。存在 error 或命令执行失败时，退出码为 1；只有 warning 时退出码为 0。本地 CLI 可以检查作者自己的草稿、隐藏页和受保护页，输出仍不包含密码或原始 frontmatter。
 
 检查[拆分后的文章](/zh/guide/markdown-includes#check)时，先用本地 `inspect --file` 读取 `dependencies`。诊断位置取 `diagnostic.file ?? result.path` 和 `diagnostic.line`。`--fix` 仅修改入口文件。编辑共享片段或自动导入组件后，用 [`check --affected <path> --vue --json`](/zh/guide/markdown-includes#affected) 复查所有引用入口。先确认 `skipped` 为空，再逐篇读取 `pages[].diagnostics`。只读 MCP 不展开引用。
+
+提交前运行 [`pnpm exec valaxy check --changed --vue --json`](/zh/guide/commands#changed)。先确认 `ok` 和 `skipped`，再按 `pages[].path` 逐篇读取诊断。遇到 `vue-unknown-event` 或 `vue-unknown-slot`，用 `component` 查询组件 API，核对 `event` 或 `slot`。检查透传逻辑后再改名。
 
 查看[组件示例](/zh/guide/custom/components#component-examples)时，用 `examples[].path` 和 `line` 回到原文，确认绑定变量和插槽的来源。若数组为空，依据 `props`、`events` 和 `slots` 编写最小用例，再用 `check --vue` 验证。
 

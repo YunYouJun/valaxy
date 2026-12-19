@@ -107,6 +107,19 @@ pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json
 
 `--file` 相对站点根目录解析。例如在站点外可运行 `valaxy check ./blog --file pages/posts/hello-valaxy.md`。省略 `--json` 可阅读文本诊断。参阅[与 AI 协作](/zh/guide/work-with-ai#content-cli)了解如何处理检查结果。
 
+## 按 Git 变更检查文章 {#changed}
+
+```sh
+pnpm exec valaxy check --changed --vue --json
+pnpm exec valaxy check --changed --base HEAD~1 --vue --json
+```
+
+第一条命令读取站点根目录下已暂存、未暂存和未跟踪的文件，跳过被 Git 忽略的未跟踪文件。检查使用磁盘上的当前内容。第二条命令将当前工作树与指定提交比较，也包含未跟踪文件。CI 中请确保已拉取基准提交。缺少 Git 仓库或指定提交时命令失败。
+
+`changed` 列出站点内的变更路径。Valaxy 根据[文章入口、片段引用和组件用法](/zh/guide/markdown-includes#affected)筛选文章，每篇只检查一次。`pages[].references[].target` 标明触发检查的路径。CSS、配置、普通链接和 Vue 内部依赖的变化不会单独触发关联文章检查。
+
+删除或重命名 Vue 文件后，旧文件可能已不在组件注册表中。`fallback` 会列出这些路径，此时复查所有符合条件的 Markdown 入口，包括被 Git 忽略但仍参与发布的文章。批量检查不能与 `--file`、`--affected` 或 `--fix` 同用。
+
 ## SSG 引擎 {#ssg-engines}
 
 
