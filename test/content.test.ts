@@ -840,10 +840,10 @@ it('prefers the test runner browser over a different hoisted Playwright version'
 })
 
 describe('content discovery', () => {
-  async function inspect(target: string) {
+  async function query(command: string, ...args: string[]) {
     const log = vi.spyOn(console, 'log').mockImplementation(() => {})
     try {
-      const cli = await createCli(['inspect', root, target, '--json'])
+      const cli = await createCli([command, root, ...args, '--json'])
       await cli.exitProcess(false).parseAsync()
       return JSON.parse(log.mock.calls.flat().join('\n'))
     }
@@ -854,13 +854,13 @@ describe('content discovery', () => {
 
   it('provides an open JSON Schema without loading project configuration', async () => {
     await write('valaxy.config.ts', 'throw new Error("unexpected config load")')
-    expect(await inspect('--schema')).toMatchObject({
+    expect(await query('inspect', '--schema')).toMatchObject({
       version: 1,
       schema: {
         type: 'object',
         additionalProperties: true,
         properties: {
-          title: { type: 'string' },
+          title: { anyOf: [{ type: 'string' }, { type: 'object', additionalProperties: { type: 'string' } }] },
           layout: { anyOf: [{ type: 'string' }, { const: false }] },
           draft: { type: 'boolean' },
           hide: { enum: [false, true, 'index'] },
@@ -885,7 +885,7 @@ describe('content discovery', () => {
     await write('pages/collections/指南/index.ts', 'throw new Error("unexpected collection import")')
     await write('pages/collections/指南/part/1.md', '---\nbroken: [\n---')
     await write('.valaxy/content/pages/imported.md', 'Generated')
-    expect(await inspect('--collections')).toEqual({
+    expect(await query('inspect', '--collections')).toEqual({
       version: 1,
       collections: [
         { name: 'pages', path: 'pages', files: ['pages/README.md'] },
@@ -893,7 +893,7 @@ describe('content discovery', () => {
         { name: 'collections/指南', path: 'pages/collections/指南', files: ['pages/collections/指南/part/1.md'] },
       ],
     })
-    const result = await inspect('--capabilities')
+    const result = await query('inspect', '--capabilities')
     expect(result).toMatchObject({
       version: 1,
       capabilities: {
@@ -905,6 +905,37 @@ describe('content discovery', () => {
       },
     })
     expect(JSON.stringify(result)).not.toMatch(/secret|private@example|Private body/)
+  })
+
+  it('discovers a post, edits its localized title and verifies the resolved preview', async () => {
+    await write('site.config.ts', 'export default { lang: \'fr\', languages: [\'en\', \'fr\'] }')
+    const post = 'pages/posts/bonjour.md'
+    const rest = 'description: Greeting\ncustom: keep\n---\nOriginal body.'
+    await write(post, `---\ntitle: Hello\n${rest}`)
+
+    const { version, capabilities } = await query('inspect', '--capabilities')
+    expect(version).toBe(1)
+    expect(capabilities.inspect).toEqual(expect.arrayContaining(['collections', 'schema', 'file']))
+    const { collections } = await query('inspect', '--collections')
+    const files: string[] = collections.find((c: { name: string }) => c.name === 'posts').files
+    const target = files.find(file => file.endsWith('/bonjour.md'))!
+    const { schema } = await query('inspect', '--schema')
+    expect(schema.properties.title.anyOf).toContainEqual(expect.objectContaining({ type: 'object' }))
+
+    const source = await readFile(join(root, target), 'utf8')
+    await write(target, source.replace('title: Hello', `title:\n  en: Hello\n  ${capabilities.lang}: Bonjour`))
+    expect(await query('check', '--file', target, '--vue')).toMatchObject({ ok: true })
+    expect(await query('inspect', '--file', target)).toMatchObject({
+      metadata: { title: 'Bonjour' },
+      routes: [{ previewPath: '/posts/bonjour' }],
+    })
+    expect(await readFile(join(root, target), 'utf8')).toContain(rest)
+  })
+
+  it.each(['{}', '[Hello]', '{ en: true }'])('rejects malformed localized titles %s', async (title) => {
+    await write(path, `---\ntitle: ${title}\n---\nBody`)
+    const result = await createContentService(app).checkPage(path)
+    expect(result.diagnostics).toContainEqual(expect.objectContaining({ code: 'frontmatter-type', line: 2 }))
   })
 
   it('rejects ambiguous discovery requests before loading a project', async () => {

@@ -14,7 +14,7 @@ export const frontmatterSchema = {
   type: 'object',
   additionalProperties: true,
   properties: {
-    title: text,
+    title: { anyOf: [text, { type: 'object', minProperties: 1, additionalProperties: text }] },
     description: text,
     date,
     updated: date,

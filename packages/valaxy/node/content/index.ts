@@ -5,6 +5,7 @@ import { stat } from 'node:fs/promises'
 import { dirname, relative, resolve } from 'pathe'
 import { createRoutesContext, resolveOptions } from 'vue-router/unplugin'
 import { isUnpublishedPage } from '../../shared/page-policy'
+import { tObject } from '../../shared/utils/i18n'
 import { createComponentChecker } from '../plugins/components/metadata'
 import { scanSiteComponents } from '../plugins/components/site'
 import { resolveDemo } from '../plugins/markdown/plugins/demo'
@@ -31,10 +32,18 @@ function normalizeRoute(path: string) {
   return new URL(path, 'http://valaxy.local').pathname.replace(/\/$/, '') || '/'
 }
 
-function metadata(data: Record<string, unknown>): ContentPageInfo['metadata'] {
+function isLocalizedTitle(value: unknown): value is Record<string, string> {
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    return false
+  const titles = Object.values(value)
+  return titles.length > 0 && titles.every(title => typeof title === 'string')
+}
+
+function metadata(data: Record<string, unknown>, lang: string): ContentPageInfo['metadata'] {
   const result: ContentPageInfo['metadata'] = {}
   for (const key of ['title', 'description', 'date', 'updated', 'tags', 'categories', 'draft', 'hide']) {
-    const value = data[key]
+    const field = data[key]
+    const value = key === 'title' && isLocalizedTitle(field) ? tObject(field, lang) : field
     if (typeof value === 'string' || typeof value === 'boolean')
       result[key] = typeof value === 'string' ? value.slice(0, 2000) : value
     else if (value instanceof Date && Number.isFinite(value.getTime()))
@@ -129,7 +138,7 @@ export function createContentService(app: ValaxyNode, settings: ContentServiceOp
         previewPath: `${basePath}${route.path}`,
         layout: route.layout ?? config.layouts?.defaultLayout ?? 'default',
       })),
-      metadata: metadata(resolved),
+      metadata: metadata(resolved, config.siteConfig.lang),
       draft,
       hidden: Boolean(resolved.hide),
       includedInProductionRoutes: matches.some(route => !route.frontmatter.draft),
@@ -189,7 +198,9 @@ export function createContentService(app: ValaxyNode, settings: ContentServiceOp
       const { data, content } = parsed
       visible(path, { ...config.siteConfig.frontmatter, ...data })
       const fieldLine = (key: string) => raw.split('\n').findIndex(line => line.startsWith(`${key}:`)) + 1 || 1
-      for (const key of ['title', 'description', 'layout']) {
+      if (data.title !== undefined && typeof data.title !== 'string' && !isLocalizedTitle(data.title))
+        add('frontmatter-type', 'error', 'title must be a string or a non-empty map of localized strings.', 'Use a text title or map locale codes to text.', fieldLine('title'))
+      for (const key of ['description', 'layout']) {
         if (data[key] !== undefined && typeof data[key] !== 'string' && !(key === 'layout' && data[key] === false))
           add('frontmatter-type', 'error', `${key} must be a string${key === 'layout' ? ' or false' : ''}.`, `Correct the ${key} frontmatter field.`, fieldLine(key))
       }
