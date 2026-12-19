@@ -58,3 +58,21 @@ export interface ContentServiceOptions {
   /** Resolved Vite public directory; false disables public assets. */
   publicDir?: string | false
 }
+
+export interface AffectedReference {
+  kind: 'entry' | 'include' | 'tag' | 'demo'
+  file: string
+  line: number
+}
+
+export interface AffectedPage {
+  path: string
+  references: AffectedReference[]
+}
+
+export interface AffectedResult {
+  affected: string
+  ok: boolean
+  skipped: string[]
+  pages: (AffectedPage & Partial<Pick<ContentCheckResult, 'ok' | 'diagnostics' | 'totalDiagnostics'>>)[]
+}

@@ -1,10 +1,11 @@
 import type { Options } from 'vue-router/unplugin'
 import type { ValaxyNode } from '../types'
-import type { ContentCheckResult, ContentDiagnostic, ContentPageInfo, ContentServiceOptions } from './types'
+import type { AffectedResult, ContentCheckResult, ContentDiagnostic, ContentPageInfo, ContentServiceOptions } from './types'
 import { stat } from 'node:fs/promises'
 import { dirname, relative, resolve } from 'pathe'
 import { createRoutesContext, resolveOptions } from 'vue-router/unplugin'
 import { isUnpublishedPage } from '../../shared/page-policy'
+import { createComponentChecker } from '../plugins/components/metadata'
 import { scanSiteComponents } from '../plugins/components/site'
 import { resolveDemo } from '../plugins/markdown/plugins/demo'
 import { createMarkdownEngine } from '../plugins/markdown/renderer'
@@ -155,10 +156,20 @@ export function createContentService(app: ValaxyNode, settings: ContentServiceOp
     })
   }
 
-  async function checkPage(path: string, { fix = false } = {}): Promise<ContentCheckResult> {
-    if (fix && (!settings.checkVue || settings.publicOnly))
-      throw new Error('Fixes require a local Vue check.')
-    const checked = await serialized(async () => {
+  // Scope expensive scans to one request so subsequent calls see filesystem changes.
+  function createPageChecker() {
+    let routesPromise: Promise<RouteInfo[]> | undefined
+    let layouts: Promise<Set<string>> | undefined
+    let components: ReturnType<typeof scanSiteComponents> | undefined
+    const registry = () => components ??= scanSiteComponents(app.options)
+    let previous: { key: string, checker: Awaited<ReturnType<typeof createComponentChecker>> } | undefined
+    async function getChecker(root: string, files: string[]) {
+      const key = JSON.stringify(files.sort())
+      if (previous?.key !== key)
+        previous = { key, checker: await createComponentChecker(root, files) }
+      return previous.checker
+    }
+    async function checkOne(path: string, fix = false): Promise<ContentCheckResult> {
       const { raw, file, realFile } = await readPage(userRoot, path)
       const diagnostics: ContentDiagnostic[] = []
       const add = (code: string, severity: ContentDiagnostic['severity'], message: string, hint: string, line?: number) => diagnostics.push({ code, severity, message, hint, ...(line ? { line } : {}) })
@@ -196,7 +207,7 @@ export function createContentService(app: ValaxyNode, settings: ContentServiceOp
 
       let routes: RouteInfo[]
       try {
-        routes = await scanRoutes()
+        routes = await (routesPromise ??= scanRoutes())
       }
       catch {
         add('route-resolution-failed', 'error', 'The project route pipeline could not complete.', 'Check frontmatter in other pages and configured route/Markdown hooks; run valaxy dev for full local errors.')
@@ -235,7 +246,7 @@ export function createContentService(app: ValaxyNode, settings: ContentServiceOp
       }
 
       try {
-        const layoutNames = await resolveContentLayouts(app.options)
+        const layoutNames = await (layouts ??= resolveContentLayouts(app.options))
         for (const layout of new Set(page.routes.map(route => route.layout))) {
           if (layout !== false && !layoutNames.has(layout))
             add('layout-missing', 'warning', `Layout "${layout}" was not found in the configured layout directories.`, 'Provide the layout component or choose an existing layout.', fieldLine('layout'))
@@ -263,11 +274,9 @@ export function createContentService(app: ValaxyNode, settings: ContentServiceOp
       const bodyStart = diagnostics.length
       const tokens = parser.parse(body, {})
       const seen = new Set<string>()
-      let components: ReturnType<typeof scanSiteComponents> | undefined
-      const registry = () => components ??= scanSiteComponents(app.options)
       if (settings.checkVue && !settings.publicOnly) {
         const { checkVueComponents } = await import('./vue')
-        for (const diagnostic of await checkVueComponents(raw.slice(0, raw.length - content.length) + body, body, contentLine, userRoot, registry))
+        for (const diagnostic of await checkVueComponents(raw.slice(0, raw.length - content.length) + body, body, contentLine, userRoot, registry, getChecker))
           diagnostics.push(diagnostic)
       }
       for (const token of tokens) {
@@ -358,10 +367,37 @@ export function createContentService(app: ValaxyNode, settings: ContentServiceOp
       if (fix)
         report.fixed = await applyContentFixes(realFile, raw, report.diagnostics)
       return report
-    })
+    }
+    return { checkOne, registry }
+  }
+
+  async function checkPage(path: string, { fix = false } = {}): Promise<ContentCheckResult> {
+    if (fix && (!settings.checkVue || settings.publicOnly))
+      throw new Error('Fixes require a local Vue check.')
+    const checked = await serialized(() => createPageChecker().checkOne(path, fix))
     if (checked.fixed)
       return { ...await checkPage(path), fixed: checked.fixed }
     return fix ? { ...checked, fixed: 0 } : checked
+  }
+
+  async function inspectAffected(input: string, { check = false } = {}): Promise<AffectedResult> {
+    if (settings.publicOnly)
+      throw new Error('Affected page discovery requires local access.')
+    return serialized(async () => {
+      const { findAffectedPages } = await import('./affected')
+      const { registry, checkOne } = createPageChecker()
+      const found = await findAffectedPages(app.options, input, registry)
+      const result: AffectedResult = { ...found, ok: !found.skipped.length }
+      if (check) {
+        for (const entry of result.pages) {
+          const { ok, diagnostics, totalDiagnostics } = await checkOne(entry.path)
+          Object.assign(entry, { ok, diagnostics, totalDiagnostics })
+          if (!ok)
+            result.ok = false
+        }
+      }
+      return result
+    })
   }
 
   async function dispose() {
@@ -371,5 +407,5 @@ export function createContentService(app: ValaxyNode, settings: ContentServiceOp
     release = undefined
   }
 
-  return { inspectPage, checkPage, dispose }
+  return { inspectPage, checkPage, inspectAffected, dispose }
 }

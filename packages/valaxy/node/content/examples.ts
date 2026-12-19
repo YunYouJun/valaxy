@@ -1,11 +1,7 @@
 import type { ComponentsPluginAPI } from '../plugins/components'
 import type { ResolvedValaxyOptions } from '../types'
-import { lstat } from 'node:fs/promises'
-import { resolve } from 'pathe'
-import { glob } from 'tinyglobby'
-import { isUnpublishedPage, mergePageExcludes } from '../../shared/page-policy'
 import { pascalCase } from '../plugins/components/utils'
-import { parseMatter, readPage } from './source'
+import { listArticlePaths, parseMatter, readPage } from './source'
 import { parseVueUsage } from './vue'
 
 interface ComponentExample {
@@ -22,20 +18,9 @@ const maxLength = 600
 // generated sources while looking up a component API.
 export async function findComponentExamples(options: ResolvedValaxyOptions, name: string, registry: ComponentsPluginAPI['getComponentNameMap']) {
   const { userRoot, config } = options
-  const { publishing, frontmatter } = config.siteConfig
-  const cwd = resolve(userRoot, 'pages')
+  const { frontmatter } = config.siteConfig
   const examples: ComponentExample[] = []
-  if (!(await lstat(cwd).catch(() => undefined))?.isDirectory())
-    return examples
-  const pages = await glob('**/*.md', {
-    cwd,
-    followSymbolicLinks: false,
-    ignore: ['**/node_modules/**', ...mergePageExcludes(publishing, config.router?.exclude)],
-  })
-  for (const page of pages.sort()) {
-    if (isUnpublishedPage(page, publishing))
-      continue
-    const path = `pages/${page}`
+  for (const path of await listArticlePaths(options)) {
     let article
     try {
       const { raw } = await readPage(userRoot, path)

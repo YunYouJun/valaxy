@@ -609,3 +609,90 @@ it('locates errors in ranged fragments, tracks missing dependencies and only fix
     await restricted.dispose()
   }
 }, 20000)
+
+describe('affected articles', () => {
+  it('traces shared, ranged and deleted includes, scans routes once and refreshes after edits', async () => {
+    const target = 'snippets/detail.md'
+    const direct = 'pages/intro.md'
+    const section = 'snippets/section.md'
+    const include = `<!-- @include: @/${target} -->`
+    await write(direct, `---\ntitle: Intro\n---\n${include}`)
+    await write(path, '<!-- @include: @/snippets/section.md{2,} -->')
+    await write(section, `${include}\n<!-- @include: ./detail.md -->\nEnd`)
+    await write('pages/excluded.md', '<!-- @include: @/snippets/section.md{3,3} -->')
+    await write('pages/_private.md', include)
+    await write('pages/examples.md', `\`${include}\`\n\n\`\`\`md\n${include}\n\`\`\``)
+    const hook = vi.fn()
+    app.hook('vue-router:beforeWriteFiles', hook)
+    const service = createContentService(app)
+    try {
+      const found = await service.inspectAffected(target)
+      expect(found.pages).toEqual([
+        { path: direct, references: [{ kind: 'include', file: direct, line: 4 }] },
+        { path, references: [{ kind: 'include', file: section, line: 2 }] },
+      ])
+      expect(hook).not.toHaveBeenCalled()
+      const failed = await service.inspectAffected(target, { check: true })
+      expect(failed.ok).toBe(false)
+      expect(hook).toHaveBeenCalledTimes(1)
+      expect(failed.pages.map(page => page.diagnostics?.find(d => d.severity === 'error')?.code)).toEqual(['include-missing', 'include-missing'])
+      await write(target, 'Restored')
+      await write(path, 'No longer included.')
+      expect(await service.inspectAffected(target, { check: true })).toMatchObject({ ok: true, pages: [{ path: direct, ok: true }] })
+      expect(await service.inspectAffected(direct)).toMatchObject({ pages: [{ path: direct, references: [{ kind: 'entry' }] }] })
+      expect(await service.inspectAffected('snippets/unused.md')).toEqual({ affected: 'snippets/unused.md', pages: [], ok: true, skipped: [] })
+    }
+    finally {
+      await service.dispose()
+    }
+  })
+
+  it('matches registered components in tags and nested demos without matching shadowed names', async () => {
+    await symlink(join(__dirname, '../node_modules'), join(root, 'node_modules'), 'junction')
+    const component = 'components/ActionButton.vue'
+    await write(component, '<script setup lang="ts">defineProps<{ count: number }>()</script>')
+    await write('pages/posts/button.md', '---\ndescription: Button\n---\n<action-button count="1" />')
+    await write('pages/local.md', '<script setup>import ActionButton from "./Other.vue"</script>\n\n<ActionButton />')
+    await write('pages/example.md', '```vue\n<ActionButton />\n```')
+    await write('snippets/demo.md', 'Skip\n\n```demo\nActionButton\n```')
+    await write(path, '---\ndescription: Demo\n---\n<!-- @include: @/snippets/demo.md{3,} -->')
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    const before = process.exitCode
+    try {
+      const cli = await createCli(['check', root, '--affected', component, '--vue', '--json'])
+      await cli.exitProcess(false).parseAsync()
+      const result = JSON.parse(log.mock.calls.flat().join('\n'))
+      expect(process.exitCode).toBe(1)
+      expect(result).toMatchObject({
+        affected: component,
+        skipped: [],
+        ok: false,
+        pages: [
+          { path: 'pages/posts/button.md', references: [{ kind: 'tag', file: 'pages/posts/button.md', line: 4 }], diagnostics: [{ code: 'vue-prop-type' }] },
+          { path, references: [{ kind: 'demo', file: 'snippets/demo.md', line: 3 }], diagnostics: [{ code: 'vue-missing-prop', file: 'snippets/demo.md', line: 3 }] },
+        ],
+      })
+      expect(await readFile(join(root, 'pages/posts/button.md'), 'utf8')).toBe('---\ndescription: Button\n---\n<action-button count="1" />')
+    }
+    finally {
+      log.mockRestore()
+      process.exitCode = before
+    }
+  }, 20000)
+
+  it('refuses public access and reports incomplete scans', async () => {
+    const service = createContentService(app)
+    const restricted = createContentService(app, { publicOnly: true })
+    try {
+      await expect(restricted.inspectAffected('fragment.md')).rejects.toThrow('local access')
+      await expect(service.inspectAffected(join(root, 'outside.md'))).rejects.toThrow('site-relative')
+      await expect(service.inspectAffected('components/Missing.vue')).rejects.toThrow('registered component')
+      await write(path, '---\nbad: [\n---\n<!-- @include: @/fragment.md -->')
+      expect(await service.inspectAffected('fragment.md')).toMatchObject({ ok: false, skipped: [path] })
+    }
+    finally {
+      await service.dispose()
+      await restricted.dispose()
+    }
+  })
+})

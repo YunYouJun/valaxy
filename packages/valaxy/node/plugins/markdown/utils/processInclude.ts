@@ -41,7 +41,7 @@ function identity(file: string) {
 }
 
 /** Expand relative to each declaring file. Origins refer to physical source lines, before slicing. */
-export function resolveMarkdownIncludes(root: string, source: string, file: string, offset = 0) {
+export function resolveMarkdownIncludes(root: string, source: string, file: string, offset = 0, onInclude?: (target: string, origin: Origin) => void) {
   const dependencies = new Set<string>()
   const errors: IncludeError[] = []
   const origins: Origin[] = []
@@ -77,6 +77,7 @@ export function resolveMarkdownIncludes(root: string, source: string, file: stri
         const target = request.startsWith('@')
           ? join(root, request.slice(1))
           : join(dirname(current), request)
+        onInclude?.(target, origin)
         if (++count > 1024 || stack.size >= 32)
           return fail('include-limit', 'Too many nested or repeated includes.', 'Reduce nesting or split this article.')
         if (stack.has(identity(target)))

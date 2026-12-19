@@ -1,6 +1,9 @@
-import { readFile, realpath, stat } from 'node:fs/promises'
+import type { ResolvedValaxyOptions } from '../types'
+import { lstat, readFile, realpath, stat } from 'node:fs/promises'
 import matter from '@11ty/gray-matter'
 import { isAbsolute, relative, resolve } from 'pathe'
+import { glob } from 'tinyglobby'
+import { isUnpublishedPage, mergePageExcludes } from '../../shared/page-policy'
 import { matterOptions } from '../plugins/markdown/transform/matter'
 
 const safeMatterOptions = {
@@ -32,4 +35,18 @@ export async function readPage(userRoot: string, path: string) {
   if (!info.isFile() || info.size > 1024 * 1024)
     throw new Error('Only Markdown files up to 1 MiB are supported.')
   return { file, realFile, raw: await readFile(realFile, 'utf8') }
+}
+
+/** Local Markdown entries, excluding generated files and symlinked directories. */
+export async function listArticlePaths({ userRoot, config }: ResolvedValaxyOptions) {
+  const cwd = resolve(userRoot, 'pages')
+  if (!(await lstat(cwd).catch(() => undefined))?.isDirectory())
+    return []
+  const { publishing } = config.siteConfig
+  const pages = await glob('**/*.md', {
+    cwd,
+    followSymbolicLinks: false,
+    ignore: ['**/node_modules/**', ...mergePageExcludes(publishing, config.router?.exclude)],
+  })
+  return pages.sort().filter(page => !isUnpublishedPage(page, publishing)).map(page => `pages/${page}`)
 }

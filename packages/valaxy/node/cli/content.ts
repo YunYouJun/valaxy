@@ -23,7 +23,10 @@ export function registerContentCommands(cli: Argv) {
       (args) => {
         const article = 'pages/posts/hello-valaxy.md'
         const builder = commonOptions(args)
-          .option('file', { type: 'string', demandOption: command === 'check', describe: `Site-relative Markdown path, e.g. ${article}` })
+          .option('file', { type: 'string', requiresArg: true, describe: `Site-relative Markdown path, e.g. ${article}` })
+          .option('affected', { type: 'string', requiresArg: true, describe: 'Find articles affected by a site-relative fragment or Vue component path' })
+          .conflicts('affected', 'file')
+          .example(`$0 ${command} --affected snippets/intro.md --json`, 'Find articles using this fragment, including nested references')
           .option('json', { type: 'boolean', default: false, describe: 'Output structured JSON' })
           .strict()
         if (command === 'inspect') {
@@ -31,9 +34,10 @@ export function registerContentCommands(cli: Argv) {
             .option('component', { type: 'string', requiresArg: true, describe: 'Inspect props, events and slots by registered Vue component name' })
             .option('examples', { type: 'boolean', describe: 'Include up to five distinct uses from local Markdown pages' })
             .check(args => !args.examples || !!args.component || '--examples requires --component <name>')
+            .conflicts('affected', ['component', 'components'])
             .conflicts('components', ['file', 'component'])
             .conflicts('component', 'file')
-            .check(args => !!args.file || !!args.components || !!args.component || 'Specify --file, --components or --component <name>')
+            .check(args => !!args.file || !!args.affected || !!args.components || !!args.component || 'Specify --file, --affected, --components or --component <name>')
             .example('$0 inspect --components --json', 'List auto-import names and paths without running the dev server')
             .example('$0 inspect --component ValaxyCover --json', 'Inspect a single Vue component')
             .example('$0 inspect --component ValaxyCover --examples --json', 'Include Markdown tags and demo fences')
@@ -41,13 +45,15 @@ export function registerContentCommands(cli: Argv) {
         else {
           builder.option('vue', { type: 'boolean', describe: 'Check Vue component names and props in Markdown' })
             .option('fix', { type: 'boolean', describe: 'Apply verified Vue literal bindings and recheck the article' })
+            .conflicts('affected', 'fix')
+            .check(args => !!args.file || !!args.affected || 'Specify --file or --affected.')
             .check(args => !args.fix || args.vue === true || '--fix requires --vue')
             .example(`$0 check --vue --file ${article} --json`, 'Include static Vue diagnostics')
         }
         builder.example(`$0 ${command} --file ${article} --json`, command === 'check' ? 'Report page diagnostics with repair hints' : 'Show the resolved routes and public metadata')
         return builder
       },
-      async ({ root, file, json, components, component, examples, vue, fix }) => {
+      async ({ root, file, affected, json, components, component, examples, vue, fix }) => {
         const logLevel = consola.level
         const loggerLevel = logger.level
         let service: ReturnType<typeof createContentService> | undefined
@@ -76,11 +82,9 @@ export function registerContentCommands(cli: Argv) {
             console.log(json ? JSON.stringify(entries, null, 2) : entries.map(entry => `${entry.name}\t${entry.from}`).join('\n'))
             return
           }
-          if (!file)
-            throw new Error('Specify a Markdown file with --file.')
           setTimezone(options.config.siteConfig.timezone)
           const app = createValaxyNode(options)
-          if (options.config.loaders?.length) {
+          if (options.config.loaders?.length && (!affected || command === 'check')) {
             const { loadAllContent } = await import('../modules/content')
             await app.hooks.callHook('content:before-load')
             await loadAllContent(options.config.loaders, { node: app, cacheDir: resolve(options.tempDir, 'content'), mode: 'dev' })
@@ -92,6 +96,31 @@ export function registerContentCommands(cli: Argv) {
             base: vite.base,
             publicDir: vite.publicDir === false ? false : resolve(options.userRoot, vite.publicDir || 'public'),
           })
+          if (affected) {
+            if (typeof affected !== 'string')
+              throw new Error('Specify one path with --affected.')
+            const result = await service.inspectAffected(affected, { check: command === 'check' })
+            if (!result.ok)
+              process.exitCode = 1
+            if (json) {
+              console.log(JSON.stringify(result, null, 2))
+            }
+            else {
+              console.log(`${result.affected}: ${result.pages.length} affected articles`)
+              for (const page of result.pages) {
+                console.log(page.path)
+                for (const ref of page.references)
+                  console.log(`  ${ref.kind} ${ref.file}:${ref.line}`)
+                for (const diagnostic of page.diagnostics ?? [])
+                  console.log(`  ${diagnostic.severity} ${diagnostic.code} ${diagnostic.file ?? page.path}:${diagnostic.line ?? 1} ${diagnostic.message}\n    ${diagnostic.hint}`)
+              }
+              for (const path of result.skipped)
+                console.log(`Skipped: ${path}`)
+            }
+            return
+          }
+          if (!file)
+            throw new Error('Specify a Markdown file with --file.')
           const result = command === 'inspect' ? await service.inspectPage(file) : await service.checkPage(file, { fix: fix === true })
           if ('ok' in result && !result.ok)
             process.exitCode = 1
@@ -110,7 +139,7 @@ export function registerContentCommands(cli: Argv) {
           process.exitCode = 1
           const message = error instanceof Error ? error.message : 'Content inspection failed'
           if (json)
-            console.log(JSON.stringify({ path: file, component, ok: false, error: message }))
+            console.log(JSON.stringify({ path: file, affected, component, ok: false, error: message }))
           else
             console.error(message)
         }

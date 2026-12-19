@@ -193,7 +193,7 @@ export async function parseVueUsage(content: string, registry: Registry) {
   return { nodes, local, unmapped, demos, originals }
 }
 
-export async function checkVueComponents(raw: string, content: string, offset: number, root: string, registry: Registry) {
+export async function checkVueComponents(raw: string, content: string, offset: number, root: string, registry: Registry, getChecker = createComponentChecker) {
   const diagnostics: ContentDiagnostic[] = []
   const { nodes, local, unmapped } = await parseVueUsage(content, registry)
   if (!nodes.length)
@@ -231,7 +231,7 @@ export async function checkVueComponents(raw: string, content: string, offset: n
   if (!files.size)
     return diagnostics
 
-  const checker = await createComponentChecker(root, [...files.keys()])
+  const checker = await getChecker(root, [...files.keys()])
   for (const [file, uses] of files) {
     try {
       const meta = checker.getComponentMeta(file)
