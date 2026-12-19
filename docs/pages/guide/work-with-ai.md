@@ -149,6 +149,8 @@ For [split articles](/guide/markdown-includes#check), read `dependencies` with l
 
 Before committing, run [`pnpm exec valaxy check --changed --vue --json`](/guide/commands#changed). Check `ok` and `skipped`, then read diagnostics by `pages[].path`. For `vue-unknown-event` or `vue-unknown-slot`, look up the API by `component` and compare `event` or `slot`. Check forwarding before renaming.
 
+Run `pnpm exec valaxy check --changed --fix-dry-run --json` to review each article’s `fixPlan.edits` and `manualDiagnostics`. Apply approved fixes per entry and rerun the check. With a trusted local site running, add [`--runtime http://localhost:4859`](/guide/markdown-vue#runtime) to verify mounting. Treat console `source` as a browser script location. Use Markdown coordinates for edits.
+
 For [component examples](/guide/custom/components#component-examples), use each entry’s `path` and `line` to check bindings and slots in context. If `examples` is empty, build a minimal example from `props`, `events` and `slots`, then run `check --vue`.
 
 For [Vue type diagnostics](/guide/markdown-vue#fix-props), read `component`, `prop`, `expected` and the typed JSON value in `actual`. When a file starts with `<Counter count="3" />` and the prop requires a number, the diagnostic includes this `fix` object.

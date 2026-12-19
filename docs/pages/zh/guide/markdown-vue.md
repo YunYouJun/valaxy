@@ -88,10 +88,43 @@ pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json
 假设 `UserCard` 声明了 `userId: number` 和 `active?: boolean`。`<UserCard user-id="3" active="false" />` 传入两个字符串。先预览诊断，再按需写入。
 
 ```sh
-pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json
+pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json --fix-dry-run
 pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json --fix
 ```
 
 修复后得到 `<UserCard :user-id="3" :active="false" />`。只有在原文位置明确、添加 `:` 后值符合声明类型时才会生成修复。像 `"003"` 这样带前导零的编号、无效枚举值和缺失的必填属性留给作者处理。若允许字符串，如 `number | string`，原值会保留。
 
-[AI 辅助写作](/zh/guide/work-with-ai#content-cli) 介绍了如何让工具读取诊断。检查不会执行示例，修改后还需在浏览器中验证交互。
+`--fix-dry-run` 自动启用 Vue 静态检查。它和 `--fix` 共用编辑校验逻辑，预览不会写入文件，退出码仍反映原文的问题。每篇成功分析的文章都有 `fixPlan`。
+
+- `path` 是入口文件。`edits` 按原文位置升序排列，包含诊断码、组件、属性、行列、原文和替换文本。`start` 和 `end` 是包含 Frontmatter 的原文件 UTF-16 偏移量，左闭右开。
+- `manualDiagnostics` 是没有自动编辑方案的诊断数，包括共享片段的问题。诊断列表最多显示 100 条，编辑计划覆盖全部可修复项。
+- 用 `--changed` 或 `--affected` 批量预览时，读取 `pages[].fixPlan`。确认后用 `--file` 逐篇执行 `--vue --fix`，命令会基于当前文件重新计算并复查。
+
+## 浏览器运行时诊断 {#runtime}
+
+在可信的本地站点中安装可选的 Playwright 和 Chromium。已安装 `@playwright/test` 的项目可跳过第一条命令。
+
+```sh
+pnpm add -D playwright
+pnpm exec playwright install chromium
+pnpm exec valaxy dev
+```
+
+在另一终端执行检查，端口以开发服务器实际输出为准。传入本地服务的源地址，路径和部署前缀由 Valaxy 根据文章路由补全。
+
+```sh
+pnpm exec valaxy check --file pages/posts/hello-valaxy.md --runtime http://localhost:4859 --json
+pnpm exec valaxy check --changed --fix-dry-run --runtime http://localhost:4859 --json
+```
+
+`runtimeUrls` 记录检查的地址。每条路由使用独立的 Chromium 上下文，等待 Vue 挂载和随后两帧。控制台诊断有时包含浏览器脚本位置 `source`，与 Markdown 的 `file`、`line` 分开。检查执行站点代码，分享输出前请检查控制台消息中的私有信息。
+
+| 诊断码 | 含义 |
+| --- | --- |
+| `runtime-exception` | 页面抛出未捕获的异常。 |
+| `runtime-console` | 控制台报错，包括加载资源失败。 |
+| `runtime-vue-warning` | Vue 或水合警告，仅警告不会导致失败。 |
+| `runtime-http` | 页面文档返回异常 HTTP 状态。 |
+| `runtime-navigation` | 导航或挂载失败，或跳转到了其他路径。 |
+
+默认检查不启动浏览器。`--runtime` 不能与 `--fix` 同用。初次挂载检查不会点击按钮、等待所有异步请求或滚动到懒加载区域，仍需单独测试这些交互。

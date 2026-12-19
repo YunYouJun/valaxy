@@ -103,6 +103,8 @@ pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json
 - `inspect --file` reports resolved routes, preview paths, public metadata and the paths of [direct and nested includes](/guide/markdown-includes#check) in `dependencies`.
 - `inspect --affected <path>` [finds articles using a fragment or Vue component](/guide/markdown-includes#affected). Use `check --affected <path> --vue` to check them together. Paths are site-relative.
 - `check --file` checks metadata, routes, layouts, local links, images and [demo references](/guide/markdown-vue#check). Errors set exit code 1. Warnings alone leave it at 0. Add `--vue` to check auto-imported component names, required props and undeclared attributes locally. This also checks static values and simple bound literals.
+- `check --fix-dry-run` enables Vue checks and [previews a structured edit plan](/guide/markdown-vue#fix-props).
+- `check --runtime http://localhost:4859` uses optional Playwright to [check mounting and the browser console](/guide/markdown-vue#runtime). Both options work with `--file`, `--affected` or `--changed` and conflict with `--fix`.
 - `check --vue --fix --file pages/posts/hello-valaxy.md --json` applies verified numeric and Boolean bindings and checks the file again. Omit `--fix` to [preview the edits](/guide/markdown-vue#fix-props).
 
 Paths passed to `--file` are relative to the site root. For example, from the parent folder run `valaxy check ./blog --file pages/posts/hello-valaxy.md`. Omit `--json` for readable diagnostics. See [Work with AI](/guide/work-with-ai#content-cli) for handling results.

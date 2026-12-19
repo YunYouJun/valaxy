@@ -88,10 +88,43 @@ Checks cover static `v-on`, `v-slot` and their shorthands, including explicit sl
 Suppose `UserCard` declares `userId: number` and `active?: boolean`. Writing `<UserCard user-id="3" active="false" />` passes two strings. Preview the diagnostics first, then apply the edits if appropriate.
 
 ```sh
-pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json
+pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json --fix-dry-run
 pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json --fix
 ```
 
 The result is `<UserCard :user-id="3" :active="false" />`. Valaxy proposes a fix only when it can locate the attribute and adding `:` produces a compatible value. Review leading zeros such as `"003"`, invalid enum values and missing props yourself. When the prop accepts strings, as in `number | string`, Valaxy preserves the original value.
 
-See [Working with AI](/guide/work-with-ai#content-cli) for machine-readable diagnostics. Checks don't execute the demo, so verify the interaction in a browser.
+`--fix-dry-run` enables Vue analysis and validates the same edits as `--fix`. The preview leaves files unchanged and reports the exit status of the original article. Each successfully analyzed article includes a `fixPlan`.
+
+- `path` identifies the entry file. Each item in `edits` includes the diagnostic code, component, prop, line, column, original and replacement. Edits are sorted by ascending `start`. The half-open range `[start, end)` uses UTF-16 offsets in the original file including frontmatter.
+- `manualDiagnostics` counts diagnostics without automatic edits, including issues in shared fragments. The diagnostic list is capped at 100, while the plan covers all fixable items.
+- With `--changed` or `--affected`, review `pages[].fixPlan`. Apply `--vue --fix` to one `--file` at a time. Valaxy recalculates edits from the current file and rechecks it.
+
+## Browser runtime diagnostics {#runtime}
+
+Install optional Playwright and Chromium in a trusted local site. Skip the first command if you already use `@playwright/test`.
+
+```sh
+pnpm add -D playwright
+pnpm exec playwright install chromium
+pnpm exec valaxy dev
+```
+
+In another terminal, use the port printed by the dev server. Pass just the local origin. Valaxy adds the article route and deployment base.
+
+```sh
+pnpm exec valaxy check --file pages/posts/hello-valaxy.md --runtime http://localhost:4859 --json
+pnpm exec valaxy check --changed --fix-dry-run --runtime http://localhost:4859 --json
+```
+
+`runtimeUrls` lists the checked URLs. Each route gets an isolated Chromium context. Valaxy waits for Vue to mount and for two animation frames. Console diagnostics may include a browser script location in `source`, separate from Markdown `file` and `line`. The check executes site code. Review console messages for private data before sharing output.
+
+| Code | Meaning |
+| --- | --- |
+| `runtime-exception` | Uncaught page exception. |
+| `runtime-console` | Console error, including resource load failures. |
+| `runtime-vue-warning` | Vue or hydration warning. Warnings alone do not fail the check. |
+| `runtime-http` | Unsuccessful HTTP response for the document. |
+| `runtime-navigation` | Navigation or mount failure, or redirect away from the article. |
+
+Default checks do not launch a browser. Run `--runtime` separately from `--fix`. Test interactions separately. This initial mount check does not click controls, wait for all asynchronous work or scroll to lazy content.

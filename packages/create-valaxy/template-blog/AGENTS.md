@@ -31,6 +31,8 @@ Keep the entry and frontmatter in `pages/`. Use `<!-- @include: @/snippets/intro
 
 Before committing, run `pnpm exec valaxy check --changed --vue --json` from the site root. Use `--base <commit>` for committed changes. Review `fallback`, `skipped` and `pages[].diagnostics`. For `vue-unknown-event` or `vue-unknown-slot`, compare `event` or `slot` with `inspect --component <name> --json` and check forwarding before editing.
 
+Review all proposed edits with `pnpm exec valaxy check --changed --fix-dry-run --json`. Read each page’s `fixPlan.edits` and `manualDiagnostics`. Apply reviewed changes one entry at a time with `--file <path> --vue --fix`. For a trusted running local site with Playwright and Chromium installed, rerun checks with `--runtime http://localhost:4859` using the actual origin. Review `runtimeUrls` and browser diagnostics. Test clicks and lazy content separately.
+
 ## Vue in posts
 
 1. Run `pnpm exec valaxy inspect --components --json` at the site root. Choose a file-based auto-import by `name`. Inspect its props, events, slots and article examples with `pnpm exec valaxy inspect --component HelloValaxyCover --examples --json`, substituting the registered name. Check `from` for runtime behavior.

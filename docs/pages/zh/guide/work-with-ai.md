@@ -153,6 +153,8 @@ pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json
 
 提交前运行 [`pnpm exec valaxy check --changed --vue --json`](/zh/guide/commands#changed)。先确认 `ok` 和 `skipped`，再按 `pages[].path` 逐篇读取诊断。遇到 `vue-unknown-event` 或 `vue-unknown-slot`，用 `component` 查询组件 API，核对 `event` 或 `slot`。检查透传逻辑后再改名。
 
+批量审查时运行 `pnpm exec valaxy check --changed --fix-dry-run --json`。读取每篇文章的 `fixPlan.edits` 和 `manualDiagnostics`，按入口逐篇修复后再跑一次。若已启动可信的本地站点，加上 [`--runtime http://localhost:4859`](/zh/guide/markdown-vue#runtime) 检查真实挂载。控制台里的 `source` 是浏览器脚本位置，不能直接当作 Markdown 编辑坐标。
+
 查看[组件示例](/zh/guide/custom/components#component-examples)时，用 `examples[].path` 和 `line` 回到原文，确认绑定变量和插槽的来源。若数组为空，依据 `props`、`events` 和 `slots` 编写最小用例，再用 `check --vue` 验证。
 
 处理 [Vue 类型诊断](/zh/guide/markdown-vue#fix-props) 时，读取 `component`、`prop`、`expected` 和保留 JSON 类型的 `actual`。例如 Markdown 文件以 `<Counter count="3" />` 开头时，若 `count` 要求数字，诊断中的 `fix` 如下。
