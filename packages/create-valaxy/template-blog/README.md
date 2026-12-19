@@ -46,6 +46,8 @@ pnpm exec valaxy inspect --component HelloValaxyCover --json
 pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json
 ```
 
+Review `vue-prop-type` diagnostics and their suggested edits. Add `--fix` to the check command to apply numeric and Boolean bindings and recheck the article.
+
 See [Vue in Markdown](https://valaxy.site/guide/markdown-vue) ([中文](https://valaxy.site/zh/guide/markdown-vue)) for a smaller counter example.
 
 ### Config

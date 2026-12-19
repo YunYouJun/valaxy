@@ -95,7 +95,7 @@ Use `<DemoCounter />` for ordinary embedding. When the author wants to publish t
 DemoCounter
 ```
 
-Run `pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json` with the actual post path if supported. Fix `demo-invalid` by removing tags, paths and props. For `demo-missing`, verify spelling, file type and auto-import exclusions. Recheck the article and test the interactive preview, reset and source display in a browser.
+Run `pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json` with the actual post path if supported. For `vue-prop-type`, compare `actual` with `expected`. Review each `fix` before adding `--fix` to apply literal bindings. Check the remaining diagnostics. Fix `demo-invalid` by removing tags, paths and props. For `demo-missing`, verify spelling, file type and auto-import exclusions. Recheck the article and test the interactive preview, reset and source display in a browser.
 
 ## Monorepo Development
 

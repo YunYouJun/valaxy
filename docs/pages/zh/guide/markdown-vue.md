@@ -71,9 +71,21 @@ pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json
 | --- | --- |
 | `vue-unknown-component` | 未找到 PascalCase 组件。核对拼写建议、全局注册和自定义 resolver。 |
 | `vue-missing-prop` | 缺少必填属性。根据提示传值，或给示例增加包装组件。 |
+| `vue-prop-type` | 字面量与声明类型不符。检查 `expected`、`actual` 和可选的 `fix`。 |
 | `vue-unknown-prop` | 未声明该属性。检查拼写，并确认是否有意透传给根元素。 |
 | `vue-metadata-unavailable` | 无法解析组件类型。检查组件导入和站点的 `tsconfig.json`。 |
 
-以上仅缺少必填属性会导致检查失败。对象形式的 `v-bind` 和动态参数可能提供必填属性，因此会跳过该标签的缺失检查。普通代码块和行内代码不参与检查。此选项不检查表达式的值类型，也不会执行组件。
+缺少必填属性或字面量类型不匹配会导致检查失败。检查支持字符串、数字、布尔值、`null` 以及简单的联合类型，如 `'small' | 'large'`。普通代码块、行内代码、变量和函数调用会跳过。使用对象形式的 `v-bind` 或动态参数时，该标签会跳过必填属性和类型检查。
+
+## 预览并修复属性绑定 {#fix-props}
+
+假设 `UserCard` 声明了 `userId: number` 和 `active?: boolean`。`<UserCard user-id="3" active="false" />` 传入两个字符串。先预览诊断，再按需写入。
+
+```sh
+pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json
+pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json --fix
+```
+
+修复后得到 `<UserCard :user-id="3" :active="false" />`。只有在原文位置明确、添加 `:` 后值符合声明类型时才会生成修复。像 `"003"` 这样带前导零的编号、无效枚举值和缺失的必填属性留给作者处理。若允许字符串，如 `number | string`，原值会保留。
 
 [AI 辅助写作](/zh/guide/work-with-ai#content-cli) 介绍了如何让工具读取诊断。检查不会执行示例，修改后还需在浏览器中验证交互。

@@ -145,6 +145,14 @@ Try this task with an assistant that has access to your project.
 
 You can pass a site directory, for example `valaxy check ./blog --file pages/posts/hello-valaxy.md`. `--file` is always relative to the site root. Omit `--json` for readable diagnostics. Errors or command failures set exit code 1; warnings alone leave exit code 0. The local CLI can inspect the author's own drafts, hidden and protected pages, while still excluding passwords and raw frontmatter from its output.
 
+For [Vue type diagnostics](/guide/markdown-vue#fix-props), read `component`, `prop`, `expected` and the typed JSON value in `actual`. When a file starts with `<Counter count="3" />` and the prop requires a number, the diagnostic includes this `fix` object.
+
+```json
+{"start":9,"end":18,"original":"count=\"3\"","replacement":":count=\"3\""}
+```
+
+`line` and optional `column` start at 1. The zero-based UTF-16 range `[start, end)` includes frontmatter in its offsets. Verify `source.slice(start, end) === original`. Use `--vue --fix` locally or call `content.checkPage(path, { fix: true })` to apply edits from the report (up to 100 diagnostics) and recheck. Read `fixed` for the edit count. The final diagnostics, `ok` and exit status reflect the recheck. Review hints for issues without a `fix`. MCP stays read-only.
+
 Node integrations use the same service and release resources when finished:
 
 ```ts

@@ -71,9 +71,21 @@ Add `--vue` to check direct component tags and demo entries locally. If `UserCar
 | --- | --- |
 | `vue-unknown-component` | Check the suggested spelling of the PascalCase tag, global registration and custom resolvers. |
 | `vue-missing-prop` | Supply the required prop directly or inside a demo wrapper. |
+| `vue-prop-type` | Compare the literal in `actual` with the declared type in `expected`. Review `fix` when present. |
 | `vue-unknown-prop` | Check the spelling or confirm the attribute should fall through to the root element. |
 | `vue-metadata-unavailable` | Check component imports and the site's `tsconfig.json`. |
 
-Of these four diagnostics, only missing required props fail the check. Object bindings and dynamic arguments can supply props, so the check skips missing props on those tags. It ignores regular fences and inline code. It does not check expression types or execute components.
+Missing required props and incompatible literals fail the check. It recognizes strings, numbers, booleans, `null` and simple unions such as `'small' | 'large'`. It skips ordinary code fences, inline code, variables and calls. Object bindings and dynamic arguments disable required prop and value checks on that tag.
+
+## Preview and fix prop bindings {#fix-props}
+
+Suppose `UserCard` declares `userId: number` and `active?: boolean`. Writing `<UserCard user-id="3" active="false" />` passes two strings. Preview the diagnostics first, then apply the edits if appropriate.
+
+```sh
+pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json
+pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json --fix
+```
+
+The result is `<UserCard :user-id="3" :active="false" />`. Valaxy proposes a fix only when it can locate the attribute and adding `:` produces a compatible value. Review leading zeros such as `"003"`, invalid enum values and missing props yourself. When the prop accepts strings, as in `number | string`, Valaxy preserves the original value.
 
 See [Working with AI](/guide/work-with-ai#content-cli) for machine-readable diagnostics. Checks don't execute the demo, so verify the interaction in a browser.
