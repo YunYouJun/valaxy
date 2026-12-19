@@ -15,12 +15,13 @@ function runtimeOrigin(input: string) {
 async function launch(root: string) {
   const require = createRequire(join(root, 'package.json'))
   let engine: typeof chromium
+  // The test runner pins its browser revision. A hoisted playwright may be unrelated.
   try {
-    engine = require('playwright').chromium
+    engine = require('@playwright/test').chromium
   }
   catch {
     try {
-      engine = require('@playwright/test').chromium
+      engine = require('playwright').chromium
     }
     catch {
       throw new Error('Install Playwright in the site with pnpm add -D playwright and run pnpm exec playwright install chromium.')

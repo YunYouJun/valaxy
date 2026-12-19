@@ -830,3 +830,11 @@ it('keeps local previews out of public checks and rejects non-local or ambiguous
   for (const runtime of ['https://example.org', 'http://localhost/blog/', 'http://localhost?query', 'http://user@localhost', 'file:///tmp'])
     expect(() => createContentService(app, { runtime })).toThrow('local server origin')
 })
+
+it('prefers the test runner browser over a different hoisted Playwright version', async () => {
+  const { createRuntimeChecker } = await import('../packages/valaxy/node/content/runtime')
+  await write('node_modules/playwright/index.js', 'exports.chromium = { launch() { throw new Error("hoisted") } }')
+  await write('node_modules/@playwright/test/index.js', 'exports.chromium = { launch() { throw new Error("runner") } }')
+  const checker = createRuntimeChecker(root, 'http://localhost:4859')
+  await expect(checker.check('/')).rejects.toThrow('runner')
+})
