@@ -148,7 +148,7 @@ You can pass a site directory, for example `valaxy check ./blog --file pages/pos
 For [Vue type diagnostics](/guide/markdown-vue#fix-props), read `component`, `prop`, `expected` and the typed JSON value in `actual`. When a file starts with `<Counter count="3" />` and the prop requires a number, the diagnostic includes this `fix` object.
 
 ```json
-{"start":9,"end":18,"original":"count=\"3\"","replacement":":count=\"3\""}
+{ "start": 9, "end": 18, "original": "count=\"3\"", "replacement": ":count=\"3\"" }
 ```
 
 `line` and optional `column` start at 1. The zero-based UTF-16 range `[start, end)` includes frontmatter in its offsets. Verify `source.slice(start, end) === original`. Use `--vue --fix` locally or call `content.checkPage(path, { fix: true })` to apply edits from the report (up to 100 diagnostics) and recheck. Read `fixed` for the edit count. The final diagnostics, `ok` and exit status reflect the recheck. Review hints for issues without a `fix`. MCP stays read-only.

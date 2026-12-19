@@ -152,7 +152,7 @@ pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json
 处理 [Vue 类型诊断](/zh/guide/markdown-vue#fix-props) 时，读取 `component`、`prop`、`expected` 和保留 JSON 类型的 `actual`。例如 Markdown 文件以 `<Counter count="3" />` 开头时，若 `count` 要求数字，诊断中的 `fix` 如下。
 
 ```json
-{"start":9,"end":18,"original":"count=\"3\"","replacement":":count=\"3\""}
+{ "start": 9, "end": 18, "original": "count=\"3\"", "replacement": ":count=\"3\"" }
 ```
 
 `line` 和可选的 `column` 从 1 开始。`[start, end)` 从完整文件开头计数，包含 frontmatter，单位为 UTF-16 码元。先核对 `source.slice(start, end) === original`。本地 CLI 加 `--vue --fix` 或调用 `content.checkPage(path, { fix: true })` 可应用本次报告内的修复并复查。每次最多返回 100 条诊断。`fixed` 为已应用的修改数，`ok`、诊断和退出码反映复查结果。没有 `fix` 时按提示处理。MCP 保持只读。
