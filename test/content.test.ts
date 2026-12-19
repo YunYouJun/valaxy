@@ -405,3 +405,117 @@ import Local from './Local.vue'
     await service.dispose()
   }
 }, 20000)
+
+it('checks primitive prop literals and unions without evaluating expressions', async () => {
+  await symlink(join(__dirname, '../node_modules'), join(root, 'node_modules'), 'junction')
+  await write('components/InfoCard.vue', `<script setup lang="ts">
+type Size = 'small' | 'large'
+defineProps<{ size?: Size, count?: number, active?: boolean, label?: string, flexible?: string | number, level?: 1 | 2 }>()
+</script>`)
+  await write(path, `<InfoCard size="medium" :count="false" :label="3" :active="'false'" level="3" />
+
+<InfoCard size="large" :count="-1" active :label="'ok'" flexible="2" :level="2" />
+
+<InfoCard :count="counter" :label="getLabel()" :size="kind" v-model:active="enabled" />
+
+<InfoCard v-bind="attrs" count="1" />
+
+<InfoCard count="01" active="yes" :label="null" />
+
+Example \`<InfoCard count="4" />\` and <InfoCard count="4" />`)
+  const service = createContentService(app, { checkVue: true })
+  try {
+    const result = await service.checkPage(path, { fix: true })
+    expect(result.fixed).toBe(0)
+    expect(result.diagnostics.filter(d => d.code.startsWith('vue-')).map(d => [d.prop, d.actual, d.line])).toEqual([
+      ['size', 'medium', 1],
+      ['count', false, 1],
+      ['active', 'false', 1],
+      ['label', 3, 1],
+      ['level', '3', 1],
+      ['count', '01', 9],
+      ['active', 'yes', 9],
+      ['label', null, 9],
+      ['count', '4', 11],
+    ])
+    expect(result.ok).toBe(false)
+  }
+  finally {
+    await service.dispose()
+  }
+}, 20000)
+
+it('previews exact edits, applies them through the CLI and rechecks without touching examples', async () => {
+  await symlink(join(__dirname, '../node_modules'), join(root, 'node_modules'), 'junction')
+  await write('components/InfoCard.vue', `<script setup lang="ts">
+defineProps<{ itemCount: number, active?: boolean }>()
+</script>`)
+  const tag = '<InfoCard item-count="2" />'
+  const raw = ['---', 'title: Test', 'description: Example', '---', `示例 🌱 ${tag}`, '', '<InfoCard', '  item-count="3"', '  active=\'false\' />', '', `\`${tag}\``, '', '```vue', tag, '```', ''].join('\r\n')
+  await write(path, raw)
+  const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+  const before = process.exitCode
+  async function check(...args: string[]) {
+    log.mockClear()
+    process.exitCode = 0
+    const cli = await createCli(['check', root, '--file', path, '--vue', '--json', ...args])
+    await cli.exitProcess(false).parseAsync()
+    return JSON.parse(log.mock.calls.flat().join('\n'))
+  }
+  try {
+    const report = await check()
+    expect(process.exitCode).toBe(1)
+    expect(report.diagnostics[0]).toMatchObject({
+      code: 'vue-prop-type',
+      severity: 'error',
+      component: 'InfoCard',
+      prop: 'itemCount',
+      actual: '2',
+      expected: 'number',
+      line: 5,
+      column: 17,
+      fix: { original: 'item-count="2"', replacement: ':item-count="2"' },
+    })
+    expect(report.totalDiagnostics).toBe(3)
+    for (const { fix } of report.diagnostics)
+      expect(raw.slice(fix.start, fix.end)).toBe(fix.original)
+    expect(await readFile(join(root, path), 'utf8')).toBe(raw)
+    expect(await check('--fix')).toMatchObject({ ok: true, fixed: 3, diagnostics: [] })
+    expect(process.exitCode).toBe(0)
+    expect(await readFile(join(root, path), 'utf8')).toBe(raw.replace('item-count="2"', ':item-count="2"').replace('item-count="3"', ':item-count="3"').replace('active=\'false\'', ':active=\'false\''))
+    expect(await check('--fix')).toMatchObject({ ok: true, fixed: 0 })
+  }
+  finally {
+    log.mockRestore()
+    process.exitCode = before
+  }
+}, 30000)
+
+it('keeps public and non-Vue checks read-only', async () => {
+  for (const options of [{ publicOnly: true, checkVue: true }, { checkVue: false }]) {
+    const service = createContentService(app, options)
+    try {
+      await expect(service.checkPage(path, { fix: true })).rejects.toThrow('local Vue check')
+    }
+    finally {
+      await service.dispose()
+    }
+  }
+})
+
+it('rejects stale articles and overlapping edits without writing', async () => {
+  const { applyContentFixes } = await import('../packages/valaxy/node/content/fixes')
+  const file = join(root, path)
+  const raw = '<InfoCard count="2" />'
+  const diagnostic = {
+    code: 'vue-prop-type',
+    severity: 'error' as const,
+    message: '',
+    hint: '',
+    fix: { start: 10, end: 19, original: 'count="2"', replacement: ':count="2"' },
+  }
+  await write(path, `${raw} changed`)
+  await expect(applyContentFixes(file, raw, [diagnostic])).rejects.toThrow('changed')
+  await expect(applyContentFixes(file, raw, [diagnostic, diagnostic])).rejects.toThrow('overlapping')
+  expect(await readFile(file, 'utf8')).toBe(`${raw} changed`)
+})

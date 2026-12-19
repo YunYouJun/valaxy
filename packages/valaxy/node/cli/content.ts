@@ -37,12 +37,14 @@ export function registerContentCommands(cli: Argv) {
         }
         else {
           builder.option('vue', { type: 'boolean', describe: 'Check Vue component names and props in Markdown' })
+            .option('fix', { type: 'boolean', describe: 'Apply verified Vue literal bindings and recheck the article' })
+            .check(args => !args.fix || args.vue === true || '--fix requires --vue')
             .example(`$0 check --vue --file ${article} --json`, 'Include static Vue diagnostics')
         }
         builder.example(`$0 ${command} --file ${article} --json`, command === 'check' ? 'Report page diagnostics with repair hints' : 'Show the resolved routes and public metadata')
         return builder
       },
-      async ({ root, file, json, components, component, vue }) => {
+      async ({ root, file, json, components, component, vue, fix }) => {
         const logLevel = consola.level
         const loggerLevel = logger.level
         let service: ReturnType<typeof createContentService> | undefined
@@ -84,13 +86,15 @@ export function registerContentCommands(cli: Argv) {
             base: vite.base,
             publicDir: vite.publicDir === false ? false : resolve(options.userRoot, vite.publicDir || 'public'),
           })
-          const result = command === 'inspect' ? await service.inspectPage(file) : await service.checkPage(file)
+          const result = command === 'inspect' ? await service.inspectPage(file) : await service.checkPage(file, { fix: fix === true })
           if ('ok' in result && !result.ok)
             process.exitCode = 1
           if (json || !('diagnostics' in result)) {
             console.log(JSON.stringify(result, null, 2))
           }
           else {
+            if (result.fixed !== undefined)
+              console.log(`Applied ${result.fixed} fixes.`)
             console.log(`${result.path}: ${result.ok ? 'passed' : 'failed'} (${result.totalDiagnostics} diagnostics)`)
             for (const diagnostic of result.diagnostics)
               console.log(`  ${diagnostic.severity} ${diagnostic.code}${diagnostic.line ? `:${diagnostic.line}` : ''}: ${diagnostic.message}\n    ${diagnostic.hint}`)

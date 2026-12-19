@@ -4,6 +4,21 @@ export interface ContentDiagnostic {
   message: string
   hint: string
   line?: number
+  /** One-based UTF-16 column in the original Markdown. */
+  column?: number
+  component?: string
+  prop?: string
+  expected?: string
+  actual?: string | number | boolean | null
+  fix?: ContentEdit
+}
+
+export interface ContentEdit {
+  /** Half-open UTF-16 range in the original file, including frontmatter. */
+  start: number
+  end: number
+  original: string
+  replacement: string
 }
 
 export interface ContentPageInfo {
@@ -24,6 +39,8 @@ export interface ContentCheckResult {
   diagnostics: ContentDiagnostic[]
   /** At most 100 diagnostics are returned; this counts all detected diagnostics. */
   totalDiagnostics: number
+  /** Edits applied before the final check, when requested. */
+  fixed?: number
 }
 
 export interface ContentServiceOptions {

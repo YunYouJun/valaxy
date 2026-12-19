@@ -1,4 +1,5 @@
 import type { ElementNode, TemplateChildNode } from '@vue/compiler-dom'
+import type { TypeChecker } from 'typescript'
 import type { PropertyMeta } from 'vue-component-meta'
 import type { ComponentsPluginAPI } from '../plugins/components'
 import type { ContentDiagnostic } from './types'
@@ -10,6 +11,7 @@ import { createComponentChecker } from '../plugins/components/metadata'
 import { pascalCase } from '../plugins/components/utils'
 import { resolveDemo } from '../plugins/markdown/plugins/demo'
 import { createMarkdownEngine } from '../plugins/markdown/renderer'
+import { checkPropValue } from './vue-props'
 
 type Registry = ComponentsPluginAPI['getComponentNameMap']
 
@@ -19,7 +21,9 @@ markdown.use(componentPlugin as unknown as (md: typeof markdown) => void)
 // Keep Vue tags at their Markdown line numbers, excluding code fences, inline
 // code, escaped tags and prose. No project rendering hooks or scripts run here.
 function templateSource(content: string, registry: Registry) {
-  const lines = content.split('\n').fill('')
+  const originals = content.split('\n')
+  const lines = originals.map(() => '')
+  const unmapped = new Set<number>()
   for (const token of markdown.parse(content, {})) {
     if (!token.map)
       continue
@@ -35,8 +39,20 @@ function templateSource(content: string, registry: Registry) {
     const children = token.children ?? [token]
     for (const child of children) {
       if (child.type === 'html_block' || child.type === 'html_inline') {
-        for (const [offset, text] of child.content.split('\n').entries())
-          lines[line + offset] += text
+        for (const [offset, text] of child.content.split('\n').entries()) {
+          if (!text)
+            continue
+          // Preserve columns across prose and list markers. Identical text
+          // may also appear inside inline code, so never edit ambiguous lines.
+          const row = line + offset
+          const original = originals[row]
+          if (original === undefined)
+            continue
+          const index = original.indexOf(text)
+          if (index < lines[row].length || index !== original.lastIndexOf(text))
+            unmapped.add(row)
+          lines[row] = lines[row].padEnd(index) + text
+        }
       }
       if (child.type === 'softbreak' || child.type === 'hardbreak')
         line++
@@ -44,7 +60,7 @@ function templateSource(content: string, registry: Registry) {
         line += child.content.split('\n').length - 1
     }
   }
-  return lines.join('\n')
+  return { lines, unmapped }
 }
 
 async function localBindings(script: string) {
@@ -72,9 +88,25 @@ async function localBindings(script: string) {
   return names
 }
 
-function checkProps(node: ElementNode, name: string, props: PropertyMeta[], offset: number, diagnostics: ContentDiagnostic[]) {
-  const declared = new Set(props.map(prop => prop.name))
-  const supplied = new Set<string>()
+function sourcePosition(raw: string, content: string, unmapped: Set<number>) {
+  if (!raw.endsWith(content))
+    return () => undefined
+  const starts = [raw.length - content.length]
+  for (let i = 0; i < content.length; i++) {
+    if (content[i] === '\n')
+      starts.push(starts[0] + i + 1)
+  }
+  return (attr: ElementNode['props'][number]) => {
+    const { line, column } = attr.loc.start
+    const start = starts[line - 1] + column - 1
+    if (!unmapped.has(line - 1) && raw.startsWith(attr.loc.source, start))
+      return { column, start }
+  }
+}
+
+function checkProps(node: ElementNode, name: string, props: PropertyMeta[], offset: number, diagnostics: ContentDiagnostic[], checker: TypeChecker, locate: ReturnType<typeof sourcePosition>) {
+  const declared = new Map(props.map(prop => [prop.name, prop]))
+  const values = new Map<string, ElementNode['props'][number] | null>()
   let dynamic = false
   for (const attr of node.props) {
     let key = attr.name
@@ -93,11 +125,16 @@ function checkProps(node: ElementNode, name: string, props: PropertyMeta[], offs
       }
     }
     const prop = camelize(key)
-    supplied.add(prop)
-    if (declared.has(prop) || isReservedProp(prop) || isKnownHtmlAttr(key) || /^(?:data-|aria-|on[A-Z])/.test(key))
+    if (declared.has(prop)) {
+      values.set(prop, values.has(prop) ? null : attr)
+      continue
+    }
+    if (isReservedProp(prop) || isKnownHtmlAttr(key) || /^(?:data-|aria-|on[A-Z])/.test(key))
       continue
     diagnostics.push({
       code: 'vue-unknown-prop',
+      component: name,
+      prop,
       severity: 'warning',
       line: offset + attr.loc.start.line,
       message: `<${name}> does not declare "${key}" as a prop.`,
@@ -107,9 +144,20 @@ function checkProps(node: ElementNode, name: string, props: PropertyMeta[], offs
   if (dynamic)
     return
   for (const prop of props) {
-    if (!prop.global && prop.required && !supplied.has(prop.name)) {
+    if (prop.global)
+      continue
+    const attr = values.get(prop.name)
+    if (attr) {
+      const diagnostic = checkPropValue(checker, name, prop, attr, offset + attr.loc.start.line, locate(attr))
+      if (diagnostic)
+        diagnostics.push(diagnostic)
+    }
+    if (prop.required && !values.has(prop.name)) {
       diagnostics.push({
         code: 'vue-missing-prop',
+        component: name,
+        prop: prop.name,
+        expected: prop.type,
         severity: 'error',
         line: offset + node.loc.start.line,
         message: `<${name}> requires the "${prop.name}" prop.`,
@@ -119,7 +167,7 @@ function checkProps(node: ElementNode, name: string, props: PropertyMeta[], offs
   }
 }
 
-export async function checkVueComponents(content: string, offset: number, root: string, registry: Registry) {
+export async function checkVueComponents(raw: string, content: string, offset: number, root: string, registry: Registry) {
   const diagnostics: ContentDiagnostic[] = []
   const nodes: ElementNode[] = []
   const scripts: string[] = []
@@ -137,7 +185,9 @@ export async function checkVueComponents(content: string, offset: number, root: 
     }
   }
   // Markdown fragments can have unbalanced HTML. Leave syntax errors to Vue.
-  visit(parse(templateSource(content, registry), { onError: () => {} }).children)
+  const { lines, unmapped } = templateSource(content, registry)
+  const locate = sourcePosition(raw, content, unmapped)
+  visit(parse(lines.join('\n'), { onError: () => {} }).children)
   if (!nodes.length)
     return diagnostics
 
@@ -180,8 +230,9 @@ export async function checkVueComponents(content: string, offset: number, root: 
       if (!meta.type)
         throw new Error('Unresolved component')
       const props = meta.props
+      const types = checker.getProgram()!.getTypeChecker()
       for (const node of uses)
-        checkProps(node, pascalCase(node.tag), props, offset, diagnostics)
+        checkProps(node, pascalCase(node.tag), props, offset, diagnostics, types, locate)
     }
     catch {
       diagnostics.push({

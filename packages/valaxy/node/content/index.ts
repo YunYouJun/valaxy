@@ -12,6 +12,7 @@ import { createMarkdownEngine } from '../plugins/markdown/renderer'
 import { matterOptions } from '../plugins/markdown/transform/matter'
 import { createRouterOptions } from '../plugins/vueRouter'
 import { clearGitTimestampCache, getGitTimestampCache } from '../utils/getGitTimestamp'
+import { applyContentFixes } from './fixes'
 import { resolveContentLayouts } from './layouts'
 
 export * from './types'
@@ -91,7 +92,7 @@ export function createContentService(app: ValaxyNode, settings: ContentServiceOp
     const info = await stat(realFile)
     if (!info.isFile() || info.size > 1024 * 1024)
       throw new Error('Only Markdown files up to 1 MiB are supported.')
-    return { file, raw: await readFile(realFile, 'utf8') }
+    return { file, realFile, raw: await readFile(realFile, 'utf8') }
   }
 
   async function scanRoutes(): Promise<RouteInfo[]> {
@@ -176,9 +177,11 @@ export function createContentService(app: ValaxyNode, settings: ContentServiceOp
     })
   }
 
-  async function checkPage(path: string): Promise<ContentCheckResult> {
-    return serialized(async () => {
-      const { raw, file } = await read(path)
+  async function checkPage(path: string, { fix = false } = {}): Promise<ContentCheckResult> {
+    if (fix && (!settings.checkVue || settings.publicOnly))
+      throw new Error('Fixes require a local Vue check.')
+    const checked = await serialized(async () => {
+      const { raw, file, realFile } = await read(path)
       const diagnostics: ContentDiagnostic[] = []
       const add = (code: string, severity: ContentDiagnostic['severity'], message: string, hint: string, line?: number) => diagnostics.push({ code, severity, message, hint, ...(line ? { line } : {}) })
       const result = (page?: ContentPageInfo): ContentCheckResult => ({ path, ok: !diagnostics.some(d => d.severity === 'error'), ...(page ? { page } : {}), diagnostics: diagnostics.slice(0, 100), totalDiagnostics: diagnostics.length })
@@ -278,7 +281,7 @@ export function createContentService(app: ValaxyNode, settings: ContentServiceOp
       const registry = () => components ??= scanSiteComponents(app.options)
       if (settings.checkVue && !settings.publicOnly) {
         const { checkVueComponents } = await import('./vue')
-        for (const diagnostic of await checkVueComponents(content, contentLine, userRoot, registry))
+        for (const diagnostic of await checkVueComponents(raw, content, contentLine, userRoot, registry))
           diagnostics.push(diagnostic)
       }
       for (const token of tokens) {
@@ -336,8 +339,14 @@ export function createContentService(app: ValaxyNode, settings: ContentServiceOp
             add(child.type === 'image' ? 'missing-image' : 'missing-link', 'warning', `Local ${child.type === 'image' ? 'image' : 'link'} target not found: ${target}`, 'Check the resolved route, source-relative file path or public asset path. Custom runtime routes and asset resolvers are not checked.', line)
         }
       }
-      return result(page)
+      const report = result(page)
+      if (fix)
+        report.fixed = await applyContentFixes(realFile, raw, report.diagnostics)
+      return report
     })
+    if (checked.fixed)
+      return { ...await checkPage(path), fixed: checked.fixed }
+    return fix ? { ...checked, fixed: 0 } : checked
   }
 
   async function dispose() {
