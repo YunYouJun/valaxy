@@ -87,7 +87,7 @@ Place `.vue` files in `components/` — auto-registered, overrides theme/core co
 
 ### Interactive articles
 
-Check the installed version with `pnpm exec valaxy inspect --help`. When `--components` is available, run `pnpm exec valaxy inspect --components --json` in the site root. Pass the registered `name` to `pnpm exec valaxy inspect --component ValaxyCover --json` when available. Use `props`, `events` and `slots` to check the API. Inspect the file at `from` for unresolved types or runtime behavior. On older sites, inspect the component directories and use a Vue tag directly.
+Check the installed version with `pnpm exec valaxy inspect --help`. When `--components` is available, run `pnpm exec valaxy inspect --components --json` in the site root. Pass the registered `name` to `pnpm exec valaxy inspect --component ValaxyCover --json` when available. Use `props`, `events` and `slots` to check the API. When supported, add `--examples` to the single component query for Markdown examples. Check each snippet in context at its `path` and `line` before reusing bindings. Inspect the file at `from` for unresolved types or runtime behavior. On older sites, inspect the component directories and use a Vue tag directly.
 
 Use `<DemoCounter />` for ordinary embedding. When the author wants to publish the full source alongside a resettable preview, use a `demo` fence with one auto-imported Vue file component. Put any required props or slots in a wrapper.
 

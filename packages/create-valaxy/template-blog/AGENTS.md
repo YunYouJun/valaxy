@@ -27,7 +27,7 @@ Replace `https://example.com/` in `site.config.ts` before publishing. The sitema
 
 ## Vue in posts
 
-1. Run `pnpm exec valaxy inspect --components --json` at the site root. Choose a file-based auto-import by `name`. Inspect its props, events and slots with `pnpm exec valaxy inspect --component HelloValaxyCover --json`, substituting the registered name. Check `from` for runtime behavior.
+1. Run `pnpm exec valaxy inspect --components --json` at the site root. Choose a file-based auto-import by `name`. Inspect its props, events, slots and article examples with `pnpm exec valaxy inspect --component HelloValaxyCover --examples --json`, substituting the registered name. Check `from` for runtime behavior.
 2. Embed a Vue tag for ordinary interactions. Use a fenced `demo` block containing only a PascalCase component name when the author wants to publish the entire Vue file. See [Vue in Markdown](https://valaxy.site/guide/markdown-vue).
 3. Run `pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json` with the actual article path. For `vue-prop-type`, compare `actual` with `expected`. Review each `fix` before adding `--fix` to apply literal bindings. Check the remaining diagnostics. Fix `demo-invalid` syntax or `demo-missing` references using the diagnostic line and hint. Supply missing required props inside a demo wrapper. Check warnings for intentional fallthrough attributes before editing. Recheck after editing.
 4. Verify the interaction in the browser. For demos, check reset and source display too. Article checks do not execute components.

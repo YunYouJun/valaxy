@@ -42,11 +42,11 @@ From the site root, list available components and check the article.
 
 ```sh
 pnpm exec valaxy inspect --components --json
-pnpm exec valaxy inspect --component HelloValaxyCover --json
+pnpm exec valaxy inspect --component HelloValaxyCover --examples --json
 pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json
 ```
 
-Review `vue-prop-type` diagnostics and their suggested edits. Add `--fix` to the check command to apply numeric and Boolean bindings and recheck the article.
+Use the `path` and `line` in each example to see it in context. Review `vue-prop-type` diagnostics and their suggested edits. Add `--fix` to the check command to apply numeric and Boolean bindings and recheck the article.
 
 See [Vue in Markdown](https://valaxy.site/guide/markdown-vue) ([中文](https://valaxy.site/zh/guide/markdown-vue)) for a smaller counter example.
 

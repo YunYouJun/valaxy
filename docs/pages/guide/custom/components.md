@@ -33,6 +33,31 @@ Each entry in `props` gives the name, type, required flag and any available desc
 
 The CLI loads site configuration and statically analyzes one `.vue` file using the site's `tsconfig.json` when present. Runtime additions and unresolved types may be missing. Check the file at `from` if the result is incomplete.
 
+### Find examples in articles {#component-examples}
+
+Add `--examples` to a single component query to see how articles pass props and use slots. Here is a command for the starter blog and an excerpt from its response.
+
+```sh
+pnpm exec valaxy inspect --component HelloValaxyCover --examples --json
+```
+
+```json
+{
+  "examples": [
+    {
+      "path": "pages/posts/hello-valaxy.md",
+      "line": 24,
+      "kind": "tag",
+      "source": "<HelloValaxyCover subtitle=\"The same component, inside your story.\" />"
+    }
+  ]
+}
+```
+
+`path` is relative to the site root. The one-based `line` counts frontmatter. For `kind: "tag"`, `source` includes the tag and its slot content. For `kind: "demo"`, it contains the demo fence. Results follow file path and source order, with up to five distinct snippets of at most 600 UTF-16 code units each. An empty result is `examples: []`.
+
+The CLI scans Markdown files up to 1 MiB under `pages/`. It skips drafts, hidden pages, protected articles, pages with partial encryption markers, `search: false` pages and ordinary code examples. It does not expand includes, run content loaders or apply route hooks. Check the original article for variables a snippet may reference. Omit `--examples` to skip the scan.
+
 ### Disable Default Registration
 
 You can place components in folders **other than** `components` or in the `components/.exclude` folder.

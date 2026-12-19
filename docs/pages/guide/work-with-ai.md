@@ -141,9 +141,11 @@ pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json
 
 Try this task with an assistant that has access to your project.
 
-> Replace the `<HelloValaxyCover />` tag in the body of `pages/posts/hello-valaxy.md` with an [interactive example](/guide/markdown-vue#demo). Use `pnpm exec valaxy inspect --components --json` to find the component name. Check defaults with `pnpm exec valaxy inspect --component HelloValaxyCover --json`. Read the file at `from` and confirm its source is suitable for publication. Run `pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json`, repair references using `code`, `line` and `hint`, and rerun the check. Test the interaction, reset button and source panel in a browser.
+> Replace the `<HelloValaxyCover />` tag in the body of `pages/posts/hello-valaxy.md` with an [interactive example](/guide/markdown-vue#demo). Use `pnpm exec valaxy inspect --components --json` to find the component name. Check defaults and usage examples with `pnpm exec valaxy inspect --component HelloValaxyCover --examples --json`. Read the file at `from` and confirm its source is suitable for publication. Run `pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json`, repair references using `code`, `line` and `hint`, and rerun the check. Test the interaction, reset button and source panel in a browser.
 
 You can pass a site directory, for example `valaxy check ./blog --file pages/posts/hello-valaxy.md`. `--file` is always relative to the site root. Omit `--json` for readable diagnostics. Errors or command failures set exit code 1; warnings alone leave exit code 0. The local CLI can inspect the author's own drafts, hidden and protected pages, while still excluding passwords and raw frontmatter from its output.
+
+For [component examples](/guide/custom/components#component-examples), use each entry’s `path` and `line` to check bindings and slots in context. If `examples` is empty, build a minimal example from `props`, `events` and `slots`, then run `check --vue`.
 
 For [Vue type diagnostics](/guide/markdown-vue#fix-props), read `component`, `prop`, `expected` and the typed JSON value in `actual`. When a file starts with `<Counter count="3" />` and the prop requires a number, the diagnostic includes this `fix` object.
 

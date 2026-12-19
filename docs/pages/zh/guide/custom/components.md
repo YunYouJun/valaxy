@@ -33,6 +33,31 @@ pnpm exec valaxy inspect --component ValaxyCover --json
 
 命令按站点的 `tsconfig.json` 静态分析单个 `.vue` 文件，仍会加载站点配置。运行时添加的成员或无法解析的类型可能缺失。查询结果有疑问时，检查 `from` 指向的源码。
 
+### 查找文章中的用法 {#component-examples}
+
+想知道站点里如何给组件传参？在单组件查询中加上 `--examples`，结果会在组件 API 之外附上 Markdown 示例。以下是初始博客模板的命令和部分输出。
+
+```sh
+pnpm exec valaxy inspect --component HelloValaxyCover --examples --json
+```
+
+```json
+{
+  "examples": [
+    {
+      "path": "pages/posts/hello-valaxy.md",
+      "line": 24,
+      "kind": "tag",
+      "source": "<HelloValaxyCover subtitle=\"The same component, inside your story.\" />"
+    }
+  ]
+}
+```
+
+`path` 相对站点根目录，`line` 从 1 开始，包含 frontmatter 所占的行。`kind` 为 `tag` 时，`source` 是标签及其插槽内容，为 `demo` 时则是完整的交互式示例围栏。按文件路径和出现顺序返回最多 5 个不同片段，每个至多 600 个 UTF-16 码元。没有匹配项时返回 `examples: []`。
+
+查询只扫描 `pages/` 下不超过 1 MiB 的 Markdown 文件。它会跳过草稿、隐藏页、受保护或含局部加密标记的文章、`search: false` 页面和常规代码示例。它不会展开文件引用、运行内容加载器或执行路由钩子。片段可能引用文章中声明的变量，复用前请查看上下文。省略 `--examples` 就不会扫描文章。
+
 ### 取消默认注册 {#取消默认注册}
 
 你可以将组件放置于**非** `components` 文件夹或 `components/.exclude` 文件夹下。

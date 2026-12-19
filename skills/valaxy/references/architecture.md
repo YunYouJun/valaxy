@@ -287,7 +287,7 @@ From `valaxy` package exports:
 | `valaxy [root]` | Start dev server (port 4859) | `--port`, `--open`, `--remote`, `--log` |
 | `valaxy build [root]` | Build for production | `--ssg`, `--output` (default `dist`), `--log` |
 | `valaxy new <title>` | Create new post | `--folder`, `--path`, `--layout` (default `post`), `--date` |
-| `valaxy inspect [root]` | List file-based auto-imports or inspect a page | Choose `--components`, `--component ValaxyCover` or `--file pages/posts/hello-valaxy.md`, optionally `--json` |
+| `valaxy inspect [root]` | List file-based auto-imports or inspect a page | Choose `--components`, `--component ValaxyCover` (add `--examples` for Markdown usage) or `--file pages/posts/hello-valaxy.md`, optionally `--json` |
 | `valaxy check [root]` | Check metadata, routes, links, layouts and demo references | `--file pages/posts/hello-valaxy.md --json`, add `--vue` for local name and prop checks or `--vue --fix` to apply literal bindings and recheck |
 | `valaxy clean` | Remove `dist/` and `.valaxy/` cache | — |
 | `valaxy deploy` | Interactive deploy | — |

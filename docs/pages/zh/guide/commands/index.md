@@ -99,6 +99,7 @@ pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json
 
 - `inspect --components` 列出[自动导入名和来源文件](/zh/guide/custom/components#component-source)。
 - `inspect --component ValaxyCover` 按注册名查询单个 Vue 组件的 [props、事件和插槽](/zh/guide/custom/components#component-api)。每次查询只使用 `--components`、`--component`、`--file` 中的一项。
+- `inspect --component HelloValaxyCover --examples --json` 在组件 API 中附加最多 5 个[文章用例](/zh/guide/custom/components#component-examples)。
 - `inspect --file` 返回页面路由、预览路径和公开元数据。
 - `check --file` 检查元数据、路由、布局、本地链接、图片和 [Demo 引用](/zh/guide/markdown-vue#check)。出现错误时退出码为 1，只有警告时为 0。加上 `--vue` 可检查自动导入的组件名、必填属性和未声明的属性。还会检查静态属性和简单绑定字面量的类型。
 - `check --vue --fix --file pages/posts/hello-valaxy.md --json` 写入可确定的数值和布尔绑定，随后重新检查。先去掉 `--fix` 预览[具体改动](/zh/guide/markdown-vue#fix-props)。

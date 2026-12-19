@@ -145,9 +145,11 @@ pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json
 
 例如，可以把下面这段任务交给有项目访问权限的助手。
 
-> 把 `pages/posts/hello-valaxy.md` 正文中的 `<HelloValaxyCover />` 替换为[交互式示例](/zh/guide/markdown-vue#demo)。先用 `pnpm exec valaxy inspect --components --json` 查询组件名，再用 `pnpm exec valaxy inspect --component HelloValaxyCover --json` 检查默认属性。读取 `from` 指向的文件，确认源码适合公开。运行 `pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json`，根据 `code`、`line` 和 `hint` 修复引用并复查。在浏览器中验证操作、重置和展开源码。
+> 把 `pages/posts/hello-valaxy.md` 正文中的 `<HelloValaxyCover />` 替换为[交互式示例](/zh/guide/markdown-vue#demo)。先用 `pnpm exec valaxy inspect --components --json` 查询组件名，再用 `pnpm exec valaxy inspect --component HelloValaxyCover --examples --json` 检查默认属性和文章中的用法。读取 `from` 指向的文件，确认源码适合公开。运行 `pnpm exec valaxy check --vue --file pages/posts/hello-valaxy.md --json`，根据 `code`、`line` 和 `hint` 修复引用并复查。在浏览器中验证操作、重置和展开源码。
 
 也可以把站点目录作为参数，例如 `valaxy check ./blog --file pages/posts/hello-valaxy.md`。`--file` 始终相对站点根目录；省略 `--json` 可阅读诊断文本。存在 error 或命令执行失败时，退出码为 1；只有 warning 时退出码为 0。本地 CLI 可以检查作者自己的草稿、隐藏页和受保护页，输出仍不包含密码或原始 frontmatter。
+
+查看[组件示例](/zh/guide/custom/components#component-examples)时，用 `examples[].path` 和 `line` 回到原文，确认绑定变量和插槽的来源。若数组为空，依据 `props`、`events` 和 `slots` 编写最小用例，再用 `check --vue` 验证。
 
 处理 [Vue 类型诊断](/zh/guide/markdown-vue#fix-props) 时，读取 `component`、`prop`、`expected` 和保留 JSON 类型的 `actual`。例如 Markdown 文件以 `<Counter count="3" />` 开头时，若 `count` 要求数字，诊断中的 `fix` 如下。
 
