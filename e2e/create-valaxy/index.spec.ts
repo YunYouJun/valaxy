@@ -1,9 +1,13 @@
 import fs from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { env } from '../env'
+import { waitForHydration } from '../utils/hydration'
 
 // Skip all tests when valaxy-blog directory is not available
 const skipAll = !fs.existsSync('valaxy-blog')
+
+// Avoid racing the transient intro against concurrent cold starts of the scaffold.
+test.describe.configure({ mode: 'default' })
 
 test.use({
   baseURL: env['create-valaxy'],
@@ -17,6 +21,7 @@ test.beforeEach(async ({ page }) => {
 
 test.describe('Create Valaxy Demo', () => {
   test('basic', async ({ page }) => {
+    await waitForHydration(page)
     expect(page.url()).toContain(env['create-valaxy'])
   })
 

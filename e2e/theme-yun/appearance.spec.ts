@@ -162,8 +162,12 @@ test('post status bookmark flags, tooltips, draft border and empty actions work 
     expect(draftTopBox).not.toBeNull()
     expect(draftTopBox!.x).toBeGreaterThanOrEqual(draftTitleBox!.x + draftTitleBox!.width)
 
-    await draftBookmark.hover()
-    await expect(page.locator('.yun-tooltip')).toHaveText(/草稿|Draft/)
+    // Vite can reload the first dev page while optimizing dependencies.
+    await expect(async () => {
+      await waitForHydration(page)
+      await draftBookmark.hover()
+      await expect(page.locator('.yun-tooltip')).toHaveText(/草稿|Draft/, { timeout: 2000 })
+    }).toPass({ timeout: 10_000 })
 
     await page.goto(`${env['theme-yun-dev']}/posts/draft`, { waitUntil: 'domcontentloaded' })
     await waitForHydration(page)
