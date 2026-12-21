@@ -88,7 +88,7 @@ onBeforeUnmount(() => {
   <section
     v-if="commentEnabled"
     ref="hostRef"
-    class="press-comment max-w-4xl"
+    class="comment press-comment max-w-4xl"
     w="full" m="auto"
     :aria-label="t('theme.comment')"
   >

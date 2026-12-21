@@ -91,10 +91,10 @@ onUnmounted(() => {
               </ValaxyMd>
               <slot name="main-content-after" />
               <PressDocFooter v-if="!isHome" class="pb-8 max-w-4xl" w="full" m="auto" />
+            </slot>
 
-              <slot v-if="showComment" name="comment">
-                <PressComment />
-              </slot>
+            <slot v-if="showComment" name="comment">
+              <PressComment v-if="layout == null || layout === 'default'" :key="route.path" />
             </slot>
           </div>
 

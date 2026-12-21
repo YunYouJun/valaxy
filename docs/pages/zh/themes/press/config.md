@@ -137,7 +137,7 @@ export default defineValaxyConfig<PressTheme.Config>({
 
 ## 评论 {#comments}
 
-Press 可以在文档页底部显示评论区。它复用 Valaxy 的站点级评论配置与评论插件，因此同一套插件配置可以在不同主题间通用。
+Press 可以在使用默认布局的文档页底部显示评论区（省略 `layout` 或设置 `layout: default`）。它复用 Valaxy 的站点级评论配置与评论插件，因此同一套插件配置可以在不同主题间通用。
 
 安装一个受支持的评论插件，例如 [Waline](/zh/addons/official/waline)：
 

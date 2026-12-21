@@ -21,7 +21,7 @@ The table below lists the Press-specific `themeConfig` options. Site-wide option
 | `socialLinks` | `SocialLink[]` | `[]` | Icon links rendered in the nav. Icons use UnoCSS icon classes such as `i-ri-github-line`. |
 | `locales` | `Record<string, LocaleSpecificConfig>` | `undefined` | Locale switcher data and per-locale `themeConfig` overrides. |
 | `i18nRouting` | `boolean` | `false` | Preserve the current route path when switching locales. |
-| `comment.enable` | `boolean` | `true` | Show the comment section at the bottom of documentation pages. Requires `siteConfig.comment.enable` and a comment addon such as `valaxy-addon-waline` or `valaxy-addon-twikoo`. |
+| `comment.enable` | `boolean` | `true` | Show the comment section at the bottom of pages using the default documentation layout (omitted layout or `layout: default`). Requires `siteConfig.comment.enable` and a comment addon such as `valaxy-addon-waline` or `valaxy-addon-twikoo`. |
 
 ## Home Page {#home-page}
 
@@ -137,7 +137,7 @@ Set `nav: false` in page frontmatter to hide previous/next page navigation for t
 
 ## Comments {#comments}
 
-Press can render a comment section at the bottom of documentation pages. It uses Valaxy's site-wide comment configuration and comment addons, so the same addon setup works across themes.
+Press can render a comment section at the bottom of pages using the default documentation layout (omitted layout or `layout: default`). It uses Valaxy's site-wide comment configuration and comment addons, so the same addon setup works across themes.
 
 Install a supported comment addon, for example [Waline](/addons/official/waline):
 
