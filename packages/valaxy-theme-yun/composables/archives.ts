@@ -97,13 +97,16 @@ export function useArchiveYearNav(
     activeYear.value = current
   }
 
-  function scheduleUpdate() {
+  function scheduleUpdate(event?: Event) {
     if (!enabled.value || typeof window === 'undefined')
       return
     if (lockedYear !== null) {
-      if (lockTimer !== undefined)
-        clearTimeout(lockTimer)
-      lockTimer = setTimeout(settleScrollLock, 150)
+      if (event?.type !== 'scroll')
+        return
+      // Keep the initial fallback until scrolling starts. A gap between frames
+      // during a smooth jump does not mean we reached the target.
+      clearTimeout(lockTimer)
+      lockTimer = 'onscrollend' in document ? undefined : setTimeout(settleScrollLock, 150)
       return
     }
     cancelAnimationFrame(frame)
