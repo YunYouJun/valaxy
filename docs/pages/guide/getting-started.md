@@ -185,31 +185,26 @@ Deploy the generated `dist/` directory to a static host. See the [deployment gui
 
 ## Upgrading
 
+Upgrade Valaxy and your theme together. The examples use Yun. For Press, use `valaxy-theme-press` instead. Keep your lockfile.
+
+Starting with [Valaxy 1.7.0](https://github.com/YunYouJun/valaxy/releases/tag/v1.7.0), run `pnpm exec valaxy check --changed --vue` in a Git checkout to [check affected articles](/guide/markdown-vue).
+
 
 ::: code-group
 
 ```bash [pnpm]
 cd your-blog
-# upgrade valaxy
-pnpm add valaxy@latest
-# upgrade theme
-pnpm add valaxy-theme-yun@latest
+pnpm add valaxy@latest valaxy-theme-yun@latest
 ```
 
 ```bash [bun]
 cd your-blog
-# upgrade valaxy
-bun add valaxy@latest
-# upgrade theme
-bun add valaxy-theme-yun@latest
+bun add valaxy@latest valaxy-theme-yun@latest
 ```
 
 ```bash [npm]
 cd your-blog
-# upgrade valaxy
-npm i valaxy@latest
-# upgrade theme
-npm i valaxy-theme-yun@latest
+npm i valaxy@latest valaxy-theme-yun@latest
 ```
 
 :::
