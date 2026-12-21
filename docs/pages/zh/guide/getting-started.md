@@ -191,22 +191,20 @@ pnpm serve
 
 ## 升级 {#upgrading}
 
+建议同时升级 Valaxy 和主题，并保留锁文件。以下示例使用 Yun 主题，使用 Press 时请将主题包名替换为 `valaxy-theme-press`。
+
+从 [Valaxy 1.7.0](https://github.com/YunYouJun/valaxy/releases/tag/v1.7.0) 起，可在 Git 仓库中运行 `pnpm exec valaxy check --changed --vue`，[检查受改动影响的文章](/zh/guide/markdown-vue)。
+
 ::: code-group
 
 ```bash [pnpm]
 cd your-blog
-# upgrade valaxy
-pnpm add valaxy@latest
-# upgrade theme
-pnpm add valaxy-theme-yun@latest
+pnpm add valaxy@latest valaxy-theme-yun@latest
 ```
 
 ```bash [npm]
 cd your-blog
-# upgrade valaxy
-npm i valaxy@latest
-# upgrade theme
-npm i valaxy-theme-yun@latest
+npm i valaxy@latest valaxy-theme-yun@latest
 ```
 
 :::
