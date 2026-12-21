@@ -50,7 +50,7 @@ export default defineThemeConfig({
 
 ## Documentation Map {#documentation-map}
 
-- [Config Reference](/themes/press/config): `themeConfig` options, home page, footer, layouts, styling, and component overrides.
+- [Config Reference](/themes/press/config): `themeConfig` options, home page, footer, comments, layouts, styling, and component overrides.
 - [Navigation And Sidebar](/themes/press/sidebar-nav): top nav, category sidebar, explicit sidebar trees, multi-sidebars, and `base`.
 - [Search And i18n](/themes/press/search-i18n): local search, Fuse, Algolia, locale switcher, and per-locale config.
 - [Migrating From VitePress](/themes/press/migration): config mapping and migration notes for VitePress users.

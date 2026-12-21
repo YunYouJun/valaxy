@@ -7,6 +7,9 @@ theme:
   outlineTriggerLabel: 'Page navigation: section {current} of {total}, {progress}% read'
   closeOutline: Close page navigation
   closeSearch: Close search
+  comment: Comments
+  commentPlaceholder: Comments will load as you scroll here
+  loadComments: Load comments
 
 doc_footer:
   prev: Previous page

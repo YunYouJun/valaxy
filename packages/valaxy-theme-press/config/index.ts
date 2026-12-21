@@ -26,4 +26,8 @@ export const defaultThemeConfig: ThemeConfig = {
   ],
 
   footer: {},
+
+  comment: {
+    enable: true,
+  },
 }

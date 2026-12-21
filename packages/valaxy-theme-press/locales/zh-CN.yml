@@ -7,6 +7,9 @@ theme:
   outlineTriggerLabel: 页面导航：第 {current} 节，共 {total} 节，已阅读 {progress}%
   closeOutline: 关闭页面导航
   closeSearch: 关闭搜索
+  comment: 评论
+  commentPlaceholder: 评论区将在滚动至此处时加载
+  loadComments: 立即加载评论
 
 doc_footer:
   prev: 上一页

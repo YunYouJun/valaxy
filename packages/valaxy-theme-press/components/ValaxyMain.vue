@@ -4,6 +4,7 @@ import { onClickHref, scrollTo, useFrontmatter, useLayout, useSidebar, useSiteCo
 import { computed, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { targetPadding } from '../client'
+import { useThemeConfig } from '../composables'
 
 defineProps<{
   frontmatter: Post
@@ -11,6 +12,7 @@ defineProps<{
 }>()
 
 const siteConfig = useSiteConfig()
+const themeConfig = useThemeConfig()
 const frontmatter = useFrontmatter()
 
 const { hasSidebar } = useSidebar()
@@ -19,6 +21,13 @@ const layout = useLayout()
 
 const { $tO } = useValaxyI18n()
 const $title = computed(() => $tO(frontmatter.value.title))
+
+const showComment = computed(() =>
+  !isHome.value
+  && themeConfig.value.comment?.enable !== false
+  && siteConfig.value.comment.enable
+  && frontmatter.value.comment !== false,
+)
 
 const route = useRoute()
 const router = useRouter()
@@ -82,6 +91,10 @@ onUnmounted(() => {
               </ValaxyMd>
               <slot name="main-content-after" />
               <PressDocFooter v-if="!isHome" class="pb-8 max-w-4xl" w="full" m="auto" />
+
+              <slot v-if="showComment" name="comment">
+                <PressComment />
+              </slot>
             </slot>
           </div>
 
@@ -90,8 +103,6 @@ onUnmounted(() => {
           <slot name="main-nav" />
 
           <slot name="main-nav-after" />
-
-          <slot v-if="siteConfig.comment.enable && frontmatter.comment !== false" name="comment" />
 
           <slot name="footer" />
         </slot>
