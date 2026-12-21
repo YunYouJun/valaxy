@@ -30,7 +30,7 @@ test('hot-updates an edited markdown page without reloading it', async ({ page }
 
   // The dev server needs a moment to pick up the new page
   await expect(async () => {
-    await page.goto('/test/hmr-temp', { waitUntil: 'domcontentloaded' })
+    await page.goto('/test/hmr-temp')
     await expect(page.getByText('Paragraph before the edit.')).toBeVisible({ timeout: 2000 })
   }).toPass({ timeout: 30_000 })
   await waitForHydration(page)

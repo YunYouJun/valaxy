@@ -12,7 +12,7 @@ test.use({
 
 test.beforeEach(async ({ page }) => {
   test.skip(skipAll, 'valaxy-blog directory not found')
-  await page.goto('/')
+  await page.goto('/', { waitUntil: 'domcontentloaded' })
 })
 
 test.describe('Create Valaxy Demo', () => {
@@ -21,9 +21,7 @@ test.describe('Create Valaxy Demo', () => {
   })
 
   test('banner', async ({ page }) => {
-    await page.waitForSelector('#yun-banner')
-    await expect(page.locator('.char-box')).toHaveCount(4)
-    await expect(page.locator('.char-box').nth(0)).toHaveText('我')
+    await expect(page.locator('#yun-banner .char-box')).toHaveText([...'我的小站'])
   })
 
   // new version yun deprecated sidebar
