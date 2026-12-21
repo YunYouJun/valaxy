@@ -7,6 +7,8 @@ end: false
 
 ## 发现本地内容 {#discovery}
 
+v1 只描述 Markdown 内容。站点和主题的 TypeScript 配置保持只读，保存、冲突处理和发布由客户端负责。
+
 CMS、编辑器和 AI 助手可在站点根目录运行以下只读查询。每次选择一个目标，先检查返回的 `version`。当前版本为 `1`，请忽略未知的新增字段，遇到不支持的版本时停止自动编辑。
 
 ```sh
@@ -18,6 +20,8 @@ pnpm exec valaxy inspect --collections --json
 - `capabilities` 提供站点语言、发布规则、推荐内容格式和 `inspect`、`check` 支持的操作。操作名表示 CLI 支持该功能。Git、浏览器等运行条件仍需单独满足。
 - `schema` 是可直接用于表单的 JSON Schema（2020-12），描述常用 Frontmatter 字段。所有字段可选。编辑时保留未知字段和 Markdown 正文，保存后用 [`check --file`](/zh/guide/commands#inspect-check) 复查日期、路由等站点规则。
 - `collections[].files` 列出相对站点根目录的 Markdown 文件。每个文件只出现一次。`posts` 对应 `pages/posts/`，`collections/<目录>` 对应专栏目录，其余文件归入 `pages`。即使暂时没有内容，也保留 `posts` 和 `pages` 两组。分组依据源文件路径，具体预览路由用 `inspect --file` 查询。
+
+`check --file` 会按字段报告类型错误。将 `lang`、`cover` 写成字符串，`toc`、`comment` 写成不带引号的布尔值。`tags` 支持单个字符串或一维字符串数组。`categories` 还支持用子数组表示分类路径，例如 `[[Web, Vue], Tools]`。
 
 `title` 可以是字符串或非空的语言到文本的映射，如 `{ en: Hello, zh-CN: 你好 }`。`inspect --file` 的 `metadata.title` 按站点默认语言取值，缺少翻译时回退到首项。编辑时读取原始字段，避免用单个显示值覆盖其他翻译。[查看 Codex 编辑示例](/zh/guide/work-with-ai#content-cli)。
 
@@ -48,7 +52,8 @@ if (typeof valaxy.discoverContent === 'function') {
 1. 打开文章时记录原始文件版本。若 `capabilities.revision` 为 `sha256`，用完整 UTF-8 源文件计算 SHA-256 小写十六进制值，保留 BOM、换行、注释和正文。它应与 `inspect --file` 的 `revision` 一致。
 2. 保存时由 CMS 校验旧版本，发生冲突时保留草稿并重新读取。Valaxy 不锁定或写入 CMS 文档。
 3. 保存后运行 `check --file <路径> --vue --json`，核对 `ok` 和 `page.revision`。版本缺失或与保存结果不符时，不要沿用这次检查。批量结果对应 `pages[].revision`。
-4. 按 `page.routes[].previewPath` 打开已授权的本地站点，验证标题、正文和组件交互。可用 [`--runtime`](/zh/guide/markdown-vue#runtime) 检查首次挂载。
+4. 若 `capabilities.check` 包含 `fix-dry-run`，可用 [修复预览](/zh/guide/markdown-vue#fix-props) 展示 `fixPlan.edits`。用户确认后再次核对入口版本，版本变化时丢弃计划。应用已确认的修改后重新检查。
+5. 按 `page.routes[].previewPath` 打开已授权的本地站点，验证标题、正文和组件交互。可用 [`--runtime`](/zh/guide/markdown-vue#runtime) 检查首次挂载。
 
 版本只覆盖入口文件。共享片段或组件变更时仍需 [反查受影响的文章](/zh/guide/markdown-includes#affected)。公开只读 MCP 不返回文件版本。
 

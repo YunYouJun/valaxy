@@ -166,6 +166,36 @@ describe('framework-aware article inspection', () => {
     expect(result.diagnostics.every(diagnostic => diagnostic.hint)).toBe(true)
   })
 
+  it('reports frontmatter schema mismatches at the affected fields', async () => {
+    await write(path, `---
+lang: [en]
+cover: true
+toc: "false"
+comment: "true"
+tags: [[Vue]]
+categories: [[[Web]]]
+---
+Body`)
+    const result = await createContentService(app).checkPage(path)
+    expect(result.ok).toBe(false)
+    const errors = result.diagnostics.filter(d => d.code === 'frontmatter-type')
+    expect(errors.map(d => d.line)).toEqual([2, 3, 4, 5, 6, 7])
+  })
+
+  it('accepts category paths, flat tags and custom frontmatter', async () => {
+    await write(path, `---
+lang: en
+cover: /cover.png
+toc: false
+comment: true
+tags: [Vue, Vite]
+categories: [Web, [Tools, Editors]]
+custom: { enabled: true }
+---
+Body`)
+    expect((await createContentService(app).checkPage(path)).ok).toBe(true)
+  })
+
   it('finds alias collisions and links to unpublished drafts', async () => {
     await write('pages/posts/next.md', '---\ntitle: Next\ndraft: true\n---\nNext')
     await write(path, '---\ntitle: Hello\n---\n[Draft](/posts/next)')

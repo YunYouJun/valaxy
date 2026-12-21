@@ -203,11 +203,11 @@ export function createContentService(app: ValaxyNode, settings: ContentServiceOp
       const fieldLine = (key: string) => raw.split('\n').findIndex(line => line.startsWith(`${key}:`)) + 1 || 1
       if (data.title !== undefined && typeof data.title !== 'string' && !isLocalizedTitle(data.title))
         add('frontmatter-type', 'error', 'title must be a string or a non-empty map of localized strings.', 'Use a text title or map locale codes to text.', fieldLine('title'))
-      for (const key of ['description', 'layout']) {
+      for (const key of ['description', 'layout', 'lang', 'cover']) {
         if (data[key] !== undefined && typeof data[key] !== 'string' && !(key === 'layout' && data[key] === false))
           add('frontmatter-type', 'error', `${key} must be a string${key === 'layout' ? ' or false' : ''}.`, `Correct the ${key} frontmatter field.`, fieldLine(key))
       }
-      for (const key of ['draft', 'hide']) {
+      for (const key of ['draft', 'hide', 'toc', 'comment']) {
         if (data[key] !== undefined && typeof data[key] !== 'boolean' && !(key === 'hide' && data[key] === 'index'))
           add('frontmatter-type', 'error', `${key} must be a boolean${key === 'hide' ? ' or "index"' : ''}.`, 'Use unquoted true or false in YAML.', fieldLine(key))
       }
@@ -219,8 +219,13 @@ export function createContentService(app: ValaxyNode, settings: ContentServiceOp
       }
       for (const key of ['tags', 'categories']) {
         const value = data[key]
-        if (value !== undefined && typeof value !== 'string' && !(Array.isArray(value) && value.flat(4).every(item => typeof item === 'string')))
-          add('frontmatter-type', 'error', `${key} must contain strings.`, 'Use a string or an array of strings.', fieldLine(key))
+        if (value === undefined || typeof value === 'string')
+          continue
+        const items = key === 'categories' && Array.isArray(value) ? value.flat() : value
+        if (!Array.isArray(items) || !items.every(item => typeof item === 'string')) {
+          const hint = key === 'tags' ? 'Use a string or a flat list of strings.' : 'Use a string or a list of names and paths, e.g. [[Web, Vue], Tools].'
+          add('frontmatter-type', 'error', `Invalid ${key} format.`, hint, fieldLine(key))
+        }
       }
 
       let routes: RouteInfo[]

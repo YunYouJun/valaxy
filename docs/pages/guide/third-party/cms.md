@@ -7,6 +7,8 @@ end: false
 
 ## Discover local content {#discovery}
 
+Version 1 describes Markdown content. Treat TypeScript site and theme configuration as read-only. Clients handle saves, conflicts and publishing.
+
 CMS clients, editors and AI assistants can run these read-only queries from the site root. Select one target per call. Check the returned `version` first. Version `1` clients should ignore unknown fields and stop automatic editing on unsupported versions.
 
 ```sh
@@ -18,6 +20,8 @@ pnpm exec valaxy inspect --collections --json
 - `capabilities` lists site languages, publishing rules, recommended content formats and supported `inspect` and `check` operations. CLI support does not guarantee local prerequisites such as Git or Chromium are installed.
 - `schema` is a JSON Schema (2020-12) for common frontmatter fields. All fields are optional. Preserve unknown fields and the Markdown body when editing. Run [`check --file`](/guide/commands#inspect-check) after saving to verify dates, routes and other site rules.
 - `collections[].files` lists site-relative Markdown paths once each. Files in `pages/posts/` belong to `posts`, series directories become `collections/<directory>`, and the rest belong to `pages`. The `posts` and `pages` groups remain available when empty. Use `inspect --file` for preview routes, which may differ from source paths.
+
+`check --file` reports type errors by field. Use strings for `lang` and `cover`, and unquoted booleans for `toc` and `comment`. Both `tags` and `categories` accept a string or a flat list of strings. Only `categories` also accepts paths as nested lists, such as `[[Web, Vue], Tools]`.
 
 `title` accepts a string or a non-empty map of locales to strings, such as `{ en: Hello, zh-CN: 你好 }`. The `metadata.title` from `inspect --file` uses the site's default language and falls back to the first entry. Edit the original field to preserve other translations. See the [Codex editing example](/guide/work-with-ai#content-cli).
 
@@ -48,7 +52,8 @@ For example, a string `"false"` in `draft` should produce a type error at `/draf
 1. Record the original file revision when opening the article. If `capabilities.revision` is `sha256`, hash the entire UTF-8 source including any BOM, original line endings, comments and body. The lowercase hex digest should match `revision` from `inspect --file`.
 2. Have the CMS enforce the expected revision when saving. On conflict, keep the draft and reload the source. Valaxy does not lock or write CMS documents.
 3. After saving, run `check --file <path> --vue --json`. Check `ok` and compare `page.revision` with the saved revision. Discard stale or unversioned results. Batch checks expose `pages[].revision`.
-4. Open `page.routes[].previewPath` on an authorized local server to verify the title, body and component interaction. Use [`--runtime`](/guide/markdown-vue#runtime) for initial mount diagnostics.
+4. If `capabilities.check` includes `fix-dry-run`, use the [fix preview](/guide/markdown-vue#fix-props) to display `fixPlan.edits`. Recheck the entry revision after confirmation and discard stale plans. Run the check again after applying the reviewed edits.
+5. Open `page.routes[].previewPath` on an authorized local server to verify the title, body and component interaction. Use [`--runtime`](/guide/markdown-vue#runtime) for initial mount diagnostics.
 
 The revision covers only the entry file. [Check affected articles](/guide/markdown-includes#affected) separately after changing shared fragments or components. Public read-only MCP omits revisions.
 
