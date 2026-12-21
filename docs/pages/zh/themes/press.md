@@ -50,7 +50,7 @@ export default defineThemeConfig({
 
 ## 文档地图 {#documentation-map}
 
-- [配置参考](/zh/themes/press/config)：`themeConfig` 选项、首页、页脚、布局、样式与组件覆盖。
+- [配置参考](/zh/themes/press/config)：`themeConfig` 选项、首页、页脚、评论、布局、样式与组件覆盖。
 - [导航栏与侧边栏](/zh/themes/press/sidebar-nav)：顶部导航、分类侧边栏、显式树结构、多侧边栏与 `base`。
 - [搜索与多语言](/zh/themes/press/search-i18n)：本地搜索、Fuse、Algolia、语言切换器与多语言配置。
 - [从 VitePress 迁移](/zh/themes/press/migration)：VitePress 用户迁移时的配置映射与注意事项。

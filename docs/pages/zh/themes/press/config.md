@@ -21,6 +21,7 @@ categories:
 | `socialLinks` | `SocialLink[]` | `[]` | 导航栏中的图标链接。图标使用 UnoCSS 图标类，例如 `i-ri-github-line`。 |
 | `locales` | `Record<string, LocaleSpecificConfig>` | `undefined` | 语言切换器数据，以及每种语言的 `themeConfig` 覆盖。 |
 | `i18nRouting` | `boolean` | `false` | 切换语言时尽量保持当前路径。 |
+| `comment.enable` | `boolean` | `true` | 是否在文档页底部显示评论区。仍需开启 `siteConfig.comment.enable` 并启用评论插件（如 `valaxy-addon-waline` 或 `valaxy-addon-twikoo`）。 |
 
 ## 首页 {#home-page}
 
@@ -134,6 +135,51 @@ export default defineValaxyConfig<PressTheme.Config>({
 
 如果某个页面不希望显示上一页/下一页导航，可以在页面 frontmatter 中设置 `nav: false`。
 
+## 评论 {#comments}
+
+Press 可以在使用默认布局的文档页底部显示评论区（省略 `layout` 或设置 `layout: default`）。它复用 Valaxy 的站点级评论配置与评论插件，因此同一套插件配置可以在不同主题间通用。
+
+安装一个受支持的评论插件，例如 [Waline](/zh/addons/official/waline)：
+
+```bash
+pnpm add valaxy-addon-waline
+```
+
+在 `valaxy.config.ts` 中启用评论：
+
+```ts [valaxy.config.ts]
+import type { PressTheme } from 'valaxy-theme-press'
+import { defineValaxyConfig } from 'valaxy'
+import { addonWaline } from 'valaxy-addon-waline'
+
+export default defineValaxyConfig<PressTheme.Config>({
+  siteConfig: {
+    comment: {
+      enable: true,
+    },
+  },
+  theme: 'press',
+  themeConfig: {
+    comment: {
+      enable: true,
+    },
+  },
+  addons: [
+    addonWaline({
+      serverURL: 'https://your-waline-url',
+    }),
+  ],
+})
+```
+
+Press 支持 `valaxy-addon-waline` 与 `valaxy-addon-twikoo`；同时启用多个评论插件时，优先使用 Waline。
+
+- **仅在 Press 中禁用**：将 `themeConfig.comment.enable` 设为 `false`。该选项默认为 `true`，即 Press 默认跟随 `siteConfig.comment.enable`。
+- **单页禁用**：在页面 frontmatter 中设置 `comment: false`。
+- **懒加载**：设置 `siteConfig.comment.lazy` 为 `true`，可延迟挂载评论区直到接近视口；也可以在页面 frontmatter 中使用 `lazyComment: true` 或 `lazyComment: false` 覆盖全局设置。激活前 Press 会显示占位提示与手动加载按钮。
+
+评论区渲染在文档页的 `PressDocFooter` 之后。可以通过覆盖 `PressComment.vue` 或填充 `ValaxyMain` 的 `comment` 插槽进行自定义。
+
 ## 页面布局 {#page-layouts}
 
 Press 提供以下常见布局：
@@ -197,6 +243,7 @@ export default defineValaxyConfig<PressTheme.Config>({
 | `PressNavBar.vue` | 顶部导航栏 |
 | `PressSidebar.vue` | 左侧边栏 |
 | `PressDocFooter.vue` | 编辑链接与上一页/下一页 |
+| `PressComment.vue` | 文档页底部的评论区 |
 | `PressArticle.vue` | 文档文章容器 |
 
 更底层的主题开发细节可参考 [编写主题](/zh/themes/write)。

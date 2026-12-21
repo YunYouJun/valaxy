@@ -9,6 +9,16 @@ export namespace PressTheme {
     copyright?: string
   }
 
+  export interface Comment {
+    /**
+     * Whether to show the comment section at the bottom of documentation pages.
+     * Requires `siteConfig.comment.enable` and an enabled comment addon,
+     * such as `valaxy-addon-waline` or `valaxy-addon-twikoo`.
+     * @default true
+     */
+    enable?: boolean
+  }
+
   export interface SocialLink {
     icon: string
     link: string
@@ -103,6 +113,11 @@ export namespace PressTheme {
     editLink: EditLink
 
     footer: Footer
+
+    /**
+     * Comment section shown at the bottom of documentation pages.
+     */
+    comment?: Comment
 
     socialLinks: SocialLink[]
 

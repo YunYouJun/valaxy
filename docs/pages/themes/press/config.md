@@ -21,6 +21,7 @@ The table below lists the Press-specific `themeConfig` options. Site-wide option
 | `socialLinks` | `SocialLink[]` | `[]` | Icon links rendered in the nav. Icons use UnoCSS icon classes such as `i-ri-github-line`. |
 | `locales` | `Record<string, LocaleSpecificConfig>` | `undefined` | Locale switcher data and per-locale `themeConfig` overrides. |
 | `i18nRouting` | `boolean` | `false` | Preserve the current route path when switching locales. |
+| `comment.enable` | `boolean` | `true` | Show the comment section at the bottom of pages using the default documentation layout (omitted layout or `layout: default`). Requires `siteConfig.comment.enable` and a comment addon such as `valaxy-addon-waline` or `valaxy-addon-twikoo`. |
 
 ## Home Page {#home-page}
 
@@ -134,6 +135,51 @@ export default defineValaxyConfig<PressTheme.Config>({
 
 Set `nav: false` in page frontmatter to hide previous/next page navigation for that page.
 
+## Comments {#comments}
+
+Press can render a comment section at the bottom of pages using the default documentation layout (omitted layout or `layout: default`). It uses Valaxy's site-wide comment configuration and comment addons, so the same addon setup works across themes.
+
+Install a supported comment addon, for example [Waline](/addons/official/waline):
+
+```bash
+pnpm add valaxy-addon-waline
+```
+
+Enable comments in `valaxy.config.ts`:
+
+```ts [valaxy.config.ts]
+import type { PressTheme } from 'valaxy-theme-press'
+import { defineValaxyConfig } from 'valaxy'
+import { addonWaline } from 'valaxy-addon-waline'
+
+export default defineValaxyConfig<PressTheme.Config>({
+  siteConfig: {
+    comment: {
+      enable: true,
+    },
+  },
+  theme: 'press',
+  themeConfig: {
+    comment: {
+      enable: true,
+    },
+  },
+  addons: [
+    addonWaline({
+      serverURL: 'https://your-waline-url',
+    }),
+  ],
+})
+```
+
+Press supports `valaxy-addon-waline` and `valaxy-addon-twikoo`. When multiple comment addons are enabled, Waline takes precedence.
+
+- **Disable in Press only**: Set `themeConfig.comment.enable` to `false`. It defaults to `true`, so Press follows `siteConfig.comment.enable` unless disabled explicitly.
+- **Disable on a single page**: Set `comment: false` in the page frontmatter.
+- **Lazy loading**: Set `siteConfig.comment.lazy` to `true` to defer mounting the comment widget until the section approaches the viewport. Use `lazyComment: true` or `lazyComment: false` in the page frontmatter to override the global setting. Before activation, Press shows a placeholder with a manual load button.
+
+The comment section is rendered after `PressDocFooter` on documentation pages. Override `PressComment.vue` or fill the `comment` slot of `ValaxyMain` to customize it.
+
 ## Page Layouts {#page-layouts}
 
 Press provides these common layouts:
@@ -197,6 +243,7 @@ Like other Valaxy themes, Press components can be overridden by creating a compo
 | `PressNavBar.vue` | Top navigation bar |
 | `PressSidebar.vue` | Left sidebar |
 | `PressDocFooter.vue` | Edit link and previous/next footer |
+| `PressComment.vue` | Comment section at the bottom of documentation pages |
 | `PressArticle.vue` | Documentation article wrapper |
 
 For lower-level theme authoring details, see [Write A Theme](/themes/write).

@@ -21,7 +21,14 @@ function ThemeVitePlugin(options: ResolvedValaxyOptions<ThemeConfig>): Plugin {
         },
 
         optimizeDeps: {
-          exclude: ['@docsearch/css', '@docsearch/js', '@docsearch/sidepanel-js'],
+          exclude: [
+            '@docsearch/css',
+            '@docsearch/js',
+            '@docsearch/sidepanel-js',
+            // Optional comment addons resolve to Valaxy's empty addon module when disabled.
+            'valaxy-addon-twikoo',
+            'valaxy-addon-waline',
+          ],
         },
       }
     },

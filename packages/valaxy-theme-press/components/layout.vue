@@ -94,6 +94,9 @@ const layout = useLayout()
           <template #aside-custom>
             <slot name="aside-custom" />
           </template>
+          <template #comment>
+            <slot name="comment" />
+          </template>
           <template #footer>
             <slot name="footer" />
           </template>
