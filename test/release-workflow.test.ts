@@ -243,6 +243,17 @@ echo '{"status":"success"}'
     expect(result.stdout).toContain('::warning::Transient EdgeOne API failure')
   })
 
+  it.skipIf(process.platform === 'win32')('retries an ambiguous EdgeOne token probe failure', () => {
+    const { result, calls } = runEdgeOneDeployScript(`
+if [[ "$count" -eq 1 ]]; then
+  echo "Invalid EDGEONE_PAGES_API_TOKEN. Please provide a valid API token."
+  exit 1
+fi
+`)
+    expect(result.status).toBe(0)
+    expect(calls).toHaveLength(4)
+  })
+
   it.skipIf(process.platform === 'win32')('fails fast on non-transient EdgeOne errors', () => {
     const { result, calls } = runEdgeOneDeployScript(`
 echo "API request failed (401): Unauthorized"
