@@ -294,4 +294,4 @@ User sites created with `pnpm create valaxy` still include host configs in the s
 pnpm release  # Uses bumpp to version and release
 ```
 
-Releases are automated via `.github/workflows/release.yml`
+Releases are automated via `.github/workflows/release.yml`. To redeploy only the [EdgeOne mirrors](docs/releases/edgeone.md), run `gh workflow run edgeone.yml --ref main -f version=1.7.1` with the intended published version.
