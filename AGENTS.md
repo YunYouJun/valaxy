@@ -282,7 +282,9 @@ Requires Node.js 22.12.0 or newer, matching the package engines and CI build/tes
 
 ## Deployment
 
-The official site [valaxy.site](https://valaxy.site) is hosted on Cloudflare Pages (project name `valaxy`). Build the docs with `pnpm docs:build`; the static output is `docs/dist`. This repository does not contain `.github/workflows/gh-pages.yml`.
+Cloudflare Pages project `valaxy` builds [valaxy.site](https://valaxy.site) from `main` with `pnpm docs:build` and publishes `docs/dist`. Keep `dev.valaxy.site` and `beta.valaxy.site` on the same production deployment. For an unmerged change, use the preview URL in the PR’s Cloudflare Pages check.
+
+When changing either alias, register it under **Custom domains** and point its CNAME to `valaxy.pages.dev`. Verify that Pages reports **Active** and that HTTPS serves the docs at `/guide/deploy`.
 
 User sites created with `pnpm create valaxy` still include host configs in the scaffold (`packages/create-valaxy/template-blog/netlify.toml` and `packages/create-valaxy/template-blog/.github/workflows/gh-pages.yml`). The repository root `netlify.toml` publishes the Yun demo at `demo/yun/dist`, not the documentation site. Other static hosts can serve a site's `dist/` output. See [Deployment](https://valaxy.site/guide/deploy).
 
