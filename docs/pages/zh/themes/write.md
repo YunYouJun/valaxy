@@ -219,7 +219,7 @@ export interface ValaxyConfig {
 
 ::: tip
 
-`data` 解析自 Markdown frontmatter，为原始数据（不可变），将会被合并至 `route.meta.frontmatter` 中。
+`data` 解析自 Markdown frontmatter，供 `extendMd` 只读访问。只有部分字段会写入 `route.meta.frontmatter`，详见[获取 Front-matter](#get-front-matter)。
 
 :::
 
@@ -512,9 +512,11 @@ const tags = useTags()
 
 #### 获取 Front-matter {#get-front-matter}
 
-你可以通过 `useFrontmatter` 获取当前页面的 Front-matter。
+`useFrontmatter()` 读取当前路由的 `route.meta.frontmatter`。为减小路由表体积，Valaxy 默认跳过 Markdown 中的 `albums`、`girls`、`links` 和 `photos`。处理后的摘要单独存放在 `route.meta.excerpt`。
 
-譬如：
+使用 Yun 主题时，可在 Markdown 页面中用 `<YunLinks :links="frontmatter.links" />` 将友链列表直接传给组件。
+
+例如，在主题组件中读取标题。
 
 ```vue
 <script lang="ts" setup>

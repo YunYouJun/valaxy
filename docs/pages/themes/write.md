@@ -219,7 +219,7 @@ export interface ValaxyConfig {
 
 ::: tip
 
-`data` is parsed from Markdown frontmatter and is read-only. It will be merged into `route.meta.frontmatter`.
+`data` is parsed from Markdown frontmatter and is read-only. Valaxy copies a subset of these fields into `route.meta.frontmatter`. See [Get Front-matter](#get-front-matter).
 
 :::
 
@@ -505,9 +505,11 @@ const tags = useTags()
 
 #### Get Front-matter
 
-You can get the current page's Front-matter through `useFrontmatter`.
+`useFrontmatter()` reads `route.meta.frontmatter` for the current route. To keep the route table small, Valaxy skips the Markdown fields `albums`, `girls`, `links`, and `photos` by default. The processed excerpt is stored separately in `route.meta.excerpt`.
 
-For example:
+In a Yun Markdown page, use `<YunLinks :links="frontmatter.links" />` to pass the page’s links directly to the component.
+
+A theme component can read the title like this.
 
 ```vue
 <script lang="ts" setup>
