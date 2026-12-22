@@ -1,5 +1,11 @@
 # Valaxy changelog
 
+## [1.7.1](docs/releases/v1.7.1.md)
+
+- Use the site timezone for feed timestamps, LLMS post ordering and full-text dates.
+- Keep the selected year highlighted during long scrolls in Yun archives.
+- Update the repository lockfile to resolve the [parse5 advisory](https://github.com/advisories/GHSA-wp8c-jm64-5g84).
+
 ## [1.7.0](docs/releases/v1.7.0.md)
 
 - Write interactive Vue demos and share Markdown fragments across articles.
