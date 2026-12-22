@@ -7,6 +7,10 @@ categories:
 top: 8
 ---
 
+## v1.7.1 {#v171}
+
+Rebuild your site after upgrading to regenerate feeds and LLMS files. With `timezone: 'Asia/Shanghai'` in `site.config.ts`, a post dated `2024-03-01 00:30:00` represents `2024-02-29T16:30:00Z` in feeds. Its date in `llms-full.txt` stays `2024-03-01`. Existing timestamps with explicit offsets keep their original instant.
+
 ## v1.7.0 {#v170}
 
 ### Single-page CSS i18n (`features.cssI18n`) {#css-i18n}
