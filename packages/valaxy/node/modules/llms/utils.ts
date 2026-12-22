@@ -12,7 +12,7 @@ import { tObject } from '../../../shared'
 import { SENSITIVE_FRONTMATTER_KEYS } from '../../../shared/constants'
 import { loadLocalesYml, nodeT } from '../../../shared/node/i18n'
 import { stripEncryptedContent } from '../../../shared/seo'
-import { isLocaleKey, urlPathToMarkdownPath } from '../../../shared/utils'
+import { isLocaleKey, toTimestamp, urlPathToMarkdownPath } from '../../../shared/utils'
 import { resolveBuildPaths } from '../../utils/buildConfig'
 import { getPagePath } from '../../utils/pageSources'
 import { filePathToUrlPath, filterPublicPosts, getSiteUrl, readPostFiles, scanPageFiles } from '../utils'
@@ -82,7 +82,7 @@ export async function loadLlmsPosts(options: ResolvedValaxyOptions): Promise<Llm
   const posts = publicPosts.map<LlmsPost>(({ data, content, filePath }) => ({
     title: resolveText(data.title, lang) || path.basename(filePath, '.md'),
     description: resolveText(data.description, lang) || '',
-    date: data.date ? new Date(data.date) : new Date(0),
+    date: data.date ? new Date(toTimestamp(data.date, siteConfig.timezone)) : new Date(0),
     urlPath: filePathToUrlPath(filePath, options.userRoot),
     sourcePath: getPagePath(filePath, options.userRoot)!,
     content: stripEncryptedContent(content),
@@ -141,6 +141,7 @@ export async function build(options: ResolvedValaxyOptions) {
       description,
       prompt: llmsConfig.prompt,
       posts,
+      timezone: siteConfig.timezone,
       exclude: selection.exclude,
       collapse: selection.collapse,
     })
@@ -514,12 +515,14 @@ export function generateLlmsFullTxt(params: {
   description: string
   prompt: string
   posts: LlmsPost[]
+  timezone?: string
   exclude?: string[]
   collapse?: LlmsCollapse[]
 }): string {
   const { title, description, prompt } = params
   const { visible } = planLlmsPages(params.posts, params)
 
+  const dateFormat = params.timezone ? new Intl.DateTimeFormat('sv-SE', { timeZone: params.timezone }) : undefined
   const lines: string[] = []
 
   lines.push(`# ${title}`)
@@ -530,7 +533,7 @@ export function generateLlmsFullTxt(params: {
     lines.push(`## ${post.title}`)
     lines.push('')
     // Inline metadata for LLM context
-    const metaLines = formatMetadataLines(post)
+    const metaLines = formatMetadataLines(post, dateFormat)
     if (metaLines) {
       lines.push(metaLines)
       lines.push('')
@@ -563,10 +566,15 @@ function normalizeStringArray(value: unknown): string[] {
 /**
  * Format a date as YYYY-MM-DD string.
  */
-function formatDate(date: Date): string {
+function formatDate(post: LlmsPost, dateFormat?: Intl.DateTimeFormat): string {
+  const { date } = post
   if (!date || Number.isNaN(date.getTime()) || date.getTime() === 0)
     return ''
-  return date.toISOString().slice(0, 10)
+  // A date-only value is a calendar day, not an instant to shift across zones.
+  const raw = post.rawFrontmatter.date
+  if (typeof raw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw))
+    return raw
+  return dateFormat?.format(date) ?? date.toISOString().slice(0, 10)
 }
 
 /**
@@ -606,7 +614,7 @@ export function stripSensitiveFrontmatter(data: Partial<PostFrontMatter>): Parti
  * ---
  * ```
  */
-export function formatMetadataHeader(post: LlmsPost): string {
+export function formatMetadataHeader(post: Pick<LlmsPost, 'rawFrontmatter'>): string {
   const fm = post.rawFrontmatter
   if (!fm || Object.keys(fm).length === 0)
     return ''
@@ -622,9 +630,9 @@ export function formatMetadataHeader(post: LlmsPost): string {
  * Format inline metadata lines for llms-full.txt.
  * Returns empty string if no metadata to display.
  */
-export function formatMetadataLines(post: LlmsPost): string {
+export function formatMetadataLines(post: LlmsPost, dateFormat?: Intl.DateTimeFormat): string {
   const items: string[] = []
-  const dateStr = formatDate(post.date)
+  const dateStr = formatDate(post, dateFormat)
   if (dateStr)
     items.push(`- **Date**: ${dateStr}`)
   const categories = normalizeStringArray(post.rawFrontmatter.categories)

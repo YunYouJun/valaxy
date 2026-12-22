@@ -57,6 +57,27 @@ afterEach(async () => {
   await fs.remove(root)
 })
 
+it('uses the site timezone for llms ordering and calendar dates in dev and build', async () => {
+  options.config.siteConfig.timezone = 'Asia/Shanghai'
+  await write('posts/local.md', 'title: Local midnight\ndate: 2024-03-01 00:30:00', 'Local body')
+  await write('posts/utc.md', 'title: Later instant\ndate: 2024-02-29T17:00:00Z', 'UTC body')
+
+  await build(options)
+  for (const file of ['llms.txt', 'llms-full.txt']) {
+    const output = await fs.readFile(resolve(root, 'dist', file), 'utf8')
+    expect((await serve(`/${file}`)).body).toBe(output)
+    expect(output).toMatch(/Later instant.*Local midnight/s)
+    if (file === 'llms-full.txt')
+      expect(output.match(/- \*\*Date\*\*: 2024-03-01/g)).toHaveLength(2)
+  }
+})
+
+it('keeps date-only frontmatter on the same day west of UTC', async () => {
+  options.config.siteConfig.timezone = 'America/Los_Angeles'
+  await write('posts/day.md', 'title: Calendar day\ndate: 2024-03-01', 'Body')
+  expect((await serve('/llms-full.txt')).body).toContain('- **Date**: 2024-03-01')
+})
+
 describe('public text privacy', () => {
   it('keeps partial blocks and passwords out of search, generated files, and dev responses', async () => {
     const body = 'Public beginning.\n<!-- valaxy-encrypt-start:SECRET_PASSWORD -->\nSECRET_BEFORE_MORE\n<!-- more -->\nSECRET_AFTER_MORE\n<!-- valaxy-encrypt-end -->\nPublic ending.'
