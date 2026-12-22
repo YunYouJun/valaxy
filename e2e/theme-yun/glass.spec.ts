@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { env } from '../env'
 import { waitForHydration } from '../utils/hydration'
+import { expectTagHoverColor } from './tag-hover'
 
 test.use({ baseURL: env['theme-yun'], viewport: { width: 1440, height: 1000 } })
 
@@ -55,9 +56,7 @@ test('glass scroll controls and pagination retain their interactions', async ({ 
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
 
   const tag = page.locator('.yun-card-actions .post-tag').first()
-  await tag.hover()
-  const activeColor = await page.locator('.yun-nav-menu a[aria-current="page"]').evaluate(el => getComputedStyle(el).color)
-  await expect(tag).toHaveCSS('color', activeColor)
+  await expectTagHoverColor(tag, '--va-c-link')
 
   const pagination = page.locator('nav.pagination')
   await expect(pagination).toHaveCSS('backdrop-filter', /blur\(14px\)/)

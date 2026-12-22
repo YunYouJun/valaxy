@@ -1,11 +1,13 @@
 import { expect, test } from '@playwright/test'
 import { setup } from '../utils'
+import { waitForHydration } from '../utils/hydration'
 
 setup('theme-yun')
 
 test.describe('Encrypted Post', () => {
   test('encrypted post', async ({ page }) => {
     await page.goto('/posts/encrypted-post', { waitUntil: 'domcontentloaded' })
+    await waitForHydration(page)
 
     await page.waitForSelector('.markdown-body')
     await expect(page.locator('.decrypt-password-container')).toHaveCount(1)
@@ -24,6 +26,7 @@ test.describe('Encrypted Post', () => {
       { path: '/albums/sunset', password: 'test' },
     ]) {
       await page.goto(path, { waitUntil: 'domcontentloaded' })
+      await waitForHydration(page)
 
       const passwordInput = page.locator('.decrypt-password-container input')
       await passwordInput.fill(password)

@@ -7,6 +7,9 @@ const suite = process.env.PLAYWRIGHT_SUITE || 'all'
 const includeDocs = suite === 'all' || suite === 'docs'
 const includeYun = suite === 'all' || suite === 'yun'
 
+// These tests edit pages watched by the same Yun dev server.
+const yunFileTests = '**/theme-yun/{hmr,hmr-list,print}.spec.ts'
+
 /**
  * Read environment variables from file.
  * https://github.com/motdotla/dotenv
@@ -63,6 +66,7 @@ export default defineConfig({
       ],
       // Static HTML, hydration, and footnote tooltips run against production preview.
       testIgnore: [
+        yunFileTests,
         '**/*.ssg.spec.ts',
         '**/footnote-tooltip.spec.ts',
       ],
@@ -70,6 +74,12 @@ export default defineConfig({
     },
     ...includeYun
       ? [
+          {
+            name: 'yun-file-edits',
+            testMatch: yunFileTests,
+            workers: 1,
+            use: { ...devices['Desktop Chrome'] },
+          },
           {
             name: 'yun-footnote-desktop',
             testDir: './e2e/theme-yun',

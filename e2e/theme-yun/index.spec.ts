@@ -2,19 +2,15 @@ import { expect, test } from '@playwright/test'
 import { env } from '../env'
 import { setup } from '../utils'
 import { waitForHydration } from '../utils/hydration'
+import { expectTagHoverColor } from './tag-hover'
 
 setup('theme-yun')
 
 test.describe('Theme Yun', () => {
   test('banner', async ({ page }) => {
-    await page.goto('/')
-    // refresh to trigger animation
-    await page.reload()
-    // In nimbo mode, .char-box elements are transient (removed after ~1s animation).
-    // Wait directly for .char-box to appear instead of just the banner container.
-    await page.waitForSelector('.char-box', { timeout: 10000 })
-    await expect(page.locator('.char-box')).toHaveCount(6)
-    await expect(page.locator('.char-box').nth(0)).toHaveText('云')
+    // Nimbo removes the title when the intro animation ends.
+    await page.goto('/', { waitUntil: 'domcontentloaded' })
+    await expect(page.locator('#yun-banner .char-box')).toHaveText([...'云游君的小站'])
   })
 
   // new version deprecated
@@ -45,26 +41,13 @@ test.describe('Theme Yun', () => {
         const tag = tags.locator('.post-tag').first()
         await expect(tags).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
         await expect(tag).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
-        const linkColor = await page.locator('.yun-nav-menu a[aria-current="page"]').evaluate(el => getComputedStyle(el).color)
-        await tag.hover()
-        await expect(tag).toHaveCSS('color', linkColor)
+        await expectTagHoverColor(tag, '--va-c-link')
         await expect(tags).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
 
         await page.goto(`${baseURL}/tags/`, { waitUntil: 'domcontentloaded' })
         await waitForHydration(page)
 
-        const layoutTag = page.locator('.post-tag').first()
-        const primaryColor = await layoutTag.evaluate((el) => {
-          const probe = document.createElement('span')
-          probe.style.color = 'var(--va-c-primary)'
-          el.append(probe)
-          const color = getComputedStyle(probe).color
-          probe.remove()
-          return color
-        })
-        await layoutTag.hover()
-
-        await expect(layoutTag).toHaveCSS('color', primaryColor)
+        await expectTagHoverColor(page.locator('.post-tag').first(), '--va-c-primary')
       })
     }
   })

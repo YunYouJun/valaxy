@@ -1,9 +1,13 @@
 import fs from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { env } from '../env'
+import { waitForHydration } from '../utils/hydration'
 
 // Skip all tests when valaxy-blog directory is not available
 const skipAll = !fs.existsSync('valaxy-blog')
+
+// Avoid racing the transient intro against concurrent cold starts of the scaffold.
+test.describe.configure({ mode: 'default' })
 
 test.use({
   baseURL: env['create-valaxy'],
@@ -12,18 +16,17 @@ test.use({
 
 test.beforeEach(async ({ page }) => {
   test.skip(skipAll, 'valaxy-blog directory not found')
-  await page.goto('/')
+  await page.goto('/', { waitUntil: 'domcontentloaded' })
 })
 
 test.describe('Create Valaxy Demo', () => {
   test('basic', async ({ page }) => {
+    await waitForHydration(page)
     expect(page.url()).toContain(env['create-valaxy'])
   })
 
   test('banner', async ({ page }) => {
-    await page.waitForSelector('#yun-banner')
-    await expect(page.locator('.char-box')).toHaveCount(4)
-    await expect(page.locator('.char-box').nth(0)).toHaveText('我')
+    await expect(page.locator('#yun-banner .char-box')).toHaveText([...'我的小站'])
   })
 
   // new version yun deprecated sidebar
