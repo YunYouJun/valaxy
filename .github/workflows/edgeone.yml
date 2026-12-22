@@ -13,87 +13,90 @@ permissions:
   contents: read
 
 jobs:
-  deploy-mirrors:
+  build-mirrors:
     if: >-
       github.repository == 'YunYouJun/valaxy' &&
       ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
        (github.event_name == 'push' && github.ref_type == 'tag'))
     runs-on: ubuntu-latest
-    environment: edgeone-production
-    concurrency:
-      group: edgeone-production
-      queue: max
+    outputs:
+      deploy: ${{ steps.verify.outputs.deploy }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
     env:
       RELEASE_TAG: ${{ github.ref_name }}
     steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.sha }}
-          fetch-depth: 0
-          persist-credentials: false
+      - &checkout
+          uses: actions/checkout@v7
+          with:
+            ref: ${{ github.sha }}
+            fetch-depth: 0
+            persist-credentials: false
 
-      - name: Verify published release
-        id: verify
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ inputs.version }}
-        run: |
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-            if [[ ! "$VERSION" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
-              echo "::error::Expected a Valaxy version such as 1.7.1"
+      - &verify
+          name: Verify published release
+          id: verify
+          env:
+            GH_TOKEN: ${{ github.token }}
+            VERSION: ${{ inputs.version }}
+          run: |
+            if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+              if [[ ! "$VERSION" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+                echo "::error::Expected a Valaxy version such as 1.7.1"
+                exit 1
+              fi
+              RELEASE_TAG="v${VERSION#v}"
+            fi
+            # The paginated releases list can lag behind a release fetched by tag.
+            published() {
+              # shellcheck disable=SC2016 # GraphQL binds the variables passed with -f.
+              gh api graphql -f owner="$GITHUB_REPOSITORY_OWNER" -f repo="${GITHUB_REPOSITORY#*/}" -f tag="$1" \
+                -f query='query($owner:String!, $repo:String!, $tag:String!) {
+                  repository(owner:$owner, name:$repo) { release(tagName:$tag) { isDraft publishedAt } }
+                }' --jq '.data.repository.release | . != null and .isDraft == false and .publishedAt != null'
+            }
+            current_published="$(published "$RELEASE_TAG")"
+            if [[ "$current_published" != true ]]; then
+              echo "::error::$RELEASE_TAG has no published GitHub release."
               exit 1
             fi
-            RELEASE_TAG="v${VERSION#v}"
-          fi
-          # The paginated releases list can lag behind a release fetched by tag.
-          published() {
-            # shellcheck disable=SC2016 # GraphQL binds the variables passed with -f.
-            gh api graphql -f owner="$GITHUB_REPOSITORY_OWNER" -f repo="${GITHUB_REPOSITORY#*/}" -f tag="$1" \
-              -f query='query($owner:String!, $repo:String!, $tag:String!) {
-                repository(owner:$owner, name:$repo) { release(tagName:$tag) { isDraft publishedAt } }
-              }' --jq '.data.repository.release | . != null and .isDraft == false and .publishedAt != null'
-          }
-          current_published="$(published "$RELEASE_TAG")"
-          if [[ "$current_published" != true ]]; then
-            echo "::error::$RELEASE_TAG has no published GitHub release."
-            exit 1
-          fi
 
-          commit="$(git rev-parse --verify "refs/tags/$RELEASE_TAG^{commit}")"
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-            # Only an explicit dispatch may redeploy an older release from main.
-            git merge-base --is-ancestor "$commit" "$GITHUB_SHA"
-            git checkout --detach "$commit"
-            echo "RELEASE_TAG=$RELEASE_TAG" >> "$GITHUB_ENV"
-            echo 'deploy=true' >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          # Automatic retries must never replace a newer release.
-          [[ "$commit" == "$(git rev-parse HEAD)" ]]
-          tags="$(git tag --contains HEAD 'v*')"
-          while IFS= read -r tag; do
-            tag_commit="$(git rev-parse "$tag^{commit}")"
-            [[ "$tag_commit" != "$commit" ]] || continue
-            successor_published="$(published "$tag")"
-            if [[ "$successor_published" == true ]]; then
-              echo "::notice::$RELEASE_TAG has been superseded by $tag."
-              echo 'deploy=false' >> "$GITHUB_OUTPUT"
+            commit="$(git rev-parse --verify "refs/tags/$RELEASE_TAG^{commit}")"
+            if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+              # Only an explicit dispatch may redeploy an older release from main.
+              git merge-base --is-ancestor "$commit" "$GITHUB_SHA"
+              git checkout --detach "$commit"
+              echo "RELEASE_TAG=$RELEASE_TAG" >> "$GITHUB_ENV"
+              echo 'deploy=true' >> "$GITHUB_OUTPUT"
               exit 0
             fi
-          done <<< "$tags"
-          echo 'deploy=true' >> "$GITHUB_OUTPUT"
 
-      - name: Install pnpm
-        if: steps.verify.outputs.deploy == 'true'
-        uses: pnpm/action-setup@v6
+            # Automatic retries must never replace a newer release.
+            [[ "$commit" == "$(git rev-parse HEAD)" ]]
+            tags="$(git tag --contains HEAD 'v*')"
+            while IFS= read -r tag; do
+              tag_commit="$(git rev-parse "$tag^{commit}")"
+              [[ "$tag_commit" != "$commit" ]] || continue
+              successor_published="$(published "$tag")"
+              if [[ "$successor_published" == true ]]; then
+                echo "::notice::$RELEASE_TAG has been superseded by $tag."
+                echo 'deploy=false' >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+            done <<< "$tags"
+            echo 'deploy=true' >> "$GITHUB_OUTPUT"
 
-      - name: Use Node.js LTS
-        if: steps.verify.outputs.deploy == 'true'
-        uses: actions/setup-node@v7
-        with:
-          node-version: 'lts/*'
-          package-manager-cache: false
+      - &pnpm
+          name: Install pnpm
+          if: steps.verify.outputs.deploy == 'true'
+          uses: pnpm/action-setup@v6
+
+      - &node
+          name: Use Node.js LTS
+          if: steps.verify.outputs.deploy == 'true'
+          uses: actions/setup-node@v7
+          with:
+            node-version: 'lts/*'
+            package-manager-cache: false
 
       - name: Build the sites from the release commit
         if: steps.verify.outputs.deploy == 'true'
@@ -105,7 +108,45 @@ jobs:
           cp -R demo/yun/edge-functions demo/yun/dist/
           printf '%s\n' '{"private":true,"type":"module"}' > demo/yun/dist/package.json
 
+      - uses: actions/upload-artifact@v7
+        id: upload
+        if: steps.verify.outputs.deploy == 'true'
+        with:
+          name: mirrors
+          path: |
+            docs/dist
+            demo/yun/dist
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+
+  deploy-mirrors:
+    needs: build-mirrors
+    if: needs.build-mirrors.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    environment: edgeone-production
+    concurrency:
+      group: edgeone-production
+      queue: max
+    env:
+      RELEASE_TAG: ${{ github.ref_name }}
+    steps:
+      # Recheck publication and newer releases even on a deploy-only rerun.
+      - *checkout
+      - *verify
+      - uses: actions/download-artifact@v8
+        if: steps.verify.outputs.deploy == 'true'
+        with:
+          artifact-ids: ${{ needs.build-mirrors.outputs.artifact }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/mirrors
+
+      - *pnpm
+      - *node
+
       - name: Deploy production sites to EdgeOne
+        working-directory: ${{ runner.temp }}/mirrors
         if: steps.verify.outputs.deploy == 'true'
         shell: bash
         env:
@@ -113,6 +154,10 @@ jobs:
           EDGEONE_PAGES_API_REGION: china
         run: |
           : "${EDGEONE_PAGES_API_TOKEN:?Configure EDGEONE_PAGES_API_TOKEN in the edgeone-production environment}"
+          if [[ "$EDGEONE_PAGES_API_TOKEN" =~ [[:space:]] ]]; then
+            echo "::error::The EdgeOne secret contains whitespace. Save only the API token."
+            exit 1
+          fi
           max_attempts="${EDGEONE_DEPLOY_MAX_ATTEMPTS:-4}"
           retry_base_delay="${EDGEONE_DEPLOY_RETRY_DELAY:-15}"
           deploy() {
@@ -155,6 +200,24 @@ jobs:
                 continue
               fi
 
+              if [[ "$output" == *"Invalid EDGEONE_PAGES_API_TOKEN."* ]]; then
+                # CLI suppresses HTTP errors during its region probes. Never log response bodies.
+                node --input-type=module <<'JS'
+          try {
+            const response = await fetch('https://pages-api.cloud.tencent.com/v1', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + process.env.EDGEONE_PAGES_API_TOKEN },
+              body: JSON.stringify({ Action: 'DescribePagesProjects', PageNumber: 1, PageSize: 1 }),
+              signal: AbortSignal.timeout(15000),
+            })
+            const data = await response.json().catch(() => null)
+            console.error('EdgeOne project query HTTP', response.status, 'API code', Number.isInteger(data?.Code) ? data.Code : 'unknown')
+          }
+          catch {
+            console.error('EdgeOne project query failed before receiving an HTTP response')
+          }
+          JS
+              fi
               return "$exit_code"
             done
 
