@@ -1,27 +1,28 @@
 name: PR Merged
 
 on:
-  pull_request_target:
-    branches:
-      - main
-    types:
-      - closed
+  push:
+    branches: [main]
 
-# due to permission, we should use pull_request_target instead of pull_request_view to trigger
-# another way: https://stackoverflow.com/a/71683208/7450566
+permissions:
+  contents: read
+  pull-requests: write
 
 jobs:
   if_merged:
     runs-on: ubuntu-latest
     steps:
-      - name: reply yun approved image
-        if: github.event.pull_request.merged == true
-        uses: actions/github-script@v9
+      - uses: actions/github-script@v9
         with:
           script: |
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
+            const { data } = await github.rest.repos.listPullRequestsAssociatedWithCommit({
+              ...context.repo,
+              commit_sha: context.sha,
+            })
+            const pr = data.find(p => p.merged_at && p.base.ref === 'main' && p.merge_commit_sha === context.sha)
+            if (!pr) return
+            await github.rest.issues.createComment({
+              ...context.repo,
+              issue_number: pr.number,
               body: '<img width="200" src="https://user-images.githubusercontent.com/25154432/222963476-672010d2-6b54-478b-99c7-2c330f636bd0.png" alt="Yun Good!" />'
             })

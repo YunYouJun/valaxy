@@ -13,6 +13,7 @@ const sources = Object.fromEntries(readdirSync(workflowsDir)
 interface Workflow {
   on: Record<string, { inputs?: Record<string, { required: boolean, type: string }>, tags?: string[] }>
   jobs: Record<string, {
+    uses?: string
     environment?: string
     if?: string
     needs?: string
@@ -30,11 +31,13 @@ interface Workflow {
 }
 
 const release = load(sources['release.yml']) as Workflow
+const mirrors = load(sources['edgeone.yml']) as Workflow
+const mirrorJob = mirrors.jobs['deploy-mirrors']
 const legacyAddon = load(sources['release-addon.yml']) as Workflow
 const addonDirectory = /^\$\{\{\s*steps\.addon\.outputs\.dir\s*\}\}$/
 
-function runEdgeOneDeployScript(fakePnpmBody: string) {
-  const upload = release.jobs['deploy-mirrors'].steps.find(step => step.run?.includes('makers deploy'))!
+function runEdgeOneDeployScript(fakePnpmBody: string, servedVersion = '1.7.1') {
+  const upload = mirrorJob.steps.find(step => step.run?.includes('makers deploy'))!
   const tempDir = mkdtempSync(join(tmpdir(), 'valaxy-edgeone-retry-'))
   const binDir = join(tempDir, 'bin')
   const callLogPath = join(tempDir, 'calls.log')
@@ -44,6 +47,10 @@ function runEdgeOneDeployScript(fakePnpmBody: string) {
     mkdirSync(join(tempDir, 'demo', 'yun', 'dist'), { recursive: true })
     mkdirSync(binDir, { recursive: true })
 
+    writeFileSync(join(binDir, 'curl'), `#!/bin/bash
+echo '<meta name="generator" content="Valaxy ${servedVersion}">'
+`, { mode: 0o755 })
+    writeFileSync(join(binDir, 'sleep'), '#!/bin/bash\nexit 0', { mode: 0o755 })
     const fakePnpmPath = join(binDir, 'pnpm')
     writeFileSync(fakePnpmPath, `#!/usr/bin/env bash
 set -euo pipefail
@@ -70,6 +77,7 @@ ${fakePnpmBody}
         PATH: `${binDir}:${process.env.PATH ?? ''}`,
         CALL_LOG: callLogPath,
         EDGEONE_PAGES_API_TOKEN: 'test-token',
+        RELEASE_TAG: 'v1.7.1',
         EDGEONE_DEPLOY_RETRY_DELAY: '0',
         EDGEONE_DEPLOY_MAX_ATTEMPTS: '3',
       },
@@ -92,7 +100,7 @@ describe('npm release workflows', () => {
       expect(sources[filename]).not.toMatch(/NPM_TOKEN|NODE_AUTH_TOKEN/)
       const workflow = load(sources[filename]) as Workflow
       const publishers = Object.entries(workflow.jobs)
-        .filter(([, job]) => job.steps.some(step => /^\s*pnpm [^\n]*\bpublish --access public\b/m.test(step.run ?? '')))
+        .filter(([, job]) => job.steps?.some(step => /^\s*pnpm [^\n]*\bpublish --access public\b/m.test(step.run ?? '')))
       expect(publishers.map(([name]) => name).sort()).toEqual(
         filename === 'release.yml' ? ['release', 'release-addon'] : ['release-addon'],
       )
@@ -119,12 +127,16 @@ describe('npm release workflows', () => {
     expect(job.needs).toBe('release')
     expect(job.if).toBe('github.repository == \'YunYouJun/valaxy\'')
     expect(job.permissions).toEqual({ contents: 'read' })
-    expect(job.environment).toBe('edgeone-production')
-    expect(job.concurrency).toEqual({ group: 'edgeone-production', queue: 'max' })
-    expect(job.steps).toContainEqual(expect.objectContaining({
+    expect(job.uses).toBe('./.github/workflows/edgeone.yml')
+    expect(mirrors.on).toHaveProperty('workflow_call')
+    expect(mirrors.on.workflow_dispatch.inputs?.version).toMatchObject({ required: true, type: 'string' })
+    expect(mirrorJob.if).toContain('github.ref == \'refs/heads/main\'')
+    expect(mirrorJob.environment).toBe('edgeone-production')
+    expect(mirrorJob.concurrency).toEqual({ group: 'edgeone-production', queue: 'max' })
+    expect(mirrorJob.steps).toContainEqual(expect.objectContaining({
       with: { 'ref': expect.stringMatching(/^\$\{\{ github\.sha \}\}$/), 'fetch-depth': 0, 'persist-credentials': false },
     }))
-    const upload = job.steps.find(step => step.run?.includes('makers deploy'))!
+    const upload = mirrorJob.steps.find(step => step.run?.includes('makers deploy'))!
     expect(upload.if).toBe('steps.verify.outputs.deploy == \'true\'')
     expect(upload.env?.EDGEONE_PAGES_API_TOKEN).toMatch(/^\$\{\{ secrets\.EDGEONE_PAGES_API_TOKEN \}\}$/)
     expect(upload.run).toContain('deploy docs/dist yunyoujun-valaxy-upload')
@@ -148,27 +160,33 @@ describe('npm release workflows', () => {
   })
 
   it.skipIf(process.platform === 'win32').each([
-    ['true', 'false', 0, 'deploy=true'],
-    ['true', 'true', 0, 'deploy=false'],
-    ['false', 'false', 1, ''],
-    ['true', 'error', 1, ''],
-  ] as const)('verifies mirror releases by tag (current=%s, successor=%s)', (current, successor, status, output) => {
-    const script = release.jobs['deploy-mirrors'].steps.find(step => step.id === 'verify')!.run!
+    ['true', 'false', '', 0, 'deploy=true'],
+    ['true', 'true', '', 0, 'deploy=false'],
+    ['false', 'false', '', 1, ''],
+    ['true', 'error', '', 1, ''],
+    ['true', 'true', '1.7.1', 0, 'deploy=true'],
+    ['true', 'false', 'v1.7.1', 0, 'deploy=true'],
+    ['false', 'false', '1.7.1', 1, ''],
+    ['true', 'false', 'main', 1, ''],
+  ] as const)('verifies mirror releases (current=%s, successor=%s, input=%s)', (current, successor, version, status, output) => {
+    const script = mirrorJob.steps.find(step => step.id === 'verify')!.run!
     const cwd = mkdtempSync(join(tmpdir(), 'valaxy-mirror-gate-'))
     try {
       const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', ...args], { cwd })
       git('init', '--quiet')
       git('commit', '--allow-empty', '-qm', 'first')
-      git('tag', 'v1')
+      git('tag', 'v1.7.1')
       git('commit', '--allow-empty', '-qm', 'second')
       git('tag', 'v2')
-      git('checkout', '--quiet', '--detach', 'v1')
+      const sha = git('rev-parse', 'HEAD').toString().trim()
+      if (!version)
+        git('checkout', '--quiet', '--detach', 'v1.7.1')
 
       writeFileSync(join(cwd, 'gh'), `#!/usr/bin/env bash
 [[ "$1 $2" == "api graphql" ]] || exit 1
 for arg in "$@"; do
   case "$arg" in
-    tag=v1) echo "$CURRENT"; exit 0 ;;
+    tag=v1.7.1) echo "$CURRENT"; exit 0 ;;
     tag=v2) [[ "$SUCCESSOR" != error ]] || exit 1; echo "$SUCCESSOR"; exit 0 ;;
   esac
 done
@@ -178,10 +196,27 @@ exit 1
       writeFileSync(out, '')
       const result = spawnSync('bash', ['-eo', 'pipefail', '-c', script], {
         cwd,
-        env: { ...process.env, PATH: `${cwd}:${process.env.PATH}`, GITHUB_REPOSITORY: 'owner/repo', GITHUB_REPOSITORY_OWNER: 'owner', RELEASE_TAG: 'v1', GITHUB_OUTPUT: out, CURRENT: current, SUCCESSOR: successor },
+        env: {
+          ...process.env,
+          PATH: `${cwd}:${process.env.PATH}`,
+          GITHUB_REPOSITORY: 'owner/repo',
+          GITHUB_REPOSITORY_OWNER: 'owner',
+          GITHUB_EVENT_NAME: version ? 'workflow_dispatch' : 'push',
+          GITHUB_SHA: sha,
+          GITHUB_ENV: join(cwd, 'env'),
+          GITHUB_OUTPUT: out,
+          RELEASE_TAG: version ? 'main' : 'v1.7.1',
+          VERSION: version,
+          CURRENT: current,
+          SUCCESSOR: successor,
+        },
       })
       expect(result.status).toBe(status)
       expect(readFileSync(out, 'utf8').trim()).toBe(output)
+      if (version && !status) {
+        expect(git('rev-parse', 'HEAD')).toEqual(git('rev-parse', 'v1.7.1'))
+        expect(readFileSync(join(cwd, 'env'), 'utf8').trim()).toBe('RELEASE_TAG=v1.7.1')
+      }
     }
     finally {
       rmSync(cwd, { recursive: true, force: true })
@@ -252,6 +287,14 @@ fi
 `)
     expect(result.status).toBe(0)
     expect(calls).toHaveLength(4)
+  })
+
+  it.skipIf(process.platform === 'win32')('accepts a post-deploy 522 only when production serves the release', () => {
+    const timeout = 'echo "Deploy Success"; echo "API request failed (522)"; exit 1'
+    const { result, calls } = runEdgeOneDeployScript(timeout)
+    expect(result.status).toBe(0)
+    expect(calls).toHaveLength(2)
+    expect(runEdgeOneDeployScript(timeout, '1.7.10').result.status).toBe(1)
   })
 
   it.skipIf(process.platform === 'win32')('fails fast on non-transient EdgeOne errors', () => {

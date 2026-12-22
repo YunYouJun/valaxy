@@ -298,4 +298,4 @@ pnpm release --publish      # Tag the checked, committed version from current ma
 
 Preparation does not commit, tag or push. Merge the reviewed version changes first. Publication requires a clean `main` matching `origin/main` and pushes only the exact release tag. The tag workflow repeats `check:release` before npm publication. Production High/Critical advisories block this check.
 
-Releases are automated via `.github/workflows/release.yml`
+Releases are automated via `.github/workflows/release.yml`. To redeploy only the [EdgeOne mirrors](docs/releases/edgeone.md), run `gh workflow run edgeone.yml --ref main -f version=1.7.1` with the intended published version.
