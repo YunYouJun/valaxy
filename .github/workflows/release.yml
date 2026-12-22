@@ -185,7 +185,8 @@ jobs:
                 return 0
               fi
 
-              if (( attempt < max_attempts )) && grep -Eiq 'API request failed \((408|429|5[0-9]{2})\)|ETIMEDOUT|ECONNRESET|ECONNREFUSED|EAI_AGAIN|socket hang up|timeout' <<< "$output"; then
+              # CLI 1.7.6 also reports failed DescribePagesProjects probes as an invalid token.
+              if (( attempt < max_attempts )) && grep -Eiq 'API request failed \((408|429|5[0-9]{2})\)|ETIMEDOUT|ECONNRESET|ECONNREFUSED|EAI_AGAIN|socket hang up|timeout|Invalid EDGEONE_PAGES_API_TOKEN\.' <<< "$output"; then
                 local delay=$(( attempt * retry_base_delay ))
                 echo "::warning::Transient EdgeOne API failure deploying $name (attempt $attempt/$max_attempts); retrying in ${delay}s..."
                 if (( delay > 0 )); then
