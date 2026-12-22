@@ -168,9 +168,11 @@ The workflow uses Node.js LTS and the pnpm version pinned in `package.json`'s `p
 - Login to your Cloudflare account and navigate to "Workers and Pages" page.
 - Click `Create a project` and `Connect to Git`, then select your GitHub or GitLab repository and click `Begin setup`.
 - Select your Production branch.
-- Set `Build output directory` to `pnpm build` .
-- Set `Build output directory` to `dist` .
+- Set `Build command` to `pnpm build`.
+- Set `Build output directory` to `dist`.
 - Then click "Save and Deploy".
+
+To serve one site on multiple domains, add each domain under **Custom domains** in the same Pages project and follow the DNS instructions. Once each domain is **Active**, check the home page and a post over HTTPS.
 
 ### Nginx
 
