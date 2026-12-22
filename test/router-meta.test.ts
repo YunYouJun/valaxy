@@ -38,7 +38,7 @@ describe('route metadata refresh', () => {
   })
 })
 
-describe('route metadata dates', () => {
+describe('route metadata for Markdown pages', () => {
   const created = '2024-01-01T10:00:00+08:00'
   const updated = '2024-06-01T10:00:00+08:00'
   let base: Awaited<ReturnType<typeof resolveOptions>>
@@ -109,6 +109,28 @@ describe('route metadata dates', () => {
     await router.extendRoute!(route as unknown as Parameters<NonNullable<typeof router.extendRoute>>[0])
     return { path: route.fullPath, ...route.meta.frontmatter }
   }
+
+  it('keeps page collections available to extendMd without copying them into route frontmatter', async () => {
+    const pageFields = {
+      albums: ['summer'],
+      girls: ['alice'],
+      links: ['home'],
+      photos: ['sunset.jpg'],
+      excerpt: 'Highlights',
+    }
+    const frontmatter = { title: 'Gallery', ...pageFields }
+    writeFileSync(join(root, 'pages/posts/gallery.md'), `---\n${JSON.stringify(frontmatter)}\n---\n`)
+    const extendMd = vi.fn<NonNullable<typeof app.options.config.extendMd>>()
+    app.options.config.extendMd = extendMd
+
+    const post = await resolvePost('gallery.md')
+    const { data, route } = extendMd.mock.calls[0][0]
+    expect(data).toMatchObject(frontmatter)
+    expect(post.title).toBe(frontmatter.title)
+    expect(route.meta.excerpt).toBe(pageFields.excerpt)
+    for (const key of Object.keys(pageFields))
+      expect(post).not.toHaveProperty(key)
+  })
 
   it('uses commit dates for routes and orders posts by their Git update time', async () => {
     git(['init'])
