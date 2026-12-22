@@ -51,6 +51,10 @@ function runEdgeOneDeployScript(fakePnpmBody: string, servedVersion = '1.7.1') {
 echo '<meta name="generator" content="Valaxy ${servedVersion}">'
 `, { mode: 0o755 })
     writeFileSync(join(binDir, 'sleep'), '#!/bin/bash\nexit 0', { mode: 0o755 })
+    writeFileSync(join(tempDir, 'fetch.cjs'), `global.fetch = async () => ({
+      status: 522,
+      json: async () => ({ Code: -1, Message: 'private error details' }),
+    })`)
     const fakePnpmPath = join(binDir, 'pnpm')
     writeFileSync(fakePnpmPath, `#!/usr/bin/env bash
 set -euo pipefail
@@ -76,6 +80,7 @@ ${fakePnpmBody}
         ...process.env,
         PATH: `${binDir}:${process.env.PATH ?? ''}`,
         CALL_LOG: callLogPath,
+        NODE_OPTIONS: `--require="${join(tempDir, 'fetch.cjs')}"`,
         EDGEONE_PAGES_API_TOKEN: 'test-token',
         RELEASE_TAG: 'v1.7.1',
         EDGEONE_DEPLOY_RETRY_DELAY: '0',
@@ -130,7 +135,13 @@ describe('npm release workflows', () => {
     expect(job.uses).toBe('./.github/workflows/edgeone.yml')
     expect(mirrors.on).toHaveProperty('workflow_call')
     expect(mirrors.on.workflow_dispatch.inputs?.version).toMatchObject({ required: true, type: 'string' })
-    expect(mirrorJob.if).toContain('github.ref == \'refs/heads/main\'')
+    const build = mirrors.jobs['build-mirrors']
+    expect(build.environment).toBeUndefined()
+    expect(build.steps.some(step => step.run?.includes('pnpm docs:build'))).toBe(true)
+    expect(mirrorJob.steps.some(step => step.run?.includes('pnpm docs:build'))).toBe(false)
+    expect(mirrorJob.needs).toBe('build-mirrors')
+    expect(mirrorJob.steps.find(step => step.id === 'verify')).toEqual(build.steps.find(step => step.id === 'verify'))
+    expect(build.if).toContain('github.ref == \'refs/heads/main\'')
     expect(mirrorJob.environment).toBe('edgeone-production')
     expect(mirrorJob.concurrency).toEqual({ group: 'edgeone-production', queue: 'max' })
     expect(mirrorJob.steps).toContainEqual(expect.objectContaining({
@@ -295,6 +306,14 @@ fi
     expect(result.status).toBe(0)
     expect(calls).toHaveLength(2)
     expect(runEdgeOneDeployScript(timeout, '1.7.10').result.status).toBe(1)
+  })
+
+  it.skipIf(process.platform === 'win32')('reports only HTTP and API codes after repeated token probe failures', () => {
+    const { result, calls } = runEdgeOneDeployScript('echo "Invalid EDGEONE_PAGES_API_TOKEN."; exit 1')
+    expect(result.status).toBe(1)
+    expect(calls).toHaveLength(3)
+    expect(result.stderr).toContain('HTTP 522 API code -1')
+    expect(result.stderr).not.toMatch(/test-token|private error details/)
   })
 
   it.skipIf(process.platform === 'win32')('fails fast on non-transient EdgeOne errors', () => {
