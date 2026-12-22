@@ -26,77 +26,77 @@ jobs:
       RELEASE_TAG: ${{ github.ref_name }}
     steps:
       - &checkout
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ github.sha }}
-          fetch-depth: 0
-          persist-credentials: false
+          uses: actions/checkout@v7
+          with:
+            ref: ${{ github.sha }}
+            fetch-depth: 0
+            persist-credentials: false
 
       - &verify
-        name: Verify published release
-        id: verify
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ inputs.version }}
-        run: |
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-            if [[ ! "$VERSION" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
-              echo "::error::Expected a Valaxy version such as 1.7.1"
+          name: Verify published release
+          id: verify
+          env:
+            GH_TOKEN: ${{ github.token }}
+            VERSION: ${{ inputs.version }}
+          run: |
+            if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+              if [[ ! "$VERSION" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+                echo "::error::Expected a Valaxy version such as 1.7.1"
+                exit 1
+              fi
+              RELEASE_TAG="v${VERSION#v}"
+            fi
+            # The paginated releases list can lag behind a release fetched by tag.
+            published() {
+              # shellcheck disable=SC2016 # GraphQL binds the variables passed with -f.
+              gh api graphql -f owner="$GITHUB_REPOSITORY_OWNER" -f repo="${GITHUB_REPOSITORY#*/}" -f tag="$1" \
+                -f query='query($owner:String!, $repo:String!, $tag:String!) {
+                  repository(owner:$owner, name:$repo) { release(tagName:$tag) { isDraft publishedAt } }
+                }' --jq '.data.repository.release | . != null and .isDraft == false and .publishedAt != null'
+            }
+            current_published="$(published "$RELEASE_TAG")"
+            if [[ "$current_published" != true ]]; then
+              echo "::error::$RELEASE_TAG has no published GitHub release."
               exit 1
             fi
-            RELEASE_TAG="v${VERSION#v}"
-          fi
-          # The paginated releases list can lag behind a release fetched by tag.
-          published() {
-            # shellcheck disable=SC2016 # GraphQL binds the variables passed with -f.
-            gh api graphql -f owner="$GITHUB_REPOSITORY_OWNER" -f repo="${GITHUB_REPOSITORY#*/}" -f tag="$1" \
-              -f query='query($owner:String!, $repo:String!, $tag:String!) {
-                repository(owner:$owner, name:$repo) { release(tagName:$tag) { isDraft publishedAt } }
-              }' --jq '.data.repository.release | . != null and .isDraft == false and .publishedAt != null'
-          }
-          current_published="$(published "$RELEASE_TAG")"
-          if [[ "$current_published" != true ]]; then
-            echo "::error::$RELEASE_TAG has no published GitHub release."
-            exit 1
-          fi
 
-          commit="$(git rev-parse --verify "refs/tags/$RELEASE_TAG^{commit}")"
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-            # Only an explicit dispatch may redeploy an older release from main.
-            git merge-base --is-ancestor "$commit" "$GITHUB_SHA"
-            git checkout --detach "$commit"
-            echo "RELEASE_TAG=$RELEASE_TAG" >> "$GITHUB_ENV"
-            echo 'deploy=true' >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          # Automatic retries must never replace a newer release.
-          [[ "$commit" == "$(git rev-parse HEAD)" ]]
-          tags="$(git tag --contains HEAD 'v*')"
-          while IFS= read -r tag; do
-            tag_commit="$(git rev-parse "$tag^{commit}")"
-            [[ "$tag_commit" != "$commit" ]] || continue
-            successor_published="$(published "$tag")"
-            if [[ "$successor_published" == true ]]; then
-              echo "::notice::$RELEASE_TAG has been superseded by $tag."
-              echo 'deploy=false' >> "$GITHUB_OUTPUT"
+            commit="$(git rev-parse --verify "refs/tags/$RELEASE_TAG^{commit}")"
+            if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+              # Only an explicit dispatch may redeploy an older release from main.
+              git merge-base --is-ancestor "$commit" "$GITHUB_SHA"
+              git checkout --detach "$commit"
+              echo "RELEASE_TAG=$RELEASE_TAG" >> "$GITHUB_ENV"
+              echo 'deploy=true' >> "$GITHUB_OUTPUT"
               exit 0
             fi
-          done <<< "$tags"
-          echo 'deploy=true' >> "$GITHUB_OUTPUT"
+
+            # Automatic retries must never replace a newer release.
+            [[ "$commit" == "$(git rev-parse HEAD)" ]]
+            tags="$(git tag --contains HEAD 'v*')"
+            while IFS= read -r tag; do
+              tag_commit="$(git rev-parse "$tag^{commit}")"
+              [[ "$tag_commit" != "$commit" ]] || continue
+              successor_published="$(published "$tag")"
+              if [[ "$successor_published" == true ]]; then
+                echo "::notice::$RELEASE_TAG has been superseded by $tag."
+                echo 'deploy=false' >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+            done <<< "$tags"
+            echo 'deploy=true' >> "$GITHUB_OUTPUT"
 
       - &pnpm
-        name: Install pnpm
-        if: steps.verify.outputs.deploy == 'true'
-        uses: pnpm/action-setup@v6
+          name: Install pnpm
+          if: steps.verify.outputs.deploy == 'true'
+          uses: pnpm/action-setup@v6
 
       - &node
-        name: Use Node.js LTS
-        if: steps.verify.outputs.deploy == 'true'
-        uses: actions/setup-node@v7
-        with:
-          node-version: 'lts/*'
-          package-manager-cache: false
+          name: Use Node.js LTS
+          if: steps.verify.outputs.deploy == 'true'
+          uses: actions/setup-node@v7
+          with:
+            node-version: 'lts/*'
+            package-manager-cache: false
 
       - name: Build the sites from the release commit
         if: steps.verify.outputs.deploy == 'true'
