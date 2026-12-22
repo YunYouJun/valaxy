@@ -318,6 +318,8 @@ When enabled, the build output will include:
 - `/llms-full.txt` — All page content concatenated (optional)
 - `/*.md` — Raw Markdown files for each page, accessible via URL
 
+When you set `timezone` in `site.config.ts`, Valaxy uses it to interpret timestamps without an offset when sorting posts and to display dates in `llms-full.txt`. A date without a time, such as `2024-03-01`, keeps its calendar day.
+
 Themes can use the `useCopyMarkdown()` composable to add a "Copy Markdown" button on post pages (built-in support in Yun theme).
 
 - `enable`: Whether to enable the LLMS module. Default is `false`, disabled.

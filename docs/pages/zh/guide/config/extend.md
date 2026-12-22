@@ -318,6 +318,8 @@ Valaxy 内置了 LLMS 模块，遵循 [llms.txt 标准](https://llmstxt.org/)，
 - `/llms-full.txt` — 所有页面内容的合集（可选）
 - `/*.md` — 每个页面的原始 Markdown 文件，可通过 URL 直接访问
 
+在 `site.config.ts` 中设置 `timezone` 后，Valaxy 排序时会按站点时区解析未指定时区偏移的时间，并按站点时区显示 `llms-full.txt` 中的日期。只写日期（如 `2024-03-01`）时，日期保持不变。
+
 同时，主题可以利用 `useCopyMarkdown()` composable 为文章页添加「复制 Markdown」按钮（Yun 主题已内置支持）。
 
 - `enable`: 是否启用 LLMS 模块。默认 `false`，关闭。
