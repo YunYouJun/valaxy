@@ -24,25 +24,31 @@ function cancelPending() {
   abortController = null
 }
 
+function resolveSaySource(say: typeof themeConfig.value.say): { useHitokoto: boolean, api: string } | null {
+  if (!say?.enable)
+    return null
+
+  const useHitokoto = Boolean(say.hitokoto?.enable)
+  const api = useHitokoto ? say.hitokoto?.api : say.api
+  if (!api)
+    return null
+
+  return { useHitokoto, api }
+}
+
 /**
  * 获取在线 API 语录
  */
 async function fetchApiToSay() {
   cancelPending()
 
-  const say = themeConfig.value.say
-  if (!say?.enable) {
+  const source = resolveSaySource(themeConfig.value.say)
+  if (!source) {
     resetSay()
     return
   }
 
-  const useHitokoto = Boolean(say.hitokoto?.enable)
-  const api = useHitokoto ? say.hitokoto?.api : say.api
-  if (!api) {
-    resetSay()
-    return
-  }
-
+  const { useHitokoto, api } = source
   const currentRequestId = requestId
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
   abortController = controller
@@ -56,10 +62,8 @@ async function fetchApiToSay() {
     if (!isMounted || currentRequestId !== requestId)
       return
 
-    const activeSay = themeConfig.value.say
-    const activeUseHitokoto = Boolean(activeSay?.hitokoto?.enable)
-    const activeApi = activeUseHitokoto ? activeSay?.hitokoto?.api : activeSay?.api
-    if (!activeSay?.enable || activeUseHitokoto !== useHitokoto || activeApi !== api)
+    const activeSource = resolveSaySource(themeConfig.value.say)
+    if (!activeSource || activeSource.useHitokoto !== useHitokoto || activeSource.api !== api)
       return
 
     if (useHitokoto) {
@@ -99,6 +103,7 @@ async function fetchApiToSay() {
       return
     if (!isMounted || currentRequestId !== requestId)
       return
+    resetSay()
     console.error(err instanceof Error ? err.message : String(err))
   }
   finally {
@@ -119,12 +124,8 @@ onBeforeUnmount(() => {
 
 watch(
   () => {
-    const say = themeConfig.value.say
-    if (!say?.enable)
-      return 'disabled'
-    const useHitokoto = Boolean(say.hitokoto?.enable)
-    const api = useHitokoto ? say.hitokoto?.api : say.api
-    return `${useHitokoto ? 'hitokoto' : 'custom'}:${api ?? ''}`
+    const source = resolveSaySource(themeConfig.value.say)
+    return source ? `${source.useHitokoto ? 'hitokoto' : 'custom'}:${source.api}` : 'disabled'
   },
   () => {
     if (!isMounted)

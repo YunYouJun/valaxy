@@ -104,7 +104,7 @@ describe('valaxy-theme-yun YunSay', () => {
   })
 
   it('fetches and renders hitokoto quote by default', async () => {
-    const fetchMock = vi.fn(async () => ({
+    const fetchMock = vi.fn(async (_url: string) => ({
       ok: true,
       status: 200,
       json: async () => ({
@@ -360,6 +360,52 @@ describe('valaxy-theme-yun YunSay', () => {
     pending.reject({ name: 'AbortError', message: 'Aborted' })
     await flushPromises()
     expect(errorSpy).not.toHaveBeenCalled()
+  })
+
+  it('clears stale quote when switching to a provider that fails', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url === 'https://v1.hitokoto.cn') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            hitokoto: 'Old Hitokoto',
+            from_who: 'Alice',
+            from: 'Book',
+          }),
+        }
+      }
+      return {
+        ok: false,
+        status: 500,
+        json: async () => ({}),
+      }
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const root = mountComponent()
+    await flushPromises()
+    expect(root.querySelector('.say-content')?.textContent).toBe('Old Hitokoto')
+    expect(root.querySelector('.say-author')?.textContent?.trim()).toBe('Alice')
+    expect(root.querySelector('.say-from')?.textContent).toBe('Book')
+
+    themeConfigRef.value = {
+      say: {
+        enable: true,
+        api: '/broken.json',
+        hitokoto: {
+          enable: false,
+          api: 'https://v1.hitokoto.cn',
+        },
+      },
+    }
+    await flushPromises()
+
+    expect(errorSpy).toHaveBeenCalledWith('/broken.json, HTTP error, status = 500')
+    expect(root.querySelector('.say-content')).toBeNull()
+    expect(root.querySelector('.say-author')).toBeNull()
+    expect(root.querySelector('.say-from')).toBeNull()
   })
 
   it('does not call fetch during SSR', async () => {
