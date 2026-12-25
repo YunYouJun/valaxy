@@ -1,5 +1,48 @@
+import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import { env } from '../env'
+
+async function stubExternalRequests(page: Page) {
+  await page.route(/fonts\.(googleapis|loli)\.com/, route => route.fulfill({ contentType: 'text/css', body: '' }))
+  await page.route('https://v1.hitokoto.cn/**', route => route.fulfill({
+    json: { hitokoto: 'Stable quote.', from_who: 'Valaxy', from: 'E2E' },
+  }))
+}
+
+async function expectPrologueClearance(page: Page) {
+  const navMenu = page.locator('.yun-nav-menu')
+  const avatar = page.locator('.yun-home-prologue-content .yun-square')
+  const navigation = page.locator('.yun-home-prologue-content .prologue-navigation')
+  const goDown = page.getByRole('button', { name: 'go-down' })
+
+  await expect(avatar).toBeVisible()
+  await expect(navigation).toBeVisible()
+  await expect(goDown).toBeVisible()
+
+  const boxes = await Promise.all([
+    navMenu.boundingBox(),
+    avatar.boundingBox(),
+    navigation.boundingBox(),
+    goDown.boundingBox(),
+  ])
+  const [navBox, avatarBox, navigationBox, goDownBox] = boxes
+  expect(navBox).not.toBeNull()
+  expect(avatarBox).not.toBeNull()
+  expect(navigationBox).not.toBeNull()
+  expect(goDownBox).not.toBeNull()
+
+  expect(avatarBox!.y).toBeGreaterThanOrEqual(navBox!.y + navBox!.height)
+  expect(navigationBox!.y + navigationBox!.height + 8).toBeLessThanOrEqual(goDownBox!.y)
+}
+
+async function expectGoDownScroll(page: Page) {
+  const expectedY = await page.evaluate(() => {
+    const banner = document.getElementById('yun-banner')!
+    return Math.max(0, Math.min(banner.clientHeight - 50, document.documentElement.scrollHeight - window.innerHeight))
+  })
+  await page.getByRole('button', { name: 'go-down' }).click()
+  await expect.poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - expectedY)).toBeLessThanOrEqual(2)
+}
 
 test('keeps the mobile profile visible if the entry script arrives after the fallback', async ({ page }) => {
   const viewport = { width: 412, height: 823 }
@@ -230,4 +273,99 @@ test('restores the home banner height when a hidden iframe becomes visible', asy
   })
   await expect.poll(() => frame.locator('#yun-banner').evaluate(element => element.getBoundingClientRect().height)).toBeLessThan(700)
   await expect.poll(() => frame.locator('html').evaluate(element => Number.parseFloat((element as HTMLElement).style.getPropertyValue('--vh')))).toBe(6)
+})
+
+test.describe('mobile touch prologue clearance', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+
+  test('keeps navigation clear of go-down across mobile viewport height changes', async ({ page }) => {
+    await stubExternalRequests(page)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto(env['theme-yun'], { waitUntil: 'domcontentloaded' })
+    await expect(page.locator('.yun-home-prologue-content.is-intro-complete')).toBeAttached()
+    expect(await page.evaluate(() => window.matchMedia('(pointer: coarse)').matches)).toBe(true)
+
+    await expectPrologueClearance(page)
+
+    await page.setViewportSize({ width: 390, height: 640 })
+    await expect.poll(() => page.evaluate(() => Number.parseFloat(document.documentElement.style.getPropertyValue('--vh')))).toBeCloseTo(6.4, 2)
+    await expectPrologueClearance(page)
+
+    const navigation = page.locator('.yun-home-prologue-content .prologue-navigation')
+    const navRect = await navigation.evaluate(el => el.getBoundingClientRect().toJSON())
+    expect(navRect.bottom).toBeLessThanOrEqual(640)
+
+    const lastLink = navigation.locator('.yun-site-link-item').last()
+    await lastLink.scrollIntoViewIfNeeded()
+    const isLastLinkUnobstructed = await lastLink.evaluate((el) => {
+      const rect = el.getBoundingClientRect()
+      const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)
+      return hit !== null && el.contains(hit)
+    })
+    expect(isLastLinkUnobstructed).toBe(true)
+
+    await expectGoDownScroll(page)
+
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect.poll(() => page.evaluate(() => Number.parseFloat(document.documentElement.style.getPropertyValue('--vh')))).toBeCloseTo(8.44, 2)
+    await expectPrologueClearance(page)
+  })
+
+  test('keeps intro vertical lines flush with the title on an overflowing mobile viewport', async ({ page }) => {
+    await stubExternalRequests(page)
+    await page.setViewportSize({ width: 390, height: 640 })
+    await page.goto(env['theme-yun'], { waitUntil: 'commit' })
+
+    const banner = page.locator('#yun-banner')
+    const topLine = banner.locator('.vertical-line-top.active')
+    const bottomLine = banner.locator('.vertical-line-bottom.active')
+    const title = banner.locator('.banner-char-container')
+
+    await expect(topLine).toBeVisible()
+    await expect(bottomLine).toBeVisible()
+    await expect(title).toBeVisible()
+
+    const gaps = await banner.evaluate((el) => {
+      const top = el.querySelector('.vertical-line-top')!.getBoundingClientRect()
+      const bottom = el.querySelector('.vertical-line-bottom')!.getBoundingClientRect()
+      const charBox = el.querySelector('.banner-char-container')!.getBoundingClientRect()
+      return {
+        topGap: Math.abs(charBox.top - top.bottom),
+        bottomGap: Math.abs(bottom.top - charBox.bottom),
+      }
+    })
+    expect(gaps.topGap).toBeLessThanOrEqual(2)
+    expect(gaps.bottomGap).toBeLessThanOrEqual(2)
+
+    await expect(page.locator('.yun-home-prologue-content.is-intro-complete')).toBeAttached()
+    await expect(title).not.toBeAttached()
+  })
+})
+
+test('keeps navigation clear of go-down on a short fine-pointer desktop viewport', async ({ page }) => {
+  await stubExternalRequests(page)
+  await page.setViewportSize({ width: 1280, height: 560 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto(env['theme-yun'], { waitUntil: 'domcontentloaded' })
+  await expect(page.locator('.yun-home-prologue-content.is-intro-complete')).toBeAttached()
+  expect(await page.evaluate(() => window.matchMedia('(pointer: coarse)').matches)).toBe(false)
+
+  await expectPrologueClearance(page)
+  await expectGoDownScroll(page)
+})
+
+test.describe('wide coarse-pointer tablet prologue clearance', () => {
+  test.use({ viewport: { width: 1024, height: 600 }, isMobile: true, hasTouch: true })
+
+  test('keeps navigation clear of go-down on a short tablet viewport', async ({ page }) => {
+    await stubExternalRequests(page)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto(env['theme-yun'], { waitUntil: 'domcontentloaded' })
+    await expect(page.locator('.yun-home-prologue-content.is-intro-complete')).toBeAttached()
+    expect(await page.evaluate(() => window.matchMedia('(pointer: coarse)').matches)).toBe(true)
+
+    await expectPrologueClearance(page)
+    await expectGoDownScroll(page)
+  })
 })

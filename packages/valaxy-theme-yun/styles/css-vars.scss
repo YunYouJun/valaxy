@@ -13,6 +13,8 @@
   --yun-local-nav-height: 40px;
   --yun-nav-padding-x: 0.35rem;
   --yun-action-btn-size: 2.35rem;
+  --yun-go-down-size: 2.5rem;
+  --yun-go-down-bottom: max(1.25rem, env(safe-area-inset-bottom));
   --yun-action-btn-radius: 0.625rem;
   --yun-action-btn-icon-size: 1.25rem;
   --yun-action-btn-hover-bg: color-mix(in srgb, var(--va-c-text) 7%, transparent);
@@ -155,6 +157,8 @@ html.dark {
 @media screen and (width <= 768px) {
   :root {
     --rect-margin: 16px;
+    --yun-go-down-size: 2.25rem;
+    --yun-go-down-bottom: max(0.5rem, env(safe-area-inset-bottom));
   }
 }
 
@@ -167,6 +171,7 @@ html.dark {
 @media (pointer: coarse) {
   :root {
     --yun-action-btn-size: 2.75rem;
+    --yun-go-down-size: 2.75rem;
     --yun-local-nav-height: 46px;
   }
 }

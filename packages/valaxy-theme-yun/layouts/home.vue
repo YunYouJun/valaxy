@@ -53,7 +53,7 @@ const showNotice = computed(() => {
               <div
                 v-if="yun.isNimbo"
                 ref="prologueContent"
-                class="yun-home-prologue-content absolute top-0 left-5 right-5 bottom-0 flex-center"
+                class="yun-home-prologue-content flex-center"
                 :class="{ 'is-intro-complete': yun.bannerAnimationDone }"
               >
                 <YunPrologueSquare class="z-1" :intro-complete="yun.bannerAnimationDone" />
@@ -130,25 +130,41 @@ const showNotice = computed(() => {
   }
 }
 
+.yun-home-prologue :deep(#yun-banner),
+.yun-home-prologue :deep(#yun-banner-placeholder) {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  pointer-events: none;
+}
+
+.yun-home-prologue :deep(#yun-banner .go-down) {
+  pointer-events: auto;
+}
+
+.yun-home-prologue :deep(#yun-banner .banner-line-container) {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 0;
+  transition: none;
+}
+
+.yun-home-prologue :deep(#yun-banner .banner-line) {
+  --banner-line-height: 100%;
+}
+
+.yun-home-prologue-content {
+  position: relative;
+  box-sizing: border-box;
+  min-height: var(--banner-container-height, calc(100 * var(--vh, 1dvh)));
+  padding-top: calc(var(--yun-nav-height) + 12px);
+  padding-inline: 1.25rem;
+  padding-bottom: calc(var(--yun-go-down-bottom, 1.25rem) + var(--yun-go-down-size, 2.5rem) + 1rem);
+}
+
 @media (width <= 768px) {
-  .yun-home-prologue :deep(#yun-banner),
-  .yun-home-prologue :deep(#yun-banner-placeholder) {
-    position: absolute;
-    inset: 0;
-    height: 100%;
-    pointer-events: none;
-  }
-
-  .yun-home-prologue :deep(#yun-banner .go-down) {
-    pointer-events: auto;
-  }
-
   .yun-home-prologue-content {
-    position: relative;
-    inset: auto;
-    box-sizing: border-box;
-    min-height: var(--banner-container-height, calc(100 * var(--vh, 1dvh)));
-    padding: calc(var(--yun-nav-height) + 12px) 16px 28px;
+    padding-inline: 16px;
   }
 }
 </style>

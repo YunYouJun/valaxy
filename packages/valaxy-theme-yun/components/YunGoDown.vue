@@ -19,13 +19,13 @@ import { goDown } from '../utils'
   @include glass.edge;
 
   position: absolute;
-  bottom: 1.25rem;
+  bottom: var(--yun-go-down-bottom, 1.25rem);
   z-index: var(--yun-z-go-down);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: var(--yun-go-down-size, 2.5rem);
+  height: var(--yun-go-down-size, 2.5rem);
   padding: 0;
   border-radius: 50%;
   color: var(--va-c-text-2);
@@ -54,17 +54,6 @@ import { goDown } from '../utils'
       box-shadow: var(--yun-glass-hover-shadow);
       color: var(--va-c-link);
     }
-  }
-
-  @media (width <= 768px) {
-    bottom: 0.5rem;
-    width: 2.25rem;
-    height: 2.25rem;
-  }
-
-  @media (pointer: coarse) {
-    width: 2.75rem;
-    height: 2.75rem;
   }
 
   @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {

@@ -43,7 +43,7 @@ const grouped = computed(() => themeConfig.value.banner?.prologue === 'grouped')
         <YunAuthorName class="mt-3" />
         <YunAuthorIntro />
 
-        <div :class="grouped ? 'prologue-divider' : 'py-4 md:py-5 lg:pt-6'">
+        <div class="prologue-divider-wrap" :class="grouped ? 'prologue-divider' : 'py-4 md:py-5 lg:pt-6'">
           <YunAnimLineDraw :active="props.introComplete" />
         </div>
         <div
@@ -54,7 +54,7 @@ const grouped = computed(() => themeConfig.value.banner?.prologue === 'grouped')
           <YunSiteSubtitle />
           <YunSiteDescription />
         </div>
-        <div class="scale-x--100" :class="grouped ? 'prologue-divider' : 'py-4 md:py-5 lg:pb-6'">
+        <div class="prologue-divider-wrap scale-x--100" :class="grouped ? 'prologue-divider' : 'py-4 md:py-5 lg:pb-6'">
           <YunAnimLineDraw :active="props.introComplete" />
         </div>
 
@@ -121,6 +121,32 @@ const grouped = computed(() => themeConfig.value.banner?.prologue === 'grouped')
 
     .prologue-navigation {
       margin-top: 16px;
+    }
+  }
+}
+
+@media (width <= 639px) and (height <= 700px) {
+  .yun-square-container {
+    .prologue-divider-wrap:not(.prologue-divider) {
+      padding-block: 10px;
+    }
+
+    .prologue-introduction {
+      gap: 4px;
+    }
+
+    .prologue-navigation {
+      margin-top: 12px;
+    }
+  }
+
+  .yun-square-container.is-grouped {
+    .prologue-divider {
+      margin: 8px auto;
+    }
+
+    .prologue-navigation {
+      margin-top: 12px;
     }
   }
 }
