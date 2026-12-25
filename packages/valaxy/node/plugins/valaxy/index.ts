@@ -222,10 +222,10 @@ export async function createValaxyPlugin(
           options.siteConfigFile,
           options.themeConfigFile,
           resolve(options.themeRoot, 'valaxy.config.ts'),
-        ].filter(Boolean)
+        ].filter(Boolean).map(p => resolve(p))
 
         // Re-resolve all config layers so removing an override restores the inherited value.
-        if (configFiles.includes(file)) {
+        if (configFiles.includes(resolve(file))) {
           const { config } = await resolveOptions({ userRoot: options.userRoot }, options.mode)
           return reloadConfigAndEntries(config)
         }

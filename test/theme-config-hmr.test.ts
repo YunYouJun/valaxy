@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'pathe'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { createValaxyNode, resolveOptions } from '../packages/valaxy/node'
 import { createServer as createValaxyServer } from '../packages/valaxy/node/server'
