@@ -150,11 +150,24 @@ export const defaultThemeConfig: ThemeConfig = {
   },
 }
 
+export type DisabledSayThemeConfig = Omit<UserThemeConfig, 'say'> & {
+  say: {
+    enable: false
+    api?: string
+    hitokoto?: {
+      enable?: false
+      api?: string
+    }
+  }
+}
+
 /**
  * valaxy-theme-yun
  * @see https://github.com/YunYouJun/valaxy/tree/main/packages/valaxy-theme-yun
  * define theme config
  */
-export function defineThemeConfig(config: UserThemeConfig) {
+export function defineThemeConfig(config: DisabledSayThemeConfig): DisabledSayThemeConfig
+export function defineThemeConfig(config: UserThemeConfig): UserThemeConfig
+export function defineThemeConfig(config: UserThemeConfig | DisabledSayThemeConfig) {
   return config
 }

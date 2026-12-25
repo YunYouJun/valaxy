@@ -27,6 +27,22 @@ export default defineValaxyConfig<ThemeConfig>({
 
 随机展示一句话。
 
+`say.enable` 和 `say.hitokoto.enable` 默认都为 `true`，因此首页默认会在客户端请求第三方接口 `https://v1.hitokoto.cn`。
+
+可在 `theme.config.ts` 中直接关闭：
+
+```ts [theme.config.ts]
+import { defineThemeConfig } from 'valaxy-theme-yun'
+
+export default defineThemeConfig({
+  say: {
+    enable: false,
+  },
+})
+```
+
+也可以在 `valaxy.config.ts` 中配置：
+
 ```ts [valaxy.config.ts]
 import type { ThemeConfig } from 'valaxy-theme-yun'
 import { defineValaxyConfig } from 'valaxy'
@@ -34,12 +50,24 @@ import { defineValaxyConfig } from 'valaxy'
 export default defineValaxyConfig<ThemeConfig>({
   themeConfig: {
     say: {
-      enable: true,
-      api: '', // 自定义 API 链接或 public/ 下的 JSON 路径
-      hitokoto: {
-        enable: true,
-        api: 'https://v1.hitokoto.cn',
-      },
+      enable: false,
+    },
+  },
+})
+```
+
+`say.hitokoto.enable` 为 `true` 时优先级高于 `say.api`。如需使用自定义 API 或 `public/` 下的本地 JSON（例如 `public/say.json`），必须显式将 `hitokoto.enable` 设为 `false`：
+
+```ts [theme.config.ts]
+import { defineThemeConfig } from 'valaxy-theme-yun'
+
+export default defineThemeConfig({
+  say: {
+    enable: true,
+    api: '/say.json', // 字符串数组或 { content, author, from } 对象数组
+    hitokoto: {
+      enable: false,
+      api: '',
     },
   },
 })

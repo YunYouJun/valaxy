@@ -270,12 +270,27 @@ export interface ThemeConfig extends DefaultTheme.Config {
    */
   say: {
     /**
-     * @default false
+     * @default true
      */
     enable: boolean
+    /**
+     * Custom quote API URL or JSON path under `public/`.
+     * Ignored while `hitokoto.enable` is `true` (default).
+     */
     api: string
+    /**
+     * Hitokoto provider settings.
+     * Defaults to enabled (`https://v1.hitokoto.cn`) and takes precedence over `say.api`.
+     * Set `hitokoto.enable: false` when using a custom `api` or local JSON file.
+     */
     hitokoto: {
+      /**
+       * @default true
+       */
       enable: boolean
+      /**
+       * @default 'https://v1.hitokoto.cn'
+       */
       api: string
     }
   }

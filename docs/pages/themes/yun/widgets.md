@@ -27,6 +27,22 @@ export default defineValaxyConfig<ThemeConfig>({
 
 Random quote/sentence display.
 
+Both `say.enable` and `say.hitokoto.enable` default to `true`, so the homepage requests `https://v1.hitokoto.cn` on the client by default.
+
+Disable it cleanly in `theme.config.ts`:
+
+```ts [theme.config.ts]
+import { defineThemeConfig } from 'valaxy-theme-yun'
+
+export default defineThemeConfig({
+  say: {
+    enable: false,
+  },
+})
+```
+
+You can also configure it in `valaxy.config.ts`:
+
 ```ts [valaxy.config.ts]
 import type { ThemeConfig } from 'valaxy-theme-yun'
 import { defineValaxyConfig } from 'valaxy'
@@ -34,12 +50,24 @@ import { defineValaxyConfig } from 'valaxy'
 export default defineValaxyConfig<ThemeConfig>({
   themeConfig: {
     say: {
-      enable: true,
-      api: '', // Custom API URL or local JSON path in public/
-      hitokoto: {
-        enable: true,
-        api: 'https://v1.hitokoto.cn',
-      },
+      enable: false,
+    },
+  },
+})
+```
+
+When `say.hitokoto.enable` is `true`, it takes precedence over `say.api`. To use a custom API or a local JSON file (for example `public/say.json`), explicitly set `hitokoto.enable` to `false`:
+
+```ts [theme.config.ts]
+import { defineThemeConfig } from 'valaxy-theme-yun'
+
+export default defineThemeConfig({
+  say: {
+    enable: true,
+    api: '/say.json', // Array of strings or { content, author, from } objects
+    hitokoto: {
+      enable: false,
+      api: '',
     },
   },
 })
