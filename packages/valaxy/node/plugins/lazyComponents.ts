@@ -1477,6 +1477,13 @@ export function createLazyComponents(
   }
 
   function wrapConditionalPreloadHelper(originalCode: string, patchedCode: string): string {
+    const thunkExportRe = /\nexport[ \t]+const[ \t]+__vitePreloadThunk[ \t]*=[^\n]+\n?$/
+    const origThunk = originalCode.match(thunkExportRe)?.[0]
+    const patchedThunk = patchedCode.match(thunkExportRe)?.[0]
+    if (origThunk !== patchedThunk)
+      return patchedCode
+    const origCore = origThunk ? originalCode.slice(0, -origThunk.length) : originalCode
+    const patchedCore = patchedThunk ? patchedCode.slice(0, -patchedThunk.length) : patchedCode
     const toFactoryBody = (source: string): string | null => {
       const exportMatches = source.match(/\bexport\s+const\s+__vitePreload\s*=/g)
       if (!exportMatches || exportMatches.length !== 1)
@@ -1485,8 +1492,8 @@ export function createLazyComponents(
         return null
       return `${source.replace(/\bexport\s+const\s+__vitePreload\s*=/, 'const __vitePreload =')}\nreturn __vitePreload;`
     }
-    const origBody = toFactoryBody(originalCode)
-    const patchedBody = toFactoryBody(patchedCode)
+    const origBody = toFactoryBody(origCore)
+    const patchedBody = toFactoryBody(patchedCore)
     if (!origBody || !patchedBody)
       return patchedCode
     return [
@@ -1494,7 +1501,7 @@ export function createLazyComponents(
       origBody,
       '}, () => {',
       patchedBody,
-      '});',
+      `});${origThunk ?? ''}`,
     ].join('\n')
   }
 

@@ -834,6 +834,7 @@ function computeColdFallbackState(
   }
 }
 
+// eslint-disable-next-line vue/one-component-per-file -- internal render helper for ValaxyLazyViewport
 const RenderColdScope = defineComponent({
   name: 'ValaxyLazyViewportColdScope',
   props: {
@@ -871,6 +872,7 @@ const RenderColdScope = defineComponent({
   },
 })
 
+// eslint-disable-next-line vue/one-component-per-file -- internal render helper for ValaxyLazyViewport
 const RenderVNodes = defineComponent({
   name: 'ValaxyLazyViewportVNodes',
   props: {

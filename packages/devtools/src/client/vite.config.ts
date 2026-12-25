@@ -15,11 +15,11 @@ export default defineConfig((): UserConfig => {
   return {
     base: './',
 
-    publicDir: path.resolve(__dirname, 'public'),
+    publicDir: path.resolve(import.meta.dirname, 'public'),
 
     resolve: {
       alias: {
-        '~/': __dirname,
+        '~/': import.meta.dirname,
       },
     },
 
@@ -27,30 +27,31 @@ export default defineConfig((): UserConfig => {
 
     plugins: [
       VueRouter({
-        routesFolder: path.join(__dirname, 'pages'),
-        dts: path.join(__dirname, 'route-map.d.ts'),
+        routesFolder: path.join(import.meta.dirname, 'pages'),
+        dts: path.join(import.meta.dirname, 'route-map.d.ts'),
+        caseSensitive: false,
       }),
       Vue({
         include: [/\.vue$/, /\.md$/],
       }),
       VueComponents({
-        dirs: [path.join(__dirname, 'components')],
-        dts: path.join(__dirname, 'components.d.ts'),
+        dirs: [path.join(import.meta.dirname, 'components')],
+        dts: path.join(import.meta.dirname, 'components.d.ts'),
       }),
-      Unocss({ configFile: path.resolve(__dirname, 'uno.config.ts') }),
+      Unocss({ configFile: path.resolve(import.meta.dirname, 'uno.config.ts') }),
 
       // https://github.com/intlify/bundle-tools/tree/main/packages/unplugin-vue-i18n
       VueI18n({
         runtimeOnly: true,
         compositionOnly: true,
         fullInstall: true,
-        include: [path.resolve(__dirname, 'locales/**')],
+        include: [path.resolve(import.meta.dirname, 'locales/**')],
       }),
 
       VueDevtools(),
 
       ValaxyDevtools({
-        userRoot: path.resolve(__dirname, '../../../../demo/yun'),
+        userRoot: path.resolve(import.meta.dirname, '../../../../demo/yun'),
       }),
     ],
 
@@ -68,7 +69,7 @@ export default defineConfig((): UserConfig => {
     },
 
     build: {
-      outDir: path.resolve(__dirname, '../../dist/client'),
+      outDir: path.resolve(import.meta.dirname, '../../dist/client'),
     },
 
     ssr: {

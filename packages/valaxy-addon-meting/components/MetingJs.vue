@@ -18,6 +18,7 @@ const props = withDefaults(defineProps<{
   'list-folded': undefined,
 })
 
+const metingTag = 'meting-js'
 const meting = ref<HTMLElement>()
 useMeting(meting)
 const visible = useVisible(true)
@@ -25,6 +26,5 @@ const metingProps = useMetingProps(props)
 </script>
 
 <template>
-  <!-- eslint-disable-next-line vue/component-name-in-template-casing -->
-  <meting-js v-show="visible" ref="meting" v-bind="metingProps" />
+  <component :is="metingTag" v-show="visible" ref="meting" v-bind="metingProps" />
 </template>

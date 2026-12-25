@@ -155,10 +155,10 @@ describe('lazy-components', () => {
       : corePlugin.load?.handler
 
     const virtualId = `${LAZY_COMPONENT_VIRTUAL_PREFIX}UserCard`
-    const resolvedId = resolveHook?.call({} as never, virtualId, undefined, { attributes: {}, isEntry: false })
+    const resolvedId = resolveHook?.call({} as never, virtualId, undefined, { attributes: {}, isEntry: false } as never)
     expect(resolvedId).toBe(`\0${virtualId}`)
 
-    const loaded = loadHook?.call({} as never, resolvedId as string) as string
+    const loaded = loadHook?.call({} as never, resolvedId as string, undefined as never) as string
     expect(loaded).toContain(`import ValaxyLazyViewport from ${JSON.stringify(toAtFS(builtInViewport))}`)
     expect(loaded).toMatch(/const loadComponent = \(\) => import\("\/@fs\/.*\/user\/components\/UserCard\.vue"\)/)
     expect(loaded).not.toMatch(/import\s+\w+\s+from\s+".*UserCard\.vue"/)
@@ -166,7 +166,7 @@ describe('lazy-components', () => {
     // Overriding ValaxyLazyViewport in user components picks up the override dynamically.
     const userViewport = await writeComponent(user, 'ValaxyLazyViewport.vue')
     expect(resolveLazyViewportPath([core, user], builtInViewport)).toBe(userViewport)
-    const reloaded = loadHook?.call({} as never, resolvedId as string) as string
+    const reloaded = loadHook?.call({} as never, resolvedId as string, undefined as never) as string
     expect(reloaded).toContain(`import ValaxyLazyViewport from ${JSON.stringify(toAtFS(userViewport))}`)
   })
 

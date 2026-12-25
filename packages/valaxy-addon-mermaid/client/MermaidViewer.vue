@@ -103,12 +103,22 @@ async function render() {
     if (!host)
       return
     const root = host.shadowRoot || host.attachShadow({ mode: 'open' })
+    const softStyles = props.appearance === 'soft' && !props.config?.theme
+      ? `
+        .node rect, .node .label-container { rx: 10px; ry: 10px; }
+        .node polygon { stroke-dasharray: 4 3; }
+        .nodeLabel, .edgeLabel { font-weight: 500; }
+        .edgeLabel rect { rx: 6px; ry: 6px; }
+        .edgeLabel p { border-radius: 6px; padding: 2px 5px; }
+        .flowchart-link { stroke-width: 1.4px; }
+      `
+      : ''
     root.innerHTML = `<style>
       svg { display: block; width: 100%; height: auto; max-width: 100%; max-height: 560px; margin: auto; }
       :host([data-scale]) svg { height: var(--mermaid-height); width: auto; max-height: none; }
       :host(.diagram-svg-expanded) div { height: 100%; }
       :host(.diagram-svg-expanded) svg { width: 100%; height: 100%; max-width: none; max-height: none; }
-      @media print { svg { max-height: none; } }
+      @media print { svg { max-height: none; } }${softStyles}
     </style><div>${result.svg}</div>`
     const element = root.querySelector('svg')
     element?.removeAttribute('style')

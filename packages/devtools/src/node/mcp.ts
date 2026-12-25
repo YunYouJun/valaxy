@@ -3,7 +3,7 @@ import { mountMcpHttp } from 'devframe/adapters/mcp'
 import { createHostContext } from 'devframe/node'
 import { H3, toNodeHandler } from 'h3'
 import pathe from 'pathe'
-import pkg from '../../package.json'
+import pkg from '../../package.json' with { type: 'json' }
 import { registerValaxyMcpTools } from './mcp-tools'
 
 /** Options for the local, read-only MCP development server. */

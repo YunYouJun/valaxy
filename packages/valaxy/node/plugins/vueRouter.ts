@@ -112,6 +112,8 @@ export async function createRouterOptions(valaxyApp: ValaxyNode, base?: Markdown
     // vue-router defaults to `watch: !process.env.CI`, which is true locally.
     watch: options.mode !== 'build',
 
+    caseSensitive: false,
+
     ...valaxyConfig.router,
 
     // Defaults stay in front of a user exclude list. `publishing` turns a class back on.

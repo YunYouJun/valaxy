@@ -9,7 +9,7 @@ import type { ValaxyDevtoolsOptions } from './types'
 import { normalizeRepositoryUrl } from '@valaxyjs/utils'
 import { defineDevframe, defineRpcFunction } from 'devframe'
 import * as v from 'valibot'
-import pkg from '../../package.json'
+import pkg from '../../package.json' with { type: 'json' }
 import { DIR_CLIENT } from '../dir'
 import { DEVTOOLS_ID, resolveDevtoolsBase, resolveDevtoolsLogo } from '../shared/constants'
 import { RESOURCES_STATE } from '../shared/state'

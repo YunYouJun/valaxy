@@ -50,14 +50,6 @@ export function renderDiagram(id: string, source: string, dark: boolean, options
         fontSize: '15px',
       },
       flowchart: { curve: 'basis', padding: 18, nodeSpacing: 36, rankSpacing: 48 },
-      themeCSS: `
-        .node rect, .node .label-container { rx: 10px; ry: 10px; }
-        .node polygon { stroke-dasharray: 4 3; }
-        .nodeLabel, .edgeLabel { font-weight: 500; }
-        .edgeLabel rect { rx: 6px; ry: 6px; }
-        .edgeLabel p { border-radius: 6px; padding: 2px 5px; }
-        .flowchart-link { stroke-width: 1.4px; }
-      `,
     }
     const base: MermaidConfig = appearance === 'soft' && !options.theme
       ? config
