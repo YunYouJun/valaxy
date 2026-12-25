@@ -3,7 +3,7 @@
  */
 
 import type { Plugin } from 'vite'
-import type { DefaultTheme, PageDataPayload, Pkg } from '../../../types'
+import type { PageDataPayload } from '../../../types'
 import type { StateManager } from '../../app/state'
 import type { ResolvedValaxyOptions, ValaxyNodeConfig, ValaxyServerOptions } from '../../types'
 import { Buffer } from 'node:buffer'
@@ -12,7 +12,7 @@ import { colors } from 'consola/utils'
 import fs from 'fs-extra'
 import { dirname, join, relative, resolve } from 'pathe'
 import { Valaxy } from '../../app'
-import { hasCssI18nConfigChanged, resolveUserThemeConfig } from '../../config'
+import { hasCssI18nConfigChanged } from '../../config'
 import { vLogger } from '../../logger'
 import { resolveOptions } from '../../options'
 import { toAtFS } from '../../utils'
@@ -217,22 +217,17 @@ export async function createValaxyPlugin(
           return moduleEntries
         }
 
-        const configFiles = [options.configFile, options.siteConfigFile, resolve(options.themeRoot, 'valaxy.config.ts')]
+        const configFiles = [
+          options.configFile,
+          options.siteConfigFile,
+          options.themeConfigFile,
+          resolve(options.themeRoot, 'valaxy.config.ts'),
+        ].filter(Boolean).map(p => resolve(p))
 
         // Re-resolve all config layers so removing an override restores the inherited value.
-        if (configFiles.includes(file)) {
-          const { config } = await resolveOptions({ userRoot: options.userRoot })
+        if (configFiles.includes(resolve(file))) {
+          const { config } = await resolveOptions({ userRoot: options.userRoot }, options.mode)
           return reloadConfigAndEntries(config)
-        }
-
-        // themeConfig
-        if (file === options.themeConfigFile) {
-          const { themeConfig } = await resolveUserThemeConfig(options)
-          const pkg = valaxyConfig.themeConfig.pkg
-          // @ts-expect-error pkg
-          themeConfig.pkg = pkg
-          valaxyConfig.themeConfig = themeConfig as (DefaultTheme.Config & { pkg: Pkg })
-          return reloadConfigAndEntries(valaxyConfig)
         }
 
         // send headers
