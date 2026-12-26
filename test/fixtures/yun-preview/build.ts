@@ -4,12 +4,12 @@ import { join } from 'node:path'
 import vue from '@vitejs/plugin-vue'
 import { resolveOptions } from 'valaxy/node'
 import { createPreviewPlugins } from 'valaxy/preview/node'
-import { build } from 'vite'
+import { build, normalizePath } from 'vite'
 
 async function buildPreview() {
   const userRoot = import.meta.dirname
   const dist = join(userRoot, 'dist')
-  const files = await readdir(dist, { recursive: true })
+  const files = (await readdir(dist, { recursive: true })).map(normalizePath)
   if (!files.includes('posts/sample.html') || files.some(path => /^(?:__valaxy\/)?(?:preview|embed|playground)(?:[/.]|$)/.test(path)))
     throw new Error('Expected a clean ordinary SSG build without preview entries')
   const options = await resolveOptions({ userRoot }, 'build')
@@ -17,7 +17,7 @@ async function buildPreview() {
   const { types, prose } = themeConfig as ThemeConfig
   const images = (await readdir(join(userRoot, 'public'), { recursive: true }))
     .filter(path => /\.(?:svg|png|jpe?g|webp|gif)$/i.test(path))
-    .map(path => `${vite?.base}${path}`)
+    .map(path => `${vite?.base ?? '/'}${normalizePath(path)}`)
 
   await build({
     root: join(userRoot, 'embed'),

@@ -11,6 +11,8 @@ The command builds this site with ordinary SSG, checks its client modules and
 output, then explicitly builds the separate preview and compares both in Chromium.
 The browser test serves only files from `dist/` under `https://static.test/blog/`.
 It intercepts requests locally, so the test needs no running web service.
+The ordinary site uses local image requests to stand in for ads, comments
+and analytics. The test verifies that none of them run in the preview.
 
 The fixture imports the built `valaxy/preview` browser renderer through
 `valaxy-theme-yun/preview`. Its Vite setup uses `valaxy/preview/node` for

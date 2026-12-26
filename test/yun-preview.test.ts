@@ -54,4 +54,40 @@ color: "red;background:url(//other)"
     expect(html).not.toContain('other.test')
     expect(diagnostics).toHaveLength(1)
   })
+
+  it('diagnoses restricted syntax once, without flagging examples or autolinks', () => {
+    const examples = [
+      '`{{ binding }}` and `Array<T>`',
+      '<https://example.org>',
+      '```vue\n<MyComponent />\n```',
+      '    :::raw\n    <script>\n    :::',
+    ]
+    expect(render(examples.join('\n\n'), path).diagnostics).toEqual([])
+    for (const source of [':::raw', '::: v-pre', ':::custom', '```mermaid\ngraph TD\n```'])
+      expect(render(`${source}\n\n:::`, path).diagnostics).toContain('Unsupported Markdown extension')
+    expect(render(':::tip\nText\n:::', path).diagnostics).toEqual([])
+    expect(render('![a](data:image/png;base64,AAAA)', path).diagnostics).toEqual(['Restricted URL'])
+    expect(render('::: tip <MyWidget />\nText\n:::', path).diagnostics).toContainEqual(expect.stringContaining('HTML'))
+  })
+
+  it('reports invalid display fields and resets them on the next revision', () => {
+    const draft = render(`---
+title: [bad]
+type: 42
+prose: invalid
+color: "#12345"
+aside: "no"
+date: {}
+categories: [[nested]]
+tags: [one, 2]
+---
+# Fallback`, path)
+    expect(draft.title).toBe('Fallback')
+    expect(draft.frontmatter.color).toBeUndefined()
+    for (const key of ['title', 'type', 'prose', 'color', 'aside', 'date', 'categories', 'tags'])
+      expect(draft.diagnostics).toContain(`Invalid frontmatter: ${key}`)
+    const next = render('---\ncolor: teal\naside: false\ntags: [one, two]\n---\n## OK', path)
+    expect(next.diagnostics).toEqual([])
+    expect(next.frontmatter).toMatchObject({ color: 'teal', aside: false, tags: ['one', 'two'] })
+  })
 })

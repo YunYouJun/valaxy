@@ -17,7 +17,7 @@ async function serve(page: Page, dir: string) {
     requests.push(url)
     if (!url.startsWith(base))
       return route.abort()
-    const file = url.slice(base.length)
+    const file = url.slice(base.length).split('?')[0]
     await route.fulfill({ path: join(dir, file.endsWith('/') ? `${file}index.html` : file) })
       .catch(() => route.fulfill({ status: 404 }))
   })
@@ -82,6 +82,17 @@ async function checkPreview() {
     await expect(page.locator('.yun-main-card')).toHaveAttribute('data-yun-prose', 'technical')
     await expect(page.locator('[aria-label="Outline"] a')).toHaveText('Replacement')
 
+    const spacer = 'Paragraph.\n\n'.repeat(40)
+    await render(`---\naside: false\n---\n[[toc]]\n\n[去林间](#林间)\n\n${spacer}## 林间\n\n${spacer}`)
+    await expect(page.locator('[aria-label="Outline"]')).toHaveCount(0)
+    const heading = page.locator('article h2')
+    await expect(heading).not.toBeInViewport()
+    await page.getByText('去林间').click()
+    await expect(heading).toBeInViewport()
+    await page.locator('.table-of-contents a').click()
+    await expect(heading).toBeInViewport()
+    assert.equal(page.url(), entry)
+
     await render(`# Fallback
 
 ## Latest
@@ -116,8 +127,12 @@ async function checkPreview() {
     await page.reload()
     await expect(page.locator('article')).toHaveCount(0)
     const published = await browser.newPage({ javaScriptEnabled: false })
-    await serve(published, dist)
+    const ordinaryRequests = await serve(published, dist)
     await published.goto(`${base}posts/sample.html`)
+    // Prove all three integrations were active on the ordinary site. The
+    // preview request allowlist above permits only the untagged article image.
+    for (const probe of ['ad', 'comment', 'analytics'])
+      assert(ordinaryRequests.includes(`${base}posts/picture.svg?${probe}`), `Missing ordinary ${probe} request`)
     const expected = await snapshot(published)
     assert.deepEqual(expected.ids, ['first-section', 'next', 'first-section-1'])
     assert.deepEqual(expected.references, ['#fn1', '#fnref1'])

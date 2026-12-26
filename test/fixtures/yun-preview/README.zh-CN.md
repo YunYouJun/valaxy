@@ -17,7 +17,7 @@ pnpm exec playwright install chromium
 pnpm test:yun-preview
 ```
 
-测试先构建普通站点，检查输出目录和浏览器依赖，再单独构建预览页。Chromium 会用[同一份样稿](./pages/posts/sample.md)对比 SSG 和预览结果，并检查连续编辑、图片、网络请求和浏览器存储。测试结束后，从仓库根目录启动本地静态文件服务。
+测试先构建普通站点，检查输出目录和浏览器依赖，再单独构建预览页。Chromium 会用[同一份样稿](./pages/posts/sample.md)对比 SSG 和预览结果，并检查连续编辑、中文锚点、图片和浏览器存储。普通测试页用本地图片请求模拟评论、广告和统计，测试会确认这三类请求在预览页均未发生。测试结束后，从仓库根目录启动本地静态文件服务。
 
 ```bash
 pnpm exec vite preview test/fixtures/yun-preview --base /blog/ --host 127.0.0.1 --port 4173 --strictPort
@@ -66,7 +66,7 @@ window.yunPreview.render(`# 山顶
 
 ## 支持范围与隐私
 
-- Frontmatter 支持 `title`、`date`（文本）、`categories`、`tags`、`type`、`prose`、`color`（十六进制或颜色名）和 `aside`。例如，设置 `aside: false` 可隐藏侧边目录。
+- Frontmatter 支持 `title`、`date`（文本）、`categories`、`tags`（字符串或字符串列表）、`type`、`prose`、`color`（十六进制或颜色名）和 `aside`。例如，设置 `aside: false` 可隐藏侧边目录。字段格式无效时，预览会忽略该字段并提示字段名。
 - 正文支持基础 Markdown、提示容器、目录、锚点和脚注。原始 HTML、Vue 组件和表达式按文本显示。当前示例未接入代码高亮、公式、脚注浮层或自定义构建插件。
 
 预览只在当前页面内存中保留草稿，刷新后清空。它不会把草稿写入地址栏或持久存储，也不加载评论、统计或广告。浏览器开发者工具可能保留命令历史，控制台试用请使用示例文本。
@@ -83,7 +83,7 @@ window.yunPreview.render(`# 山顶
 
 上表对浏览器实际请求的 JS 和 CSS 文件分别用 Node.js 26.15.0 的 `gzipSync` 默认参数压缩后求和，不含 HTML、图片和 HTTP 头。共享文章布局带来了少量变化。数值仅代表这份样稿和当次依赖版本。
 
-**单独构建预览后**，`dist/preview/` 多出 5 个文件，未压缩共 426,455 B（约 426 kB），包括入口 HTML、JS、CSS 和两张主题背景图。按上表相同的方法压缩，预览页的 JS 为 113,161 B，CSS 为 19,231 B，合计 132,392 B。这些文件会占用静态托管空间，普通文章页不会下载它们。
+**单独构建预览后**，`dist/preview/` 多出 5 个文件。补充诊断和中文锚点处理后，实测未压缩共 427,173 B（约 427 kB），包括入口 HTML、JS、CSS 和两张主题背景图。按上表相同的方法压缩，预览页的 JS 为 113,392 B，CSS 为 19,231 B，合计 132,623 B。这些文件会占用静态托管空间，普通文章页不会下载它们。
 
 ## 实现位置
 

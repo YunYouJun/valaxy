@@ -1,4 +1,5 @@
 import type { Header } from '@valaxyjs/utils'
+import type { Token } from 'markdown-exit'
 import { CORE_SCHEMA, load } from 'js-yaml/browser'
 import { containerPlugin } from '../node/plugins/markdown/plugins/markdown-it/container'
 import { setupAnchors, setupEmojiAndFootnotes, setupFigures, setupPageMetadata, setupToc } from '../node/plugins/markdown/portable'
@@ -25,6 +26,28 @@ function parseDraft(source: string, diagnostics: string[]) {
     diagnostics.push('Invalid YAML frontmatter')
   }
   return { body: text.slice(match[0].length), fields }
+}
+
+// Inspect parsed text and container titles. Code examples and autolinks have
+// their own tokens and should not produce warnings about literal syntax.
+function diagnoseSyntax(tokens: Token[], diagnostics: string[]) {
+  for (const token of tokens) {
+    if (token.children)
+      diagnoseSyntax(token.children, diagnostics)
+    if (token.type === 'fence' && /^mermaid\b/i.test(token.info.trim()))
+      diagnostics.push('Unsupported Markdown extension')
+
+    const container = token.nesting === 1 && token.type.startsWith('container_')
+    if (!container && token.type !== 'text')
+      continue
+    const text = container ? token.info.trim() : token.content
+    if (container ? !/^(?:tip|warning|danger|info|details)(?:\s|$)/.test(text) : /^\s*:{3,}[ \t]*[^\s:]/m.test(text))
+      diagnostics.push('Unsupported Markdown extension')
+    if (/<\/?[a-z][\w:-]*(?:\s|\/?>)|<!--|\{\{|^\s*<<</im.test(text))
+      diagnostics.push('HTML, components, Vue expressions and includes are text only')
+    if (/\]\(\s*(?:javascript|data|vbscript):/i.test(text))
+      diagnostics.push('Restricted URL')
+  }
 }
 
 // Only generated Markdown elements reach the live document. Inspect an inert
@@ -92,16 +115,13 @@ export function createPreviewRenderer(images: ReadonlySet<string>) {
   return (source: string, article: URL) => {
     const diagnostics: string[] = []
     const { body, fields } = parseDraft(source, diagnostics)
-    if (/<\/?[a-z!][^>]*>|\{\{|^\s*<<</im.test(body))
-      diagnostics.push('HTML, components, Vue expressions and includes are text only')
-    if (/^\s*::: +(?!(?:tip|warning|danger|info|details)\b)\S|^\s*```mermaid\b/im.test(body))
-      diagnostics.push('Unsupported Markdown extension')
-    if (/\]\(\s*(?:javascript|data|vbscript):/i.test(body))
-      diagnostics.push('Restricted URL')
-
     const env = { title: '', headers: [] as Header[] }
-    const html = filterMarkup(md.render(body, env), article, images, diagnostics)
+    const tokens = md.parse(body, env)
+    diagnoseSyntax(tokens, diagnostics)
+    const html = filterMarkup(md.renderer.render(tokens, md.options, env), article, images, diagnostics)
+    if (Object.hasOwn(fields, 'title') && typeof fields.title !== 'string')
+      diagnostics.push('Invalid frontmatter: title')
     const title = typeof fields.title === 'string' && fields.title ? fields.title : env.title
-    return { html, title, headers: env.headers, fields, diagnostics }
+    return { html, title, headers: env.headers, fields, diagnostics: [...new Set(diagnostics)] }
   }
 }

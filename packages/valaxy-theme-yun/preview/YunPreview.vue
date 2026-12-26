@@ -41,8 +41,18 @@ function follow(event: MouseEvent) {
   if (!href)
     return
   event.preventDefault()
-  if (href.startsWith('#'))
-    document.getElementById(href.slice(1))?.scrollIntoView()
+  if (!href.startsWith('#'))
+    return
+
+  // Authored links are URL-encoded, while generated TOC links use literal IDs.
+  let id = href.slice(1)
+  try {
+    id = decodeURIComponent(id)
+  }
+  catch {
+    // A malformed percent escape can still be part of a literal ID.
+  }
+  document.getElementById(id)?.scrollIntoView()
 }
 
 defineExpose({ render, diagnostics })
