@@ -24,6 +24,14 @@
       "types": "./index.d.ts",
       "default": "./dist/node/index.mjs"
     },
+    "./preview": {
+      "types": "./dist/preview/render.d.mts",
+      "default": "./dist/preview/render.mjs"
+    },
+    "./preview/node": {
+      "types": "./dist/preview/node.d.mts",
+      "default": "./dist/preview/node.mjs"
+    },
     "./client/*": "./client/*",
     "./client": {
       "types": "./client/index.d.ts",

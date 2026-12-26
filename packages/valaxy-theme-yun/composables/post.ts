@@ -1,5 +1,6 @@
 import type { ComputedRef, MaybeRefOrGetter, StyleValue } from 'vue'
 import { computed, toValue } from 'vue'
+import { resolvePostType } from '../utils/postType'
 import { useThemeConfig } from './config'
 
 /**
@@ -12,22 +13,9 @@ export function usePostProperty(type?: MaybeRefOrGetter<string | undefined>): {
 } {
   const themeConfig = useThemeConfig()
 
-  const resolvedType = computed(() => {
-    const t = toValue(type)
-    if (!t)
-      return undefined
-    return t in themeConfig.value.types ? t : 'link'
-  })
-
-  const color = computed(() => {
-    const t = resolvedType.value
-    return t ? themeConfig.value.types[t].color : ''
-  })
-
-  const icon = computed(() => {
-    const t = resolvedType.value
-    return t ? themeConfig.value.types[t].icon : ''
-  })
+  const postType = computed(() => resolvePostType(themeConfig.value.types, toValue(type)))
+  const color = computed(() => postType.value?.color || '')
+  const icon = computed(() => postType.value?.icon || '')
 
   const styles = computed<StyleValue | undefined>(() => {
     const c = color.value

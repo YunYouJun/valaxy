@@ -1,5 +1,6 @@
 <script lang="ts" setup>
-import { useRoute } from 'vue-router'
+import { inject } from 'vue'
+import { routeLocationKey } from 'vue-router'
 import { normalizeTransitionPath } from '../utils/routeTransition'
 
 const props = withDefaults(defineProps<{
@@ -17,7 +18,7 @@ const props = withDefaults(defineProps<{
   level: 1,
 })
 
-const route = useRoute()
+const route = inject(routeLocationKey, null)
 </script>
 
 <template>
@@ -34,7 +35,7 @@ const route = useRoute()
       <span
         inline-flex
         class="leading-none"
-        :data-yun-vt-page-title="props.level !== 2 ? normalizeTransitionPath(route.path) : undefined"
+        :data-yun-vt-page-title="props.level !== 2 && route ? normalizeTransitionPath(route.path) : undefined"
       >{{ title }}</span>
     </component>
   </header>
