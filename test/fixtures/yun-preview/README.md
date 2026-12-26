@@ -1,5 +1,11 @@
 # Yun static preview fixture
 
+**English** | [简体中文](./README.zh-CN.md)
+
+This experiment is **off by default**. Ordinary builds omit the preview page
+and its browser parser. The command below adds it only to this test site.
+See the [bundle size comparison](./README.zh-CN.md#体积对比) for measurements.
+
 After `pnpm run build`, run `pnpm test:yun-preview` with Playwright Chromium installed.
 The command builds this site with ordinary SSG, checks its client modules and
 output, then explicitly builds the separate preview and compares both in Chromium.

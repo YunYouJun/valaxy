@@ -68,3 +68,9 @@ If you only want to develop client.
 
 - Docs: `pnpm docs:dev`
 - Demo(theme-yun): `pnpm demo`
+
+## Yun 静态草稿预览（实验） {#yun-draft-preview}
+
+修改 Markdown 规则或 Yun 文章布局时，可以用同一份文稿对比静态生成的文章和浏览器预览。预览页也能接收构建时还不存在的草稿，修改正文或 Frontmatter 后无需重新构建。
+
+**预览默认关闭。** 普通站点构建不会生成预览页。完成上面的构建并安装 Playwright Chromium 后，在仓库根目录运行 `pnpm test:yun-preview`，即可为测试站点单独生成预览并执行对照检查。手动试写示例和体积对比见 [Yun 静态预览中文说明](https://github.com/YunYouJun/valaxy/blob/main/test/fixtures/yun-preview/README.zh-CN.md)。

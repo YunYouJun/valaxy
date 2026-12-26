@@ -73,6 +73,8 @@ For an example, you can see [demo/yun](./demo/yun/) folder.
 
 Want to get involved in the development? Look [here](https://valaxy.site/dev).
 
+The experimental [Yun static draft preview](./test/fixtures/yun-preview/README.md) is off by default. Run `pnpm test:yun-preview` to compare browser rendering with SSG on the test site.
+
 Want to create your theme? Check [valaxy-theme-starter](https://github.com/YunYouJun/valaxy-theme-starter).
 
 ## Thanks
