@@ -54,6 +54,10 @@ private struct EditorView: View {
             }
         }
         .onAppear(perform: open)
+        .onDisappear {
+            session?.stop()
+            session = nil
+        }
         .onChange(of: theme) { _, _ in open() }
     }
 
@@ -78,9 +82,8 @@ private struct PreviewPane: View {
             HStack {
                 Text(session.status).lineLimit(2).accessibilityIdentifier("preview-status")
                 Spacer()
-                Button(session.measuring ? "测量中…" : "测量") {
-                    Task { await session.measure() }
-                }.disabled(!session.ready || session.measuring)
+                Button(session.measuring ? "测量中…" : "测量", action: session.measure)
+                    .disabled(!session.ready || session.measuring)
             }.font(.callout).padding(.horizontal)
             VStack(spacing: 2) {
                 if !session.inputTiming.isEmpty { Text(session.inputTiming).accessibilityIdentifier("input-timing") }

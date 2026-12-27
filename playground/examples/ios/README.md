@@ -16,7 +16,7 @@ open playground/examples/ios/ValaxyPreview.xcodeproj
 
 在 Xcode 选择 iOS 17+ 模拟器或已授权的测试机并运行 `ValaxyPreview`。真机需要选择你自己的开发团队和可用的 bundle ID。切换主题或点「重载」会销毁旧会话，保留编辑区里的文字。关闭应用不会保存草稿。
 
-自动化测试会输入 Markdown，检查标题，重载并来回切换 Yun 和 Press。另一项测试依次测量两套内置主题，在 Xcode 测试报告中保留以主题命名的文本附件，并确认长文测试结束后恢复原稿。先将 `SIMULATOR_UDID` 设为 `xcrun simctl list devices available` 中已有模拟器的标识。
+自动化测试会输入 Markdown，检查标题，重载并在测量进行时切换主题。另一项测试依次测量两套内置主题，在 Xcode 测试报告中保留以主题命名的文本附件，并确认长文测试结束后恢复原稿。先将 `SIMULATOR_UDID` 设为 `xcrun simctl list devices available` 中已有模拟器的标识。
 
 ```bash
 xcodebuild test -project playground/examples/ios/ValaxyPreview.xcodeproj \
@@ -44,7 +44,7 @@ session.update(.init(
 // 在宿主视图中显示 session.webView。切站、撤销或退出时调用 session.stop()。
 ```
 
-握手通过前只在内存中保留最后一次输入。页面地址、导航代次、会话、协议、构建版本或修订号不符时不会采纳结果。第三方网页在收到正文后可以读取它。不要把账号凭据、通用脚本处理器、登录用 Cookie 或文件权限交给主题页。
+握手通过前只在内存中保留最后一次输入。页面地址、导航代次、会话、协议、构建版本或修订号不符时不会采纳结果。`stop()` 取消握手、绘制或测量的等待，清空会话中的草稿并用空白文档替换旧页面。第三方网页在收到正文后可以读取它。不要把账号凭据、通用脚本处理器、登录用 Cookie 或文件权限交给主题页。
 
 ## 测量
 

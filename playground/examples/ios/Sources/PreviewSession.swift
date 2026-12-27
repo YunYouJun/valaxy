@@ -29,6 +29,7 @@ final class PreviewSession: NSObject, ObservableObject, WKNavigationDelegate {
     private var draft = Draft(source: "")
     private var base = "/"
     private var pending: Task<Void, Never>?
+    private var waiting: CheckedContinuation<Any, Error>?
     private var coldBytes: Int?
     private var inputs: [Double] = []
     private let debounce = Duration.milliseconds(25)
@@ -58,6 +59,10 @@ final class PreviewSession: NSObject, ObservableObject, WKNavigationDelegate {
             return
         }
         navigation = webView.load(URLRequest(url: endpoint, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15))
+        guard navigation != nil else {
+            status = "无法载入预览页"
+            return
+        }
         // A bundled URL scheme has no HTTP timeout. Cover startup before didFinish
         // as well as the message watchdog used once the document has loaded.
         pending = Task { [weak self] in
@@ -80,9 +85,10 @@ final class PreviewSession: NSObject, ObservableObject, WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard navigation === self.navigation, webView.url == endpoint else { return }
-        pending?.cancel()
+        cancelPending()
         let token = session
-        Task {
+        pending = Task { [weak self] in
+            guard let self, !Task.isCancelled else { return }
             do {
                 let reply = try await send(["type": "hello"])
                 guard token == session, reply["type"] as? String == "ready",
@@ -101,7 +107,18 @@ final class PreviewSession: NSObject, ObservableObject, WKNavigationDelegate {
         }
     }
 
+    // Only one handshake, revision or measurement can be in flight. Cancelling
+    // a Swift Task alone doesn't resume a pending JavaScript promise in WebKit.
+    private func cancelPending() {
+        pending?.cancel()
+        pending = nil
+        let call = waiting
+        waiting = nil
+        call?.resume(throwing: CancellationError())
+    }
+
     private func send(_ fields: [String: Any]) async throws -> [String: Any] {
+        try Task.checkCancellation()
         let token = session
         let current = revision
         let isHandshake = fields["type"] as? String == "hello"
@@ -115,7 +132,7 @@ final class PreviewSession: NSObject, ObservableObject, WKNavigationDelegate {
         var message = fields
         message["protocol"] = 1
         message["sessionId"] = token
-        let result = try await webView.callAsyncJavaScript("""
+        let script = """
             if (window !== window.top || location.href !== endpoint) return null
             // WKNavigationDelegate.didFinish may precede deferred module evaluation.
             if (!window.valaxyPreview) {
@@ -133,9 +150,19 @@ final class PreviewSession: NSObject, ObservableObject, WKNavigationDelegate {
             if (measurePaint && !document.hidden && result?.type === 'rendered')
               await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done())))
             return result
-            """, arguments: [
+            """
+        let result: Any = try await withCheckedThrowingContinuation { continuation in
+            waiting = continuation
+            webView.callAsyncJavaScript(script, arguments: [
                 "message": message, "endpoint": endpoint.absoluteString, "measurePaint": webView.alpha > 0,
-            ], in: nil, contentWorld: .page)
+            ], in: nil, in: .page) { [weak self] reply in
+                guard let self, session == token, revision == current else { return }
+                let call = waiting
+                waiting = nil
+                call?.resume(with: reply)
+            }
+        }
+        try Task.checkCancellation()
         guard token == session, webView.url == endpoint, let reply = result as? [String: Any],
               reply["protocol"] as? Int == 1, reply["sessionId"] as? String == token else {
             throw URLError(.cannotParseResponse)
@@ -144,10 +171,11 @@ final class PreviewSession: NSObject, ObservableObject, WKNavigationDelegate {
     }
 
     func update(_ value: Draft, fromInput: Bool = false) {
+        guard navigation != nil else { return }
         draft = value
         guard ready, !measuring else { return }
         let editedAt = CACurrentMediaTime()
-        pending?.cancel()
+        cancelPending()
         revision += 1
         let current = revision
         pending = Task {
@@ -193,13 +221,20 @@ final class PreviewSession: NSObject, ObservableObject, WKNavigationDelegate {
     }
 
     /// Synthetic benchmark. Keep the author's text in memory and restore it afterwards.
-    func measure() async {
+    func measure() {
         guard ready, !measuring else { return }
         measuring = true
-        pending?.cancel()
+        cancelPending()
+        pending = Task { [weak self] in
+            guard let self, !Task.isCancelled else { return }
+            await runMeasurement()
+        }
+    }
+
+    private func runMeasurement() async {
         defer {
             measuring = false
-            update(draft)
+            if ready && !Task.isCancelled { update(draft) }
         }
         var samples: [Double] = []
         let source = String(repeating: "山路、溪流与一条安静的小径。\n\n", count: 80)
@@ -221,17 +256,22 @@ final class PreviewSession: NSObject, ObservableObject, WKNavigationDelegate {
             metrics = "模拟 40 次 P95 \(p95(samples)) ms · 长文 \(long.utf8.count) B"
             if let coldBytes { metrics += " · 首次读取 \(coldBytes) B" }
         } catch {
-            metrics = "测量中断"
+            if !Task.isCancelled { metrics = "测量中断" }
         }
     }
 
     func stop(_ reason: String = "预览已停止") {
+        guard navigation != nil else { return }
         session = UUID().uuidString
         navigation = nil
-        pending?.cancel()
+        cancelPending()
         ready = false
+        measuring = false
+        draft = Draft(source: "")
+        webView.navigationDelegate = nil
         webView.alpha = 0
         webView.stopLoading()
+        webView.loadHTMLString("", baseURL: nil)
         status = reason
     }
 

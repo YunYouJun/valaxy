@@ -38,8 +38,13 @@ final class PreviewTests: XCTestCase {
         XCTAssertTrue(previewText.waitForExistence(timeout: 10))
 
         for action in ["重载", "Press", "Yun"] {
+            if action == "Press" {
+                tap(app.buttons["测量"])
+                XCTAssertTrue(app.buttons["测量中…"].waitForExistence(timeout: 2))
+            }
             tap(app.buttons[action])
             assertReady(app)
+            XCTAssertFalse(app.staticTexts["preview-metrics"].exists)
             XCTAssertTrue(previewText.waitForExistence(timeout: 10))
             XCTAssertEqual(previews.count, 1)
             XCTAssertTrue((editor.value as? String)?.contains(text) == true)
