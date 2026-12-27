@@ -10,7 +10,8 @@ final class BundledSite: NSObject, WKURLSchemeHandler {
     init(theme: String) throws {
         let root = Bundle.main.resourceURL!.appendingPathComponent("themes", isDirectory: true)
         guard ["yun", "press"].contains(theme) else { throw URLError(.badURL) }
-        folder = root.appendingPathComponent(theme, isDirectory: true)
+        // Compare the directory and its files with the same Foundation path normalization.
+        folder = root.appendingPathComponent(theme, isDirectory: true).standardizedFileURL
         struct Manifest: Decodable { let buildId: String }
         let json = try Data(contentsOf: folder.appendingPathComponent("manifest.json"))
         buildID = try JSONDecoder().decode(Manifest.self, from: json).buildId
