@@ -54,22 +54,26 @@ Chromium loaded `/blog/posts/sample` from separately installed tarballs with the
 | Ordinary article | JS gzip | CSS gzip | Total gzip |
 | --- | ---: | ---: | ---: |
 | Baseline after step 1, `5d0a84fe` | 267,988 B | 60,158 B | 328,146 B |
-| Current, preview off | 266,347 B | 60,149 B | 326,496 B |
-| Current, preview on | 266,355 B | 60,149 B | 326,504 B |
+| Current, preview off | 266,348 B | 60,149 B | 326,497 B |
+| Current, preview on | 266,383 B | 60,149 B | 326,532 B |
 
-The generator and footer now import only the package metadata they use. With preview off the article was 1,650 B smaller than the baseline. The 8 B variation between on and off can change across builds. A separate check rejects parser or editor modules in any ordinary client chunk.
+The generator and footer now import only the package metadata they use. With preview off the article was 1,649 B smaller than the baseline. The 35 B variation between on and off can change across builds. A separate check rejects parser or editor modules in any ordinary client chunk.
 
 | Separate preview, cold visit | JS gzip | CSS gzip | Total gzip |
 | --- | ---: | ---: | ---: |
-| Site editor including the initial preview | 129,823 B | 21,533 B | 151,356 B |
-| Embed alone, waiting for input | 121,828 B | 19,546 B | 141,374 B |
+| Site editor including the initial preview | 129,939 B | 21,533 B | 151,472 B |
+| Embed alone, waiting for input | 121,951 B | 19,546 B | 141,497 B |
 
-The rows are independent visits. Including lazy highlighting, math and fonts, the opt-in static directory contained **82 files totaling 2,585,345 B uncompressed**. The `valaxy` tarball grew from 381,496 B to 404,721 B. The Yun tarball went from 160,951 B to 159,598 B.
+The rows are independent visits. Including lazy highlighting, math and fonts, the opt-in static directory contained **83 files totaling 2,618,659 B uncompressed**. The `valaxy` tarball grew from 381,496 B to 404,941 B. The Yun tarball went from 160,951 B to 159,598 B.
+
+The separately built multi-site Playground includes both themes and the Web example, totaling 170 files and 5,252,814 B uncompressed. Opening the host with Yun loaded 177,969 B gzip, with zero Press JS or CSS requests. Switching to Press for the first time added 131,881 B gzip. Ordinary site builds omit the host.
 
 Measurements sum the default Node.js 26.15.0 `gzipSync` size per unique requested JS and CSS URL, excluding HTML, images, HTTP headers and later requests. Dependency resolution, paths, theme settings, build identifiers and compression affect results. After `pnpm test:yun-preview`, run the following script. Optionally append multiple `dist` directory paths to compare builds.
 
 ```bash
 node --experimental-strip-types test/fixtures/yun-preview/size.ts
+pnpm build:playground
+node --experimental-strip-types test/fixtures/yun-preview/size.ts playground/dist
 ```
 
 ## Checks

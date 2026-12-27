@@ -10,11 +10,11 @@
 | --- | --- |
 | 默认关闭 | SPA、SSG 均通过。关闭后重建移除旧入口。普通文章加载 41 个 JS 和 1 个 CSS，开关两种状态均为 0 个预览请求。对全部普通客户端块检查解析器和编辑器依赖。 |
 | 纯静态预览 | 根目录、`/blog/` 和自定义输出目录通过。支持未参与构建的文章。目录冲突、主题与插件路由冲突均有检查。 |
-| 主题与内容 | 同一篇 Yun 样稿与 SSG 对照标题、元数据、容器、脚注、目录、锚点、主色和排版。验证移除字段后恢复默认值，以及切换 Press、深浅色和移动宽度。 |
-| 图片与链接 | 支持按文章路径解析相对引用、按部署前缀解析根路径引用、按修订传入内存图片。清单缺图、文件实际返回 404 和无效内存图片均给出诊断。 |
+| 主题与内容 | Yun 同稿对照 SSG 的标题、元数据、容器、脚注、目录、锚点、主色和排版，移除字段后恢复默认值。Press 同稿对照标题、标题样式、目录、锚点和脚注。另检查深浅色、移动宽度、自闭合注册组件和按需公式扩展。 |
+| 图片与链接 | 支持按文章路径解析相对引用、按部署前缀解析根路径引用、按修订传入内存图片。测试中文、`@2x`、`+` 和等价编码的文件名，不转发草稿里的查询参数。清单缺图、文件实际返回 404 和无效内存图片均给出诊断。 |
 | 内容与会话隔离 | 检查原始 HTML、表达式、未注册组件、受限属性、扩展降级和超限恢复。预览不加载测试站的评论、广告和统计，不把草稿放进地址、持久存储或索引。 |
 | 跨源与多站点 | Chromium、WebKit 通过。另用三个回环端口分别托管宿主、Yun `/blog/` 和 Press `/notes/`，验证 CORS 允许宿主并拒绝未授权站点。 |
-| 切换与失败恢复 | 验证授权前不发正文、重载后重新确认、单实例切换、嵌套 iframe、连续 100 次修改、旧回复、协议和构建版本不匹配。 |
+| 切换与失败恢复 | 验证确认前和取消授权后外站未收到正文，取消后恢复内置主题。覆盖重载后重新确认、单实例切换、嵌套 iframe、连续 100 次修改、旧回复、协议和构建版本不匹配。 |
 | 独立安装 | 用 `pnpm pack` 产物在仓库外安装，检查入口和类型声明，编译两套主题入口、Web 示例与宿主，再构建实际站点。 |
 
 ## 回归命令
@@ -29,10 +29,9 @@ pnpm typecheck
 actionlint .github/workflows/playwright.yml
 pnpm test --run --maxWorkers=1 --testTimeout=60000 --hookTimeout=60000
 pnpm test:yun-preview
-pnpm test:playground
-node --experimental-strip-types scripts/check-preview-host.ts --webkit
+pnpm test:playground --with-webkit
 pnpm test:preview-package
-node --experimental-strip-types test/fixtures/yun-preview/size.ts
+node --experimental-strip-types test/fixtures/yun-preview/size.ts test/fixtures/yun-preview/dist playground/dist
 
 pnpm build:demo
 pnpm test:demo
@@ -47,11 +46,13 @@ pnpm exec playwright test --config=playwright.ssg.config.ts --workers=1 --report
   e2e/docs/press-aside.spec.ts e2e/docs/sidebar.spec.ts e2e/docs/footnote-preview.ssg.spec.ts
 ```
 
-构建、静态检查和独立安装均通过。Vitest 通过 162 个文件、1,290 项测试，包含 Markdown、路由和 SSG。示例产物检查通过 8 项，普通 Yun 通过 15 项浏览器测试。文档验证覆盖 745 个 API 页面和 9,589 条内部链接。Press 文档通过 21 项浏览器测试，桌面触摸和移动鼠标悬停两项按设备跳过，分别在对应设备上通过。
+首版 `b4a06ffb` 的构建、静态检查和独立安装均通过。Vitest 通过 162 个文件、1,290 项测试，包含 Markdown、路由和 SSG。示例产物检查通过 8 项，普通 Yun 通过 15 项浏览器测试。文档验证覆盖 745 个 API 页面和 9,589 条内部链接。Press 文档通过 21 项浏览器测试，桌面触摸和移动鼠标悬停两项按设备跳过，分别在对应设备上通过。
+
+复核修订后重跑了预览、Markdown、路由和 SSG 专项，13 个文件共 80 项通过。Yun 静态站和 Chromium、WebKit 双浏览器宿主验证均通过。独立安装的体积数据与复测方式见[体积对比](../test/fixtures/yun-preview/README.zh-CN.md#体积对比)。每次推送的完整结果见 [PR #881 检查记录](https://github.com/YunYouJun/valaxy/pull/881/checks)。
 
 ## 移动端
 
-iOS 27 的 iPhone 15 Pro 模拟器上，Safari 加载 Web 示例后完成 40 次连续修改、超限拒绝和恢复。WKWebView 的两项 XCUITest 覆盖输入、重载、切换主题、长文测量和恢复原稿。复测命令与采样方法见 [iOS 示例](./examples/ios/README.md)。
+下表是首版 `b4a06ffb` 的样本。iOS 27 的 iPhone 15 Pro 模拟器上，Safari 加载 Web 示例后完成 40 次连续修改、超限拒绝和恢复。WKWebView 的两项 XCUITest 覆盖输入、重载、切换主题、长文测量和恢复原稿。后续修订增加了在测量中切换主题的检查。复测命令与采样方法见 [iOS 示例](./examples/ios/README.md)。
 
 | 内置主题 | 本轮构建 ID | 本地资源首次读取 | 40 次合成更新 P95 |
 | --- | --- | ---: | ---: |
