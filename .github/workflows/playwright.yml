@@ -68,8 +68,10 @@ jobs:
       - name: Verify Yun static draft preview
         run: pnpm test:yun-preview
 
-      - name: Verify the multi-site preview host
-        run: pnpm test:playground
+      - name: Verify the multi-site preview host in Chromium and WebKit
+        run: |
+          pnpm exec playwright install --with-deps webkit
+          pnpm test:playground --with-webkit
 
       - name: Build Demo Dist
         run: pnpm run build:demo

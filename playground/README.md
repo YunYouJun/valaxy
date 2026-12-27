@@ -23,7 +23,7 @@ pnpm playground
 ## 连接自己的站点
 
 1. 按[接入指南](../docs/pages/zh/guide/preview.md)的「允许外部编辑器」一节配置站点。用本地宿主时，允许的来源是 `http://127.0.0.1:4860`。站点的 `allowedOrigins`、清单的 CORS 和 embed 的 `frame-ancestors` 各自控制不同的环节。
-2. 点击「连接站点」，填写含部署前缀的站点地址，例如 `https://blog.example/notes/`。默认查找 `/notes/__valaxy/preview/manifest.json`。自定义目录请填完整清单地址。只接受 HTTPS 或本机回环 HTTP 地址。
+2. 点击「连接站点」，填写含部署前缀的站点地址，例如 `https://blog.example/notes/`。默认查找 `/notes/__valaxy/preview/manifest.json`。自定义目录请填完整清单地址。站点须使用 HTTPS，本地测试可用 `http://localhost` 或 `http://127.0.0.1` 加端口号。
 3. 核对显示的接收方后再允许发送。确认前只加载清单和空的预览框。第三方主题脚本能够读取你同意发送的全文、路径和后续修改。切站或重载会撤销上次授权。取消时可继续使用内置示例。
 4. 一次只创建一个 iframe。切站时保留正文、重置发布路径并销毁旧连接。超时、入口缺失、协议不兼容或构建版本变化时，界面隐藏旧预览并显示恢复方法。站点没有开启预览时不能从普通文章推断真实主题效果。
 
@@ -64,11 +64,11 @@ pnpm test:playground
 pnpm test:preview-package
 ```
 
-`test:playground` 读取静态文件，用浏览器路由提供 `https://host.test/studio/`、`https://yun.test/blog/` 和 `https://press.test/notes/` 及相应的 HTTP 头。检查来源隔离、站点授权、嵌套 iframe、快速输入、重载、版本变化、失败恢复和移动布局。测试不会发布这些站点。若要复测 WebKit，在已有 `playground/dist/` 的情况下运行以下命令。
+`test:playground` 读取静态文件，用浏览器路由提供 `https://host.test/studio/`、`https://yun.test/blog/` 和 `https://press.test/notes/` 及相应的 HTTP 头。检查 Press 同稿 SSG 对照、来源隔离、确认与取消授权、嵌套 iframe、快速输入、重载、版本变化、失败恢复和移动布局。测试不会发布这些站点。默认使用 Chromium。CI 通过以下命令复用同一套静态产物测试两种浏览器。
 
 ```bash
 pnpm exec playwright install webkit
-node --experimental-strip-types scripts/check-preview-host.ts --webkit
+pnpm test:playground --with-webkit
 ```
 
 `test:preview-package` 在工作区外用 pnpm 安装打出的 tarball，再通过 CLI 和公开入口构建测试站与两个主题。各项检查不依赖在线 Playground 或任何下游产品。

@@ -2,7 +2,7 @@ import process from 'node:process'
 import { defineValaxyConfig } from 'valaxy'
 
 export default defineValaxyConfig({
-  theme: 'yun',
+  theme: process.env.VALAXY_TEST_THEME === 'press' ? 'press' : 'yun',
   preview: process.env.VALAXY_TEST_PREVIEW
     ? {
         enabled: true,

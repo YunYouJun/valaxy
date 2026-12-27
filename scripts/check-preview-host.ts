@@ -1,15 +1,18 @@
-import type { Browser, Page } from '@playwright/test'
+import type { Browser, Locator, Page } from '@playwright/test'
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import process from 'node:process'
+import { fileURLToPath } from 'node:url'
 import { chromium, expect, webkit } from '@playwright/test'
 import { resolveOptions } from 'valaxy/node'
 import { buildPreview } from 'valaxy/preview/node'
 import { maxSourceBytes } from 'valaxy/preview/protocol'
 
 const root = resolve(import.meta.dirname, '../playground')
+const fixture = resolve(import.meta.dirname, '../test/fixtures/yun-preview')
 const temp = await mkdtemp(join(tmpdir(), 'valaxy-host-'))
 const host = 'https://host.test/studio/'
 const sites = [
@@ -19,12 +22,39 @@ const sites = [
 
 async function prepareSites() {
   for (const { theme, base } of sites) {
+    if (theme === 'press') {
+      // Use a real SSG site so the same article can be checked with and without JS.
+      const cli = fileURLToPath(import.meta.resolve('valaxy/bin/valaxy.mjs'))
+      execFileSync(process.execPath, [cli, 'build', fixture, '--ssg', '--output', join(temp, theme)], {
+        env: { ...process.env, VALAXY_TEST_THEME: theme, VALAXY_TEST_BASE: base, VALAXY_TEST_PREVIEW: '1' },
+        stdio: 'inherit',
+      })
+      continue
+    }
     const options = await resolveOptions({ userRoot: root, theme }, 'build')
     options.outDir = join(temp, theme)
     options.base = base
     options.config.preview = { enabled: true, allowedOrigins: ['https://host.test'] }
     await buildPreview(options)
   }
+}
+
+async function pressSnapshot(article: Locator) {
+  return article.evaluate((el) => {
+    const title = el.querySelector('.press-article-header h1')!
+    const heading = el.querySelector('.press-doc h2')!
+    const links = (selector: string) => Array.from(el.querySelectorAll(selector), a => a.getAttribute('href'))
+    return {
+      title: title.textContent?.trim(),
+      titleWeight: getComputedStyle(title).fontWeight,
+      titleAlign: getComputedStyle(title).textAlign,
+      headingSize: getComputedStyle(heading).fontSize,
+      headingWeight: getComputedStyle(heading).fontWeight,
+      ids: Array.from(el.querySelectorAll('.press-doc h2, .press-doc h3'), h => h.id),
+      toc: links('.table-of-contents a'),
+      footnotes: links('.footnote-ref a, .footnote-backref'),
+    }
+  })
 }
 
 async function serve(page: Page) {
@@ -71,6 +101,16 @@ async function serve(page: Page) {
 async function verify(browser: Browser) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 860 }, locale: 'en-US' })
   const { requests, errors, change } = await serve(page)
+  const shared: string[] = []
+  await page.exposeFunction('recordShare', (origin: string) => shared.push(origin))
+  await page.addInitScript((origins) => {
+    if (origins.includes(location.origin)) {
+      window.addEventListener('message', (event) => {
+        if (event.data?.type === 'render')
+          (window as unknown as { recordShare: (origin: string) => void }).recordShare(location.origin)
+      })
+    }
+  }, sites.map(site => site.origin))
   await page.goto(host)
   const editor = page.getByRole('textbox', { name: 'Markdown' })
   const frame = page.frameLocator('iframe')
@@ -85,6 +125,13 @@ async function verify(browser: Browser) {
   await expect(frame.locator('.yun-main-card')).toBeVisible()
   await editor.fill(`# ${secret}`)
   await expect(frame.locator('.post-title')).toHaveText(secret)
+  await connect(sites[0].origin + sites[0].base)
+  await expect(approve).toBeVisible()
+  await expect(frame.locator('.markdown-body')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(frame.locator('.post-title')).toHaveText(secret)
+  await expect(page.locator('iframe')).toHaveCount(1)
+  assert.deepEqual(shared, [])
   await page.getByRole('button', { name: 'Press', exact: true }).click()
   await expect(frame.locator('.press-article-header h1')).toHaveText(secret)
   await expect(frame.locator('.yun-main-card')).toHaveCount(0)
@@ -100,9 +147,22 @@ async function verify(browser: Browser) {
     await expect(frame.locator('.markdown-body')).toHaveCount(0)
     await approve.click()
     await expect(frame.locator('.markdown-body')).toContainText(secret)
+    await expect.poll(() => shared.at(-1)).toBe(origin)
     await expect(page.getByLabel('Publish path')).toHaveValue(`${base}posts/draft`)
     await expect(page.locator('footer').last()).toContainText(theme)
   }
+  const published = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } })
+  await serve(published)
+  await published.goto(`${sites[1].origin}${sites[1].base}posts/sample.html`)
+  const expected = await pressSnapshot(published.locator('.press-article'))
+  assert.deepEqual(expected.ids, ['first-section', 'next', 'first-section-1'])
+  assert.deepEqual(expected.footnotes, ['#fn1', '#fnref1'])
+  await published.close()
+  await editor.fill(await readFile(join(fixture, 'pages/posts/sample.md'), 'utf8'))
+  await expect(frame.locator('.press-article-header h1')).toHaveText('An article')
+  assert.deepEqual(await pressSnapshot(frame.locator('.press-article')), expected)
+  await editor.fill(`# ${secret}`)
+  await expect(frame.locator('.press-article-header h1')).toHaveText(secret)
   // A navigation renegotiates the session. It cannot silently receive an existing draft.
   await page.locator('iframe').evaluate(frame => (frame as HTMLIFrameElement).src = (frame as HTMLIFrameElement).src)
   await expect(approve).toBeVisible()
@@ -188,12 +248,18 @@ async function verify(browser: Browser) {
 
 try {
   await prepareSites()
-  const browser = await (process.argv.includes('--webkit') ? webkit : chromium).launch()
-  try {
-    await verify(browser)
-  }
-  finally {
-    await browser.close()
+  const browsers = process.argv.includes('--webkit') ? [webkit] : [chromium]
+  if (process.argv.includes('--with-webkit'))
+    browsers.push(webkit)
+  for (const engine of browsers) {
+    console.log(`Verifying preview in ${engine.name()}`)
+    const browser = await engine.launch()
+    try {
+      await verify(browser)
+    }
+    finally {
+      await browser.close()
+    }
   }
 }
 finally {
