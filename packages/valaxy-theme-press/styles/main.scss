@@ -3,21 +3,4 @@
 @use "./api";
 @use "./sidebar";
 @use "./motion";
-
-.layout {
-  display: flex;
-  flex-direction: column;
-}
-
-.press-layout {
-  // core sets --va-c-link on html.dark, so override it on the layout element
-  --va-c-link: var(--pr-c-brand);
-
-  color: var(--pr-c-text-1);
-  font-family: var(--pr-font-body);
-
-  :where(a, button, [tabindex="0"]):focus-visible {
-    outline: 2px solid var(--pr-c-brand);
-    outline-offset: 4px;
-  }
-}
+@use "./layout";

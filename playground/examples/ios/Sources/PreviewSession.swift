@@ -1,0 +1,245 @@
+import SwiftUI
+import WebKit
+
+/// Create a fresh session when the approved site changes. No script message handlers,
+/// shared cookies, account headers, file access or JavaScript interpolation.
+@MainActor
+final class PreviewSession: NSObject, ObservableObject, WKNavigationDelegate {
+    struct Draft {
+        let source: String
+        var path: String? = nil
+        var locale = "zh-CN"
+        var appearance = "auto"
+        var media: [String: String] = [:]
+    }
+
+    let webView: WKWebView
+    @Published private(set) var status = "正在载入…"
+    @Published private(set) var ready = false
+    @Published private(set) var measuring = false
+    @Published private(set) var metrics = ""
+    @Published private(set) var inputTiming = ""
+
+    private let endpoint: URL
+    private let expectedBuild: String
+    private let bundle: BundledSite?
+    private var navigation: WKNavigation?
+    private var session = UUID().uuidString
+    private var revision = 0
+    private var draft = Draft(source: "")
+    private var base = "/"
+    private var pending: Task<Void, Never>?
+    private var coldBytes: Int?
+    private var inputs: [Double] = []
+    private let debounce = Duration.milliseconds(25)
+
+    /// For an online site, supply the approved HTTPS embed URL and its manifest build ID.
+    init(endpoint: URL, buildID: String, bundle: BundledSite? = nil) {
+        self.endpoint = endpoint
+        self.expectedBuild = buildID
+        self.bundle = bundle
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        if let bundle {
+            config.setURLSchemeHandler(bundle, forURLScheme: BundledSite.scheme)
+        }
+        webView = WKWebView(frame: .zero, configuration: config)
+        super.init()
+        webView.accessibilityIdentifier = "preview-webview"
+        webView.navigationDelegate = self
+        webView.allowsLinkPreview = false
+        webView.alpha = 0
+        guard endpoint.user == nil, endpoint.password == nil,
+              endpoint.query == nil, endpoint.fragment == nil,
+              endpoint.host != nil, !buildID.isEmpty,
+              (endpoint.scheme == "https" && bundle == nil) ||
+              (endpoint.scheme == BundledSite.scheme && endpoint.host == "bundle" && bundle != nil) else {
+            status = "预览地址无效"
+            return
+        }
+        navigation = webView.load(URLRequest(url: endpoint, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15))
+        // A bundled URL scheme has no HTTP timeout. Cover startup before didFinish
+        // as well as the message watchdog used once the document has loaded.
+        pending = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(20))
+            guard !Task.isCancelled, let self, !self.ready else { return }
+            self.stop("页面载入超时，请重新载入")
+        }
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        let allowed = !ready && action.targetFrame?.isMainFrame == true && action.request.url == endpoint
+        decisionHandler(allowed ? .allow : .cancel)
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse,
+                 decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+        decisionHandler(response.isForMainFrame && response.response.url == endpoint ? .allow : .cancel)
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard navigation === self.navigation, webView.url == endpoint else { return }
+        pending?.cancel()
+        let token = session
+        Task {
+            do {
+                let reply = try await send(["type": "hello"])
+                guard token == session, reply["type"] as? String == "ready",
+                      let manifest = reply["manifest"] as? [String: Any],
+                      manifest["protocol"] as? Int == 1,
+                      manifest["buildId"] as? String == expectedBuild,
+                      let base = manifest["base"] as? String, base.hasPrefix("/"), base.hasSuffix("/") else {
+                    throw URLError(.cannotParseResponse)
+                }
+                self.base = base
+                ready = true
+                update(draft)
+            } catch {
+                if token == session { stop("握手失败，请检查协议和构建版本") }
+            }
+        }
+    }
+
+    private func send(_ fields: [String: Any]) async throws -> [String: Any] {
+        let token = session
+        let current = revision
+        let isHandshake = fields["type"] as? String == "hello"
+        guard webView.url == endpoint, navigation != nil else { throw URLError(.badURL) }
+        let watchdog = Task { [weak self] in
+            try await Task.sleep(for: .seconds(12))
+            guard let self, self.session == token, self.revision == current else { return }
+            self.stop(isHandshake ? "握手超时，请重新载入" : "绘制超时，请重新载入")
+        }
+        defer { watchdog.cancel() }
+        var message = fields
+        message["protocol"] = 1
+        message["sessionId"] = token
+        let result = try await webView.callAsyncJavaScript("""
+            if (window !== window.top || location.href !== endpoint) return null
+            // WKNavigationDelegate.didFinish may precede deferred module evaluation.
+            if (!window.valaxyPreview) {
+              await new Promise((resolve, reject) => {
+                const timer = setTimeout(() => reject(new Error("Preview not ready")), 10000)
+                window.addEventListener("valaxy-preview-ready", () => {
+                  clearTimeout(timer)
+                  resolve()
+                }, { once: true })
+              })
+            }
+            const result = await window.valaxyPreview.receive(message)
+            // An invisible WKWebView can suspend animation frames. Acknowledge the
+            // first document immediately so the native host can make it visible.
+            if (measurePaint && !document.hidden && result?.type === 'rendered')
+              await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done())))
+            return result
+            """, arguments: [
+                "message": message, "endpoint": endpoint.absoluteString, "measurePaint": webView.alpha > 0,
+            ], in: nil, contentWorld: .page)
+        guard token == session, webView.url == endpoint, let reply = result as? [String: Any],
+              reply["protocol"] as? Int == 1, reply["sessionId"] as? String == token else {
+            throw URLError(.cannotParseResponse)
+        }
+        return reply
+    }
+
+    func update(_ value: Draft, fromInput: Bool = false) {
+        draft = value
+        guard ready, !measuring else { return }
+        let editedAt = CACurrentMediaTime()
+        pending?.cancel()
+        revision += 1
+        let current = revision
+        pending = Task {
+            do {
+                try await Task.sleep(for: debounce)
+                try await render(value, revision: current)
+                if coldBytes == nil { coldBytes = bundle?.bytes }
+                if fromInput {
+                    inputs.append((CACurrentMediaTime() - editedAt) * 1000)
+                    if inputs.count > 100 { inputs.removeFirst() }
+                    inputTiming = "输入到绘制 P95 \(p95(inputs)) ms · \(inputs.count) 次"
+                }
+            } catch {
+                if !Task.isCancelled && current == revision {
+                    webView.alpha = 0
+                    status = "渲染失败，请检查文稿和路径"
+                }
+            }
+        }
+    }
+
+    private func render(_ value: Draft, revision current: Int) async throws {
+        guard ready, current == revision, value.source.utf8.count <= 1_048_576,
+              value.media.count <= 32,
+              value.media.values.reduce(0, { $0 + $1.utf8.count }) <= 4_194_304 else {
+            throw URLError(.dataLengthExceedsMaximum)
+        }
+        let reply = try await send([
+            "type": "render", "revision": current, "source": value.source,
+            "path": value.path ?? base + "posts/draft", "locale": value.locale,
+            "appearance": value.appearance, "media": value.media,
+        ])
+        guard !Task.isCancelled, current == revision, reply["revision"] as? Int == current,
+              reply["type"] as? String == "rendered", let notes = reply["diagnostics"] as? [String] else {
+            throw URLError(.cannotParseResponse)
+        }
+        webView.alpha = 1
+        status = notes.first ?? "已更新 · v\(current)"
+    }
+
+    private func p95(_ values: [Double]) -> Int {
+        Int(values.sorted()[(values.count * 95 + 99) / 100 - 1].rounded())
+    }
+
+    /// Synthetic benchmark. Keep the author's text in memory and restore it afterwards.
+    func measure() async {
+        guard ready, !measuring else { return }
+        measuring = true
+        pending?.cancel()
+        defer {
+            measuring = false
+            update(draft)
+        }
+        var samples: [Double] = []
+        let source = String(repeating: "山路、溪流与一条安静的小径。\n\n", count: 80)
+        do {
+            for i in 1...40 {
+                let start = CACurrentMediaTime()
+                try await Task.sleep(for: debounce)
+                revision += 1
+                try await render(Draft(source: "# 第 \(i) 次编辑\n\n" + source), revision: revision)
+                samples.append((CACurrentMediaTime() - start) * 1000)
+            }
+            let long = String(repeating: source, count: 30)
+            for suffix in ["", "山顶", "返程"] {
+                revision += 1
+                try await render(Draft(source: long + suffix), revision: revision)
+            }
+            // Leave the long revision visible for sampling WebContent in Instruments.
+            try await Task.sleep(for: .seconds(2))
+            metrics = "模拟 40 次 P95 \(p95(samples)) ms · 长文 \(long.utf8.count) B"
+            if let coldBytes { metrics += " · 首次读取 \(coldBytes) B" }
+        } catch {
+            metrics = "测量中断"
+        }
+    }
+
+    func stop(_ reason: String = "预览已停止") {
+        session = UUID().uuidString
+        navigation = nil
+        pending?.cancel()
+        ready = false
+        webView.alpha = 0
+        webView.stopLoading()
+        status = reason
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        if navigation === self.navigation { stop("页面载入失败") }
+    }
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        if navigation === self.navigation { stop("无法连接预览页") }
+    }
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { stop("页面进程已结束，请重新载入") }
+}

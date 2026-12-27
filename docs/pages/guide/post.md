@@ -45,6 +45,8 @@ hide: true
 
 ## Drafts {#drafts}
 
+To try an article before creating a file, use the optional [static draft preview](/guide/preview).
+
 `draft: true` keeps a page on the dev server and leaves it out of production HTML, JavaScript, the sitemap, RSS feed, search indexes, and `llms.txt`.
 
 ```md

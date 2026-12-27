@@ -226,6 +226,12 @@ export async function resolveOptions(
 
   const processTimer = countPerformanceTime()
   valaxyOptions = await processValaxyOptions(valaxyOptions, valaxyConfig)
+  // Consent, parent origins and the component registry belong to this site.
+  // Theme and addon defaults must not opt it in or expand those permissions.
+  if (userValaxyConfig.preview)
+    valaxyOptions.config.preview = userValaxyConfig.preview
+  else
+    delete valaxyOptions.config.preview
   consola.debug(`processValaxyOptions: ${processTimer()}`)
 
   // ensure .valaxy folder to store temp files, like d.ts

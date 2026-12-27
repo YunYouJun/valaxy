@@ -15,6 +15,10 @@
       "@valaxyjs/devtools/mcp": ["packages/devtools/src/node/mcp.ts"],
       "@valaxyjs/*": ["packages/@valaxyjs/*/src/index.ts"],
       "valaxy": ["./packages/valaxy/index.ts"],
+      "valaxy/preview/protocol": ["packages/valaxy/preview/protocol.ts"],
+      "valaxy/preview/host": ["packages/valaxy/preview/host.ts"],
+      "valaxy/preview/theme": ["packages/valaxy/preview/client/definePreview.ts"],
+      "valaxy/preview/client/*": ["packages/valaxy/preview/client/*"],
       "valaxy/preview": ["packages/valaxy/preview/render.ts"],
       "valaxy/client/*": ["packages/valaxy/client/*"],
       "@valaxyjs/client/*": ["packages/valaxy/client/*"],
@@ -46,7 +50,11 @@
   "include": [
     // for type check
     "./*.ts",
+    "./playground/*.ts",
+    "./playground/examples/web/*.ts",
+    "./scripts/check-preview-host.ts",
     "./test/*.ts",
+    "./test/fixtures/yun-preview/*.ts",
     "./test/devtools/*.ts",
     "./packages/**/*.d.ts",
     "./packages/**/*.ts",

@@ -55,6 +55,21 @@ color: "red;background:url(//other)"
     expect(diagnostics).toHaveLength(1)
   })
 
+  it('applies the deployment base to root-relative links and restores site defaults on each edit', () => {
+    const draft = createYunDraftRenderer(new Set(['/blog/posts/picture.png']), {}, {
+      base: '/blog/',
+      frontmatter: { aside: false, color: 'teal', prose: 'editorial', tags: ['site'] },
+    })
+    const changed = draft('---\naside: true\ncolor: red\nprose: yun\ntags: []\n---\n# Changed', path)
+    expect(changed.frontmatter).toMatchObject({ aside: true, color: 'red', prose: 'yun', tags: [] })
+    const next = draft('![ok](/posts/picture.png) [guide](/guide.md#top) [other](//another.test/page.md)', path)
+    expect(next.frontmatter).toMatchObject({ aside: false, color: 'teal', prose: 'editorial', tags: ['site'] })
+    expect(next.diagnostics).toEqual([])
+    expect(next.html).toContain('src="/blog/posts/picture.png"')
+    expect(next.html).toContain('href="https://example.org/blog/guide#top"')
+    expect(next.html).toContain('href="https://another.test/page.md"')
+  })
+
   it('diagnoses restricted syntax once, without flagging examples or autolinks', () => {
     const examples = [
       '`{{ binding }}` and `Array<T>`',
@@ -89,5 +104,57 @@ tags: [one, 2]
     const next = render('---\ncolor: teal\naside: false\ntags: [one, two]\n---\n## OK', path)
     expect(next.diagnostics).toEqual([])
     expect(next.frontmatter).toMatchObject({ color: 'teal', aside: false, tags: ['one', 'two'] })
+  })
+})
+
+describe('opt-in extensions', () => {
+  it('keeps registered nodes structured and accepts only declared literal props', () => {
+    const draft = createYunDraftRenderer(new Set(), { TrailMarker: { props: { tone: ['sky'] } } })
+    const page = draft('<TrailMarker tone="sky">Way up</TrailMarker>', path)
+    expect(page.components).toEqual([{ name: 'TrailMarker', content: 'Way up', props: { tone: 'sky' } }])
+    expect(page.html).toContain('data-preview-component="0"')
+    for (const source of [
+      '<TrailMarker :tone="input" />',
+      '<TrailMarker tone="red" />',
+      '<TrailMarker tone="sky" onclick="run()" />',
+      '<TrailMarker>{{ input }}</TrailMarker>',
+      '<Other />',
+    ]) {
+      const invalid = draft(source, path)
+      expect(invalid.components).toEqual([])
+      expect(invalid.diagnostics.length).toBeGreaterThan(0)
+      expect(invalid.html).not.toContain('data-preview-component')
+    }
+  })
+
+  it('isolates mapped media and math between revisions', () => {
+    const image = '![map](./local.png)'
+    const data = 'data:image/png;base64,YQ=='
+    const page = render(`${image}\n\n$x$ and \`$y$\``, path, { '/blog/posts/local.png': data })
+    expect(page.html).toContain(`src="${data}"`)
+    const local = render('![图](./云.png)', new URL('/blog/文章/山路', path), { '/blog/文章/云.png': data })
+    expect(local.html).toContain(`src="${data}"`)
+    expect(local.diagnostics).toEqual([])
+    expect(page.html).toContain('class="preview-math">x</span>')
+    expect(page.html).toContain('<code>$y$</code>')
+    expect(render(image, path).diagnostics).toHaveLength(1)
+    expect(render('---\nkatex: false\n---\n$x$', path).html).not.toContain('preview-math')
+  })
+
+  it('uses portable site options without passing render hooks to the browser', () => {
+    const draft = createYunDraftRenderer(new Set(), {}, {
+      blocks: { tip: { text: '提示' } },
+      toc: { level: [2] },
+      headers: { level: [3] },
+      katex: false,
+    })
+    const page = draft('[[toc]]\n\n## A\n\n### B\n\n::: tip\n$x$\n:::', path)
+    expect(page.headers.map(h => h.slug)).toEqual(['b'])
+    expect(page.html).toContain('提示')
+    expect(page.html.match(/<nav.*?<\/nav>/s)?.[0]).not.toContain('href="#b"')
+    expect(page.html).not.toContain('preview-math')
+    expect(draft('---\nkatex: true\n---\n$x$', path).html).toContain('preview-math')
+    const mathjax = createYunDraftRenderer(new Set(), {}, { katex: 'unsupported' })
+    expect(mathjax('$x$', path).diagnostics).toContain('MathJax is unavailable in the preview')
   })
 })

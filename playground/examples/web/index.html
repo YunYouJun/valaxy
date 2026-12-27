@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex,nofollow">
+    <meta name="referrer" content="no-referrer">
+    <title>Valaxy · Web embed</title>
+    <style>
+      :root { color-scheme: light dark; font: 16px system-ui, sans-serif; }
+      body { display: flex; flex-direction: column; gap: 1rem; height: 100dvh; max-width: 60rem; margin: auto; padding: 1rem; box-sizing: border-box; }
+      textarea { font: 1rem/1.5 monospace; border-radius: .5rem; padding: .75rem; }
+      button { font: inherit; padding: .7rem; }
+      iframe { border: 0; width: 100%; flex: 1; }
+    </style>
+  </head>
+  <body>
+    <label for="source"><strong>Valaxy</strong> · Web embed</label>
+    <textarea id="source" rows="4" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">---
+title: A walk outside
+---
+## After the rain
+
+Follow the trail to the bridge.</textarea>
+    <output>Connecting…</output>
+    <button hidden type="button"></button>
+    <iframe hidden title="Draft preview"></iframe>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

@@ -7,7 +7,7 @@ import { chromium, expect } from '@playwright/test'
 const root = import.meta.dirname
 const dist = join(root, 'dist')
 const base = 'https://static.test/blog/'
-const entry = `${base}preview/`
+const entry = `${base}__valaxy/preview/embed/`
 
 // Fulfill requests from static files only. No dev server, route fallback or API.
 async function serve(page: Page, dir: string) {
@@ -61,10 +61,17 @@ async function checkPreview() {
     page.on('pageerror', error => errors.push(error.message))
     const requests = await serve(page, dist)
     await page.goto(entry)
-    const render = async (source: string) => page.evaluate((source) => {
-      const host = window as Window & { yunPreview: { render: (source: string, path: string) => void } }
-      host.yunPreview.render(source, '/blog/posts/unpublished')
-    }, source)
+    const sessionId = crypto.randomUUID()
+    let revision = 0
+    const send = (message: object) => page.evaluate(async (message) => {
+      const host = window as unknown as { valaxyPreview: { receive: (message: object) => Promise<{ type: string, diagnostics?: string[] }> } }
+      return host.valaxyPreview.receive(message)
+    }, { protocol: 1, sessionId, ...message })
+    assert.equal((await send({ type: 'hello' })).type, 'ready')
+    const render = async (source: string) => {
+      const result = await send({ type: 'render', revision: ++revision, source, path: '/blog/posts/unpublished' })
+      assert.equal(result.type, 'rendered', result.diagnostics?.join(', '))
+    }
     const secret = crypto.randomUUID()
     await render(`# ${secret}\n\nNew draft`)
     await expect(page.locator('.post-title')).toHaveText(secret)
@@ -109,7 +116,7 @@ async function checkPreview() {
 {{ alert(1) }}
 :::`)
     await expect(page.locator('.post-title')).toHaveText('Fallback')
-    await expect(page.locator('.post-title')).not.toHaveCSS('color', 'rgb(18, 52, 86)')
+    await expect(page.locator('.post-title')).toHaveCSS('color', 'rgb(37, 72, 98)')
     await expect(page.locator('[data-yun-prose], .post-tag, .footnotes, .post-title .icon, article script, iframe, [onerror]')).toHaveCount(0)
     await expect(page.locator('[aria-label="Outline"] a')).toHaveAttribute('href', '#latest')
     await page.locator('[aria-label="Outline"] a').click()
@@ -121,14 +128,50 @@ async function checkPreview() {
     await expect.poll(() => page.locator('img[alt=ok]').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(40)
     assert.equal(page.url(), entry)
     assert.deepEqual(await page.evaluate(async () => [localStorage.length, sessionStorage.length, await indexedDB.databases()]), [0, 0, []])
-    assert.deepEqual(requests.filter(url => url !== entry && !url.startsWith(`${entry}assets/`)), [`${base}posts/picture.svg`])
+    assert.deepEqual(requests.filter(url => url !== entry && !url.startsWith(`${base}__valaxy/preview/assets/`)), [`${base}posts/picture.svg`])
     assert(!requests.some(url => url.includes(secret)))
+    assert(!requests.some(url => /assets\/(?:katex|highlight)-/i.test(url)))
+    const data = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='
+    const local = await send({
+      type: 'render',
+      revision: ++revision,
+      source: '::: tip\n![图](./云.png)\n:::',
+      locale: 'zh-CN',
+      path: '/blog/文章/山路',
+      media: { '/blog/文章/云.png': data },
+    })
+    assert.deepEqual(local.diagnostics, [])
+    await expect(page.locator('.custom-block-title')).toHaveText('提示')
+    await expect(page.locator('article img')).toHaveAttribute('src', data)
+    await render('::: tip\nNext\n:::')
+    await expect(page.locator('.custom-block-title')).toHaveText('TIP')
+    await expect(page.locator('article img')).toHaveCount(0)
+    await render('<TrailMarker tone="sky">Sky</TrailMarker>\n\n$x^2$\n\n```ts\nconst a = 1\n```')
+    await expect(page.locator('.trail-marker')).toHaveText('Sky')
+    await expect(page.locator('.katex')).toHaveCount(1)
+    await expect(page.locator('pre.shiki code span').first()).toHaveAttribute('style', /--shiki-dark/)
+    await render('No extensions')
+    await expect(page.locator('.trail-marker, .katex, .shiki')).toHaveCount(0)
     assert.deepEqual(errors, [])
     await page.reload()
     await expect(page.locator('article')).toHaveCount(0)
+    await page.route(`${base}posts/picture.svg`, route => route.fulfill({ status: 404 }), { times: 1 })
+    await send({ type: 'hello' })
+    const stale = await send({ type: 'render', revision: ++revision, source: '![gone](/posts/picture.svg) [guide](/guide.md)' })
+    assert.deepEqual(stale.diagnostics, ['Missing image file: /blog/posts/picture.svg'])
+    await expect(page.getByText('guide')).toHaveAttribute('href', `${base}guide`)
+    const broken = await send({
+      type: 'render',
+      revision: ++revision,
+      source: '![local](/local.png)',
+      media: { '/blog/local.png': 'data:image/png;base64,YQ==' },
+    })
+    assert.deepEqual(broken.diagnostics, ['Invalid local image'])
     const published = await browser.newPage({ javaScriptEnabled: false })
     const ordinaryRequests = await serve(published, dist)
     await published.goto(`${base}posts/sample.html`)
+    await expect(published.locator('meta[name="generator"]')).toHaveAttribute('content', /^Valaxy \d+\./)
+    await expect(published.locator('.yun-footer .powered a').first()).toHaveAttribute('href', /^https:\/\/github\.com\/YunYouJun\/valaxy/)
     // Prove all three integrations were active on the ordinary site. The
     // preview request allowlist above permits only the untagged article image.
     for (const probe of ['ad', 'comment', 'analytics'])
@@ -140,6 +183,16 @@ async function checkPreview() {
     assert.equal(expected.primary.toLowerCase(), '#9a3472')
 
     assert.deepEqual(actual, expected)
+    await page.goto(`${base}__valaxy/preview/`)
+    const editor = page.getByRole('textbox', { name: 'Markdown' })
+    await editor.fill(`# ${secret}\n\nNew text`)
+    const preview = page.frameLocator('iframe')
+    await expect(preview.locator('.post-title')).toHaveText(secret)
+    await page.reload()
+    await expect(editor).not.toHaveValue(new RegExp(secret))
+    await expect(preview.locator('.post-title')).toHaveText('The quiet side of the hill')
+    assert.deepEqual(errors, [])
+    assert(!requests.some(url => url.includes(secret)))
   }
   finally {
     await browser.close()

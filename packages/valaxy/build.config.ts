@@ -6,6 +6,8 @@ export default defineBuildConfig({
     'node/index',
     'node/cli/index',
     'preview/render',
+    'preview/protocol',
+    'preview/host',
     'preview/node',
     'types/index',
     'types/frontmatter/index',

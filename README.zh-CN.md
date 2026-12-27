@@ -74,7 +74,7 @@ pnpm create valaxy
 
 想要参与开发？请阅读[开发指南](https://valaxy.site/zh/dev)。
 
-Yun 静态草稿预览默认关闭。在仓库根目录运行 `pnpm test:yun-preview`，可以对比测试站点的浏览器预览与静态文章。详见[试用步骤和体积对比](./test/fixtures/yun-preview/README.zh-CN.md)。
+[静态草稿预览](./docs/pages/zh/guide/preview.md)默认关闭。为 Yun 或 Press 设置 `preview: { enabled: true }` 并构建一次，即可在浏览器里试写新稿。参见[多站点 Playground 和 Web、iOS 示例](./playground/README.md)及 [Yun 试用步骤和体积对比](./test/fixtures/yun-preview/README.zh-CN.md)。
 
 想要创建你的主题？查看 [valaxy-theme-starter](https://github.com/YunYouJun/valaxy-theme-starter)
 
