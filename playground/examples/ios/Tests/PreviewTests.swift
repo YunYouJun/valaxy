@@ -23,9 +23,15 @@ final class PreviewTests: XCTestCase {
         app.launch()
         let editor = app.textViews["draft-editor"]
         let text = "Mountain trail"
-        let previews = app.webViews.matching(identifier: "preview-webview")
-        let previewText = previews.firstMatch.descendants(matching: .staticText)
-            .matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        let previews = app.webViews.matching(NSPredicate(format: "identifier BEGINSWITH 'preview-webview-'"))
+        func assertDraft(in theme: String) {
+            let view = app.webViews["preview-webview-\(theme)"]
+            let previewText = view.descendants(matching: .staticText)
+                .matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+            XCTAssertTrue(previewText.waitForExistence(timeout: 10))
+            XCTAssertEqual(previews.count, 1)
+            XCTAssertTrue((editor.value as? String)?.contains(text) == true)
+        }
 
         assertReady(app)
         XCTAssertTrue(editor.waitForExistence(timeout: 5))
@@ -35,20 +41,28 @@ final class PreviewTests: XCTestCase {
         // A load error would replace the ready status with a diagnostic on reload.
         editor.typeText("\n\n## " + text + "\n\n~~~ts\nconst n = 1\n~~~\n\n$x^2$\n\n")
         XCTAssertTrue(app.staticTexts["input-timing"].waitForExistence(timeout: 10))
-        XCTAssertTrue(previewText.waitForExistence(timeout: 10))
+        assertDraft(in: "yun")
 
-        for action in ["重载", "Press", "Yun"] {
-            if action == "Press" {
-                tap(app.buttons["测量"])
-                XCTAssertTrue(app.buttons["测量中…"].waitForExistence(timeout: 2))
-            }
-            tap(app.buttons[action])
-            assertReady(app)
-            XCTAssertFalse(app.staticTexts["preview-metrics"].exists)
-            XCTAssertTrue(previewText.waitForExistence(timeout: 10))
-            XCTAssertEqual(previews.count, 1)
-            XCTAssertTrue((editor.value as? String)?.contains(text) == true)
-        }
+        tap(app.buttons["重载"])
+        assertReady(app)
+        XCTAssertFalse(app.staticTexts["input-timing"].exists)
+        assertDraft(in: "yun")
+
+        // Resolve the destination before starting the benchmark. Waiting for
+        // another predicate after it starts can miss the cancellation window.
+        let press = app.buttons["Press"]
+        XCTAssertTrue(press.isHittable)
+        tap(app.buttons["测量"])
+        XCTAssertTrue(app.buttons["测量中…"].waitForExistence(timeout: 2))
+        press.tap()
+        assertReady(app)
+        assertDraft(in: "press")
+        XCTAssertFalse(app.staticTexts["preview-metrics"].exists)
+
+        tap(app.buttons["Yun"])
+        assertReady(app)
+        assertDraft(in: "yun")
+        XCTAssertFalse(app.staticTexts["preview-metrics"].exists)
     }
 
     @MainActor

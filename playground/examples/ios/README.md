@@ -14,15 +14,22 @@ xcodegen generate --spec playground/examples/ios/project.yml
 open playground/examples/ios/ValaxyPreview.xcodeproj
 ```
 
-在 Xcode 选择 iOS 17+ 模拟器或已授权的测试机并运行 `ValaxyPreview`。真机需要选择你自己的开发团队和可用的 bundle ID。切换主题或点「重载」会销毁旧会话，保留编辑区里的文字。关闭应用不会保存草稿。
+在 Xcode 选择 iOS 17+ 模拟器或已授权的测试机并运行 `ValaxyPreview`。真机需要选择你自己的开发团队和可用的 bundle ID。关闭应用不会保存草稿。
 
-自动化测试会输入 Markdown，检查标题，重载并在测量进行时切换主题。另一项测试依次测量两套内置主题，在 Xcode 测试报告中保留以主题命名的文本附件，并确认长文测试结束后恢复原稿。先将 `SIMULATOR_UDID` 设为 `xcrun simctl list devices available` 中已有模拟器的标识。
+- 点「重载」时，同一内置主题复用现有 WebView，重新载入页面并握手。切换主题时，示例清空旧页面，新建独立的 WebView。两种操作都会中止测量、清除计时，并用编辑区里的最新草稿开始第 1 次修订。
+- 内置页面的 WebContent 进程退出时，示例会自动恢复一次。再次退出时，请点「重载」。远程站点不会自动重发草稿。
+
+## 模拟器回归
+
+修改 `playground/examples/ios/` 的 PR 会触发 [iOS 模拟器检查](../../../.github/workflows/preview-ios.yml)。本地复测时，将 `SIMULATOR_UDID` 设为 `xcrun simctl list devices available` 中已有模拟器的标识。
 
 ```bash
 xcodebuild test -project playground/examples/ios/ValaxyPreview.xcodeproj \
   -scheme ValaxyPreview -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
   -parallel-testing-enabled NO
 ```
+
+两项 UI 测试覆盖输入含代码和公式的草稿、重载、测量中从 Yun 切到 Press、切回后保留原稿，以及两套主题的长文测量。测量报告以主题命名保存在 Xcode 测试附件中。另有一项会话测试在首个测量样本显示后调用 WebKit 进程退出回调，验证恢复的是最新草稿，并确认连续退出不会无限重试。
 
 ## 接入
 

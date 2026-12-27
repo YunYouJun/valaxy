@@ -36,7 +36,9 @@ private struct EditorView: View {
                     Text("Yun").tag("yun")
                     Text("Press").tag("press")
                 }.pickerStyle(.segmented)
-                Button("重载", action: open)
+                Button("重载") {
+                    if session?.reloadBundled(.init(source: source)) != true { open() }
+                }
             }.padding(.horizontal)
             TextEditor(text: $source)
                 .accessibilityIdentifier("draft-editor")
@@ -69,6 +71,7 @@ private struct EditorView: View {
         }
         let url = URL(string: "valaxy-preview://bundle/embed/index.html")!
         let next = PreviewSession(endpoint: url, buildID: site.buildID, bundle: site)
+        next.webView.accessibilityIdentifier = "preview-webview-\(theme)"
         next.update(.init(source: source))
         session = next
     }

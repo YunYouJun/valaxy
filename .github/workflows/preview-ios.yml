@@ -1,0 +1,60 @@
+name: iOS preview
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'playground/examples/ios/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  ios-simulator:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-workspace
+        with:
+          skip-playwright-download: 'true'
+
+      - name: Build both bundled preview themes
+        run: |
+          pnpm run build
+          pnpm build:playground
+
+      - name: Generate the example project
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+        run: |
+          brew install xcodegen
+          xcodegen generate --spec playground/examples/ios/project.yml
+
+      - name: Test WKWebView recovery, editing and theme switches
+        shell: bash
+        run: |
+          result="$RUNNER_TEMP/ValaxyPreview.xcresult"
+          xcodebuild test \
+            -project playground/examples/ios/ValaxyPreview.xcodeproj \
+            -scheme ValaxyPreview \
+            -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=latest' \
+            -parallel-testing-enabled NO \
+            -resultBundlePath "$result"
+          xcrun xcresulttool get test-results summary --path "$result" | tee "$RUNNER_TEMP/summary.json"
+          jq -e '.passedTests >= 3 and .failedTests == 0 and .skippedTests == 0' "$RUNNER_TEMP/summary.json"
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: ios-preview-test-results
+          path: ${{ runner.temp }}/ValaxyPreview.xcresult
+          if-no-files-found: ignore
+          retention-days: 7

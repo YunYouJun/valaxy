@@ -21,6 +21,17 @@ targets:
         TARGETED_DEVICE_FAMILY: '1,2'
         CURRENT_PROJECT_VERSION: 1
         MARKETING_VERSION: '1.0'
+  ValaxyPreviewTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [SessionTests]
+    dependencies:
+      - target: ValaxyPreview
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: site.valaxy.PreviewExample.Tests
+        SWIFT_VERSION: '5.0'
+        GENERATE_INFOPLIST_FILE: YES
   ValaxyPreviewUITests:
     type: bundle.ui-testing
     platform: iOS
@@ -40,4 +51,5 @@ schemes:
         ValaxyPreview: all
     test:
       targets:
+        - ValaxyPreviewTests
         - ValaxyPreviewUITests

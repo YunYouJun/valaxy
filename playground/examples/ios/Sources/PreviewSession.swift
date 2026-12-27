@@ -29,7 +29,9 @@ final class PreviewSession: NSObject, ObservableObject, WKNavigationDelegate {
     private var draft = Draft(source: "")
     private var base = "/"
     private var pending: Task<Void, Never>?
-    private var waiting: CheckedContinuation<Any, Error>?
+    private var waiting: (id: UUID, continuation: CheckedContinuation<Any, Error>)?
+    private var recovered = false
+    private var initialBytes = 0
     private var coldBytes: Int?
     private var inputs: [Double] = []
     private let debounce = Duration.milliseconds(25)
@@ -46,7 +48,6 @@ final class PreviewSession: NSObject, ObservableObject, WKNavigationDelegate {
         }
         webView = WKWebView(frame: .zero, configuration: config)
         super.init()
-        webView.accessibilityIdentifier = "preview-webview"
         webView.navigationDelegate = self
         webView.allowsLinkPreview = false
         webView.alpha = 0
@@ -58,6 +59,34 @@ final class PreviewSession: NSObject, ObservableObject, WKNavigationDelegate {
             status = "预览地址无效"
             return
         }
+        loadDocument()
+    }
+
+    /// Reuse the live WebView only for the very same bundled site. A different
+    /// theme, a remote site or a stopped session requires a new isolated view.
+    func reloadBundled(_ value: Draft) -> Bool {
+        guard bundle != nil, navigation != nil else { return false }
+        draft = value
+        recovered = false
+        loadDocument()
+        return true
+    }
+
+    private func loadDocument() {
+        session = UUID().uuidString
+        navigation = nil
+        cancelPending()
+        ready = false
+        measuring = false
+        revision = 0
+        inputs.removeAll()
+        inputTiming = ""
+        metrics = ""
+        coldBytes = nil
+        initialBytes = bundle?.bytes ?? 0
+        status = recovered ? "正在恢复预览…" : "正在载入…"
+        webView.alpha = 0
+        webView.stopLoading()
         navigation = webView.load(URLRequest(url: endpoint, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15))
         guard navigation != nil else {
             status = "无法载入预览页"
@@ -84,7 +113,7 @@ final class PreviewSession: NSObject, ObservableObject, WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        guard navigation === self.navigation, webView.url == endpoint else { return }
+        guard let navigation, navigation === self.navigation, webView.url == endpoint else { return }
         cancelPending()
         let token = session
         pending = Task { [weak self] in
@@ -114,18 +143,19 @@ final class PreviewSession: NSObject, ObservableObject, WKNavigationDelegate {
         pending = nil
         let call = waiting
         waiting = nil
-        call?.resume(throwing: CancellationError())
+        call?.continuation.resume(throwing: CancellationError())
     }
 
     private func send(_ fields: [String: Any]) async throws -> [String: Any] {
         try Task.checkCancellation()
         let token = session
         let current = revision
+        let callID = UUID()
         let isHandshake = fields["type"] as? String == "hello"
         guard webView.url == endpoint, navigation != nil else { throw URLError(.badURL) }
         let watchdog = Task { [weak self] in
             try await Task.sleep(for: .seconds(12))
-            guard let self, self.session == token, self.revision == current else { return }
+            guard let self, self.waiting?.id == callID else { return }
             self.stop(isHandshake ? "握手超时，请重新载入" : "绘制超时，请重新载入")
         }
         defer { watchdog.cancel() }
@@ -152,18 +182,18 @@ final class PreviewSession: NSObject, ObservableObject, WKNavigationDelegate {
             return result
             """
         let result: Any = try await withCheckedThrowingContinuation { continuation in
-            waiting = continuation
+            waiting = (callID, continuation)
             webView.callAsyncJavaScript(script, arguments: [
                 "message": message, "endpoint": endpoint.absoluteString, "measurePaint": webView.alpha > 0,
             ], in: nil, in: .page) { [weak self] reply in
-                guard let self, session == token, revision == current else { return }
-                let call = waiting
+                guard let self, let call = waiting, call.id == callID else { return }
                 waiting = nil
-                call?.resume(with: reply)
+                call.continuation.resume(with: reply)
             }
         }
         try Task.checkCancellation()
-        guard token == session, webView.url == endpoint, let reply = result as? [String: Any],
+        guard token == session, current == revision, webView.url == endpoint,
+              let reply = result as? [String: Any],
               reply["protocol"] as? Int == 1, reply["sessionId"] as? String == token else {
             throw URLError(.cannotParseResponse)
         }
@@ -182,7 +212,7 @@ final class PreviewSession: NSObject, ObservableObject, WKNavigationDelegate {
             do {
                 try await Task.sleep(for: debounce)
                 try await render(value, revision: current)
-                if coldBytes == nil { coldBytes = bundle?.bytes }
+                if coldBytes == nil, let bundle { coldBytes = bundle.bytes - initialBytes }
                 if fromInput {
                     inputs.append((CACurrentMediaTime() - editedAt) * 1000)
                     if inputs.count > 100 { inputs.removeFirst() }
@@ -232,9 +262,12 @@ final class PreviewSession: NSObject, ObservableObject, WKNavigationDelegate {
     }
 
     private func runMeasurement() async {
+        let token = session
         defer {
-            measuring = false
-            if ready && !Task.isCancelled { update(draft) }
+            if session == token {
+                measuring = false
+                if ready && !Task.isCancelled { update(draft) }
+            }
         }
         var samples: [Double] = []
         let source = String(repeating: "山路、溪流与一条安静的小径。\n\n", count: 80)
@@ -281,5 +314,15 @@ final class PreviewSession: NSObject, ObservableObject, WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         if navigation === self.navigation { stop("无法连接预览页") }
     }
-    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { stop("页面进程已结束，请重新载入") }
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        guard webView === self.webView, navigation != nil else { return }
+        // Only bundled content can be restarted without renewed user consent.
+        // Re-handshake once, using the author's latest draft, never benchmark data.
+        guard bundle != nil, !recovered else {
+            stop("页面进程已结束，请重新载入")
+            return
+        }
+        recovered = true
+        loadDocument()
+    }
 }
