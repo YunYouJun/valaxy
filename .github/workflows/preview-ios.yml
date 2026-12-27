@@ -27,6 +27,9 @@ jobs:
           skip-playwright-download: 'true'
 
       - name: Build both bundled preview themes
+        env:
+          # The macOS runner's default 2 GiB heap runs out while building valaxy.
+          NODE_OPTIONS: --max-old-space-size=4096
         run: |
           pnpm run build
           pnpm build:playground
