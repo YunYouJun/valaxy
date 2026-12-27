@@ -15,6 +15,7 @@
       "@valaxyjs/devtools/mcp": ["packages/devtools/src/node/mcp.ts"],
       "@valaxyjs/*": ["packages/@valaxyjs/*/src/index.ts"],
       "valaxy": ["./packages/valaxy/index.ts"],
+      "valaxy/preview": ["packages/valaxy/preview/render.ts"],
       "valaxy/client/*": ["packages/valaxy/client/*"],
       "@valaxyjs/client/*": ["packages/valaxy/client/*"],
       "valaxy/package.json": ["packages/valaxy/package.json"],

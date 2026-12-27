@@ -1,33 +1,14 @@
-import type { HeadersPluginOptions } from '@mdit-vue/plugin-headers'
-
 import type { SfcPluginOptions } from '@mdit-vue/plugin-sfc'
-import type { TocPluginOptions } from '@mdit-vue/plugin-toc'
-
 import type { UserSiteConfig } from '../../../types'
 
 import type { ResolvedValaxyOptions } from '../../types'
 import type { ComponentsPluginAPI } from '../components'
 import type { MarkdownBase } from './base'
 import type { MarkdownRenderer } from './renderer'
-import type {
-  MarkdownAnchorOptions,
-  MarkdownAnchorPermalinkGenerator,
-  MarkdownAnchorPermalinkOptions,
-  ThemeOptions,
-} from './types'
+import type { ThemeOptions } from './types'
 
 import { sfcPlugin } from '@mdit-vue/plugin-sfc'
-import { tocPlugin } from '@mdit-vue/plugin-toc'
-import { resolveHeadersFromTokens, resolveTitleFromToken, slugify } from '@mdit-vue/shared'
-
-import anchorPlugin from 'markdown-it-anchor'
-
 import attrsPlugin from 'markdown-it-attrs'
-import { full as emojiPlugin } from 'markdown-it-emoji'
-import footnotePlugin from 'markdown-it-footnote'
-// https://www.npmjs.com/package/markdown-it-image-figures
-import imageFigures from 'markdown-it-image-figures'
-
 import TaskLists from 'markdown-it-task-lists'
 import { groupIconMdPlugin } from 'vitepress-plugin-group-icons'
 import { isCssI18nEnabled, isKatexPluginNeeded, isMathJaxEnabled, resolveCssI18nLanguages } from '../../config/valaxy'
@@ -40,12 +21,13 @@ import { linkPlugin } from './plugins/link'
 import { containerPlugin } from './plugins/markdown-it/container'
 import { footnoteTooltipPlugin } from './plugins/markdown-it/footnoteTooltip'
 import { highlightLinePlugin } from './plugins/markdown-it/highlightLines'
-
 import Katex from './plugins/markdown-it/katex'
+
 import { lineNumberPlugin } from './plugins/markdown-it/lineNumbers'
 import { preWrapperPlugin } from './plugins/markdown-it/preWrapper'
 import { snippetPlugin } from './plugins/markdown-it/snippet'
 import { mermaidMigrationPlugin } from './plugins/mermaidMigration'
+import { setupAnchors, setupEmojiAndFootnotes, setupFigures, setupPageMetadata, setupToc } from './portable'
 
 export const defaultCodeTheme = { light: 'github-light', dark: 'github-dark' } as const as ThemeOptions
 
@@ -55,55 +37,9 @@ export const defaultCodeTheme = { light: 'github-light', dark: 'github-dark' } a
 const attrsPluginCompat = attrsPlugin as unknown as (md: MarkdownRenderer, options: Parameters<typeof attrsPlugin>[1]) => void
 const groupIconMdPluginCompat = groupIconMdPlugin as unknown as (md: MarkdownRenderer, options: Parameters<typeof groupIconMdPlugin>[1]) => void
 const sfcPluginCompat = sfcPlugin as unknown as (md: MarkdownRenderer, options: SfcPluginOptions) => void
-const tocPluginCompat = tocPlugin as unknown as (md: MarkdownRenderer, options: TocPluginOptions) => void
-const emojiPluginCompat = emojiPlugin as unknown as (md: MarkdownRenderer) => void
-const footnotePluginCompat = footnotePlugin as unknown as (md: MarkdownRenderer) => void
-const anchorPluginCompat = anchorPlugin as unknown as {
-  (md: MarkdownRenderer, options?: MarkdownAnchorOptions): void
-  permalink: {
-    linkInsideHeader: (options?: MarkdownAnchorPermalinkOptions) => MarkdownAnchorPermalinkGenerator
-  }
-}
 
 export function setupMarkdownPageMetadata(md: MarkdownRenderer, options?: ResolvedValaxyOptions) {
-  const mdOptions = options?.config.markdown || {}
-  const headersOptions: HeadersPluginOptions = typeof mdOptions.headers === 'boolean'
-    ? {}
-    : mdOptions.headers || {}
-  const {
-    level = [2, 3, 4, 5, 6],
-    shouldAllowNested = false,
-    slugify: headersSlugify = slugify,
-    format,
-  } = headersOptions
-
-  // The @mdit-vue headers and title plugins monkey-patch renderer.render().
-  // markdown-exit honors sync renderer wrappers by routing renderAsync() back
-  // through render(), where an async fence/highlighter rule cannot be awaited.
-  // Extract the same metadata in the core pipeline instead. Callers register
-  // this rule after user plugins so it observes the final parsed token stream.
-  md.core.ruler.push('valaxy_page_metadata', (state) => {
-    type HeadersTokens = Parameters<typeof resolveHeadersFromTokens>[0]
-    type TitleToken = Parameters<typeof resolveTitleFromToken>[0]
-    const tokens = state.tokens as unknown as HeadersTokens
-
-    state.env.headers = resolveHeadersFromTokens(tokens, {
-      level,
-      shouldAllowHtml: false,
-      shouldAllowNested,
-      shouldEscapeText: false,
-      slugify: headersSlugify,
-      format,
-    })
-
-    const titleTokenIndex = state.tokens.findIndex(token => token.tag === 'h1')
-    state.env.title = titleTokenIndex > -1
-      ? resolveTitleFromToken(state.tokens[titleTokenIndex + 1] as unknown as TitleToken, {
-          shouldAllowHtml: false,
-          shouldEscapeText: false,
-        })
-      : ''
-  })
+  setupPageMetadata(md, options?.config.markdown?.headers)
 }
 
 export async function setupMarkdownPlugins(
@@ -157,47 +93,11 @@ export async function setupMarkdownPlugins(
   if (!mdOptions.attrs?.disable)
     md.use(attrsPluginCompat, mdOptions.attrs)
 
-  md.use(emojiPluginCompat)
-    .use(footnotePluginCompat)
-    .use(footnoteTooltipPlugin)
-
-  // if (!isExcerpt) {
-  md.use(anchorPluginCompat, {
-    slugify,
-    getTokensText: (tokens) => {
-      return tokens
-        .filter(t => !['html_inline', 'emoji'].includes(t.type))
-        .map(t => t.content)
-        .join('')
-    },
-    permalink: anchorPluginCompat.permalink.linkInsideHeader({
-      symbol: '&ZeroWidthSpace;',
-      renderAttrs: (slug, state) => {
-        // Find `heading_open` with the id identical to slug
-        const idx = state.tokens.findIndex((token) => {
-          const attrs = token.attrs
-          const id = attrs?.find(attr => attr[0] === 'id')
-          return id && slug === id[1]
-        })
-        // Get the actual heading content
-        const title = state.tokens[idx + 1].content
-        return {
-          'aria-label': `Permalink to "${title}"`,
-        }
-      },
-    }),
-    ...mdOptions.anchor,
-  })
-  // }
-
-  md
-    .use(sfcPluginCompat, {
-      ...mdOptions.sfc,
-    } as SfcPluginOptions)
-    .use(tocPluginCompat, {
-      slugify,
-      ...mdOptions.toc,
-    } as TocPluginOptions)
+  setupEmojiAndFootnotes(md)
+  md.use(footnoteTooltipPlugin)
+  setupAnchors(md, mdOptions.anchor)
+  md.use(sfcPluginCompat, { ...mdOptions.sfc })
+  setupToc(md, mdOptions.toc)
 
   // Math rendering: MathJax or KaTeX (mutually exclusive, MathJax takes priority)
   if (isMathJaxEnabled(options?.config)) {
@@ -238,25 +138,8 @@ export async function setupMarkdownPlugins(
   }
 
   const vanillaLazyload = options?.config.siteConfig.vanillaLazyload || { enable: false }
-  // markdown-it-image-figures
-  md.use(imageFigures, {
-    figcaption: true,
-    // default web performance recommended settings
-    lazy: true,
-    async: true,
-
-    // removeSrc and classes are required by vanilla-lazyload
-    ...(vanillaLazyload.enable
-      ? {
-          lazy: true,
-          async: true,
-          classes: 'lazy',
-          // when removeSrc, vite can not handle relative path
-          // removeSrc in useVanillaLazyload onMounted
-          // removeSrc: true,
-        }
-      : {}),
-
+  setupFigures(md, {
+    ...(vanillaLazyload.enable ? { classes: 'lazy' } : {}),
     ...mdOptions.imageFigures,
   })
 

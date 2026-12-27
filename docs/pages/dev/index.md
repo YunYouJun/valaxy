@@ -71,3 +71,9 @@ If you only want to develop client.
 
 - Docs: `pnpm docs:dev`
 - Demo(theme-yun): `pnpm demo`
+
+## Yun static draft preview (experimental) {#yun-draft-preview}
+
+When changing Markdown rules or the Yun article layout, compare the same article rendered by SSG and in the browser. You can also send a new draft to the preview and edit its body or frontmatter without rebuilding.
+
+**Preview is off by default.** Ordinary site builds omit the preview page. After building the packages and installing Playwright Chromium, run `pnpm test:yun-preview` from the repository root to build the test site's separate preview and run the comparison. See the [Yun preview README](https://github.com/YunYouJun/valaxy/blob/main/test/fixtures/yun-preview/README.md) for a hands-on example.

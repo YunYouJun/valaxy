@@ -27,7 +27,7 @@ type ContainerArgs = [
   },
 ]
 
-function createContainer(key: string, block: BlockItem = {}, md: MarkdownRenderer): ContainerArgs {
+function createContainer(key: string, block: BlockItem = {}, md: MarkdownRenderer, textOnly = false): ContainerArgs {
   const classes = key
   return [
     containerCompat,
@@ -44,7 +44,9 @@ function createContainer(key: string, block: BlockItem = {}, md: MarkdownRendere
           if (block.icon)
             iconTag = `<i class="icon ${block.icon}" ${block.color ? `style="color: ${block.color}"` : ''}></i>`
 
-          const title = info || `<VT content="blocks.${key}" />`
+          const title = textOnly
+            ? md.utils.escapeHtml(info || block.text || key)
+            : info || `<VT content="blocks.${key}" />`
           const titleClass
             = `custom-block-title${info ? '' : ' custom-block-title-default'}`
 
@@ -75,6 +77,8 @@ export interface Blocks {
 }
 
 export interface ContainerOptions {
+  /** Render literal titles without HTML or Vue translation components. */
+  textOnly?: boolean
   blocks?: Blocks
   languages?: string[]
   cssI18n?: boolean
@@ -108,7 +112,7 @@ export function containerPlugin(md: MarkdownRenderer, containerOptions: Containe
     const key = optionKey as keyof Blocks
     const userOption = containerOptions.blocks?.[key] || {}
     const option: BlockItem = { ...defaultBlocksOptions[key], ...userOption }
-    md.use(...createContainer(optionKey, option, md))
+    md.use(...createContainer(optionKey, option, md, containerOptions.textOnly))
   })
 
   // explicitly escape Vue syntax
