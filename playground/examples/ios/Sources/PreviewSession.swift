@@ -187,6 +187,13 @@ final class PreviewSession: NSObject, ObservableObject, WKNavigationDelegate {
                 "message": message, "endpoint": endpoint.absoluteString, "measurePaint": webView.alpha > 0,
             ], in: nil, in: .page) { [weak self] reply in
                 guard let self, let call = waiting, call.id == callID else { return }
+                // WebKit can fail hello before it notifies the navigation delegate
+                // of a process exit. Keep the delegate and draft until that callback
+                // or the original watchdog cancels this call. Only the delegate retries.
+                if case .failure = reply, isHandshake, bundle != nil, !recovered {
+                    status = "握手中断，等待页面恢复…"
+                    return
+                }
                 waiting = nil
                 call.continuation.resume(with: reply)
             }
