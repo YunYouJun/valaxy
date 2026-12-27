@@ -5,8 +5,6 @@ categories:
 end: false
 ---
 
-# Static draft preview
-
 Preview an unpublished article with Yun or Press in a browser, including on a phone. After one site build, changes to Markdown and frontmatter appear immediately. No Node.js process is needed on the device.
 
 **Experimental and off by default.** Use matching Valaxy and theme packages that include the preview entry points. Ordinary builds omit the editor, embed and preview parser. An existing article URL alone cannot render a new draft.

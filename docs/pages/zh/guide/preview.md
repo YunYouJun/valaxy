@@ -5,8 +5,6 @@ categories:
 end: false
 ---
 
-# 静态草稿预览 {#static-draft-preview}
-
 用 Yun 或 Press 预览一篇还没有写进仓库的文章。首次构建后，编辑正文或 Frontmatter 时，浏览器会直接更新预览。手机也可以打开同一份静态页面，无需运行 Node.js。
 
 **实验功能，默认关闭。** 请搭配包含预览入口的 Valaxy 和主题版本使用。普通构建没有编辑页、embed 和预览解析器。仅打开已发布的文章无法预览新草稿。
