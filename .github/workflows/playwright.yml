@@ -62,6 +62,9 @@ jobs:
       - name: CI Build Init
         run: pnpm run ci
 
+      - name: Verify Yun static draft preview
+        run: pnpm test:yun-preview
+
       - name: Build Demo Dist
         run: pnpm run build:demo
 
