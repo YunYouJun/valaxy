@@ -175,11 +175,22 @@ final class PreviewSession: NSObject, ObservableObject, WKNavigationDelegate {
               })
             }
             const result = await window.valaxyPreview.receive(message)
-            // An invisible WKWebView can suspend animation frames. Acknowledge the
-            // first document immediately so the native host can make it visible.
-            if (measurePaint && !document.hidden && result?.type === 'rendered')
-              await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done())))
-            return result
+            // WebKit can suspend either frame when the page goes into the background.
+            // Keep the rendered revision, but discard an interrupted timing sample.
+            if (result?.type !== 'rendered') return result
+            if (!measurePaint || document.hidden) return { ...result, painted: false }
+            const painted = await new Promise(resolve => {
+              let frame
+              const finish = () => {
+                document.removeEventListener('visibilitychange', onHide)
+                cancelAnimationFrame(frame)
+                resolve(!document.hidden)
+              }
+              const onHide = () => { if (document.hidden) finish() }
+              document.addEventListener('visibilitychange', onHide)
+              frame = requestAnimationFrame(() => { frame = requestAnimationFrame(finish) })
+            })
+            return { ...result, painted }
             """
         let result: Any = try await withCheckedThrowingContinuation { continuation in
             waiting = (callID, continuation)
@@ -218,9 +229,9 @@ final class PreviewSession: NSObject, ObservableObject, WKNavigationDelegate {
         pending = Task {
             do {
                 try await Task.sleep(for: debounce)
-                try await render(value, revision: current)
+                let painted = try await render(value, revision: current)
                 if coldBytes == nil, let bundle { coldBytes = bundle.bytes - initialBytes }
-                if fromInput {
+                if fromInput && painted {
                     inputs.append((CACurrentMediaTime() - editedAt) * 1000)
                     if inputs.count > 100 { inputs.removeFirst() }
                     inputTiming = "输入到绘制 P95 \(p95(inputs)) ms · \(inputs.count) 次"
@@ -234,7 +245,8 @@ final class PreviewSession: NSObject, ObservableObject, WKNavigationDelegate {
         }
     }
 
-    private func render(_ value: Draft, revision current: Int) async throws {
+    /// Returns whether the visible page completed both animation frames.
+    private func render(_ value: Draft, revision current: Int) async throws -> Bool {
         guard ready, current == revision, value.source.utf8.count <= 1_048_576,
               value.media.count <= 32,
               value.media.values.reduce(0, { $0 + $1.utf8.count }) <= 4_194_304 else {
@@ -251,15 +263,19 @@ final class PreviewSession: NSObject, ObservableObject, WKNavigationDelegate {
         }
         webView.alpha = 1
         status = notes.first ?? "已更新 · v\(current)"
+        return reply["painted"] as? Bool == true
     }
 
     private func p95(_ values: [Double]) -> Int {
         Int(values.sorted()[(values.count * 95 + 99) / 100 - 1].rounded())
     }
 
+    // The handshake can finish before the first draft has made the view visible.
+    var canMeasure: Bool { ready && !measuring && webView.alpha > 0 }
+
     /// Synthetic benchmark. Keep the author's text in memory and restore it afterwards.
     func measure() {
-        guard ready, !measuring else { return }
+        guard canMeasure else { return }
         measuring = true
         cancelPending()
         pending = Task { [weak self] in
@@ -269,6 +285,14 @@ final class PreviewSession: NSObject, ObservableObject, WKNavigationDelegate {
     }
 
     private func runMeasurement() async {
+        struct InterruptedPaint: Error {}
+        func sample(_ text: String) async throws {
+            revision += 1
+            guard try await render(Draft(source: text), revision: revision) else {
+                throw InterruptedPaint()
+            }
+        }
+
         let token = session
         defer {
             if session == token {
@@ -282,14 +306,12 @@ final class PreviewSession: NSObject, ObservableObject, WKNavigationDelegate {
             for i in 1...40 {
                 let start = CACurrentMediaTime()
                 try await Task.sleep(for: debounce)
-                revision += 1
-                try await render(Draft(source: "# 第 \(i) 次编辑\n\n" + source), revision: revision)
+                try await sample("# 第 \(i) 次编辑\n\n" + source)
                 samples.append((CACurrentMediaTime() - start) * 1000)
             }
             let long = String(repeating: source, count: 30)
             for suffix in ["", "山顶", "返程"] {
-                revision += 1
-                try await render(Draft(source: long + suffix), revision: revision)
+                try await sample(long + suffix)
             }
             // Leave the long revision visible for sampling WebContent in Instruments.
             try await Task.sleep(for: .seconds(2))

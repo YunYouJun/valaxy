@@ -83,12 +83,19 @@ final class PreviewSessionTests: XCTestCase {
 
     @MainActor
     func testStopDisarmsInterruptedHandshake() async throws {
-        let session = try await interruptHandshake(reject: true)
-        session.stop()
-        session.webViewWebContentProcessDidTerminate(session.webView)
-        XCTAssertEqual(session.status, "预览已停止")
-        XCTAssertNil(session.webView.navigationDelegate)
-        XCTAssertFalse(session.reloadBundled(.init(source: "# Ignored")))
+        weak var stoppedSession: PreviewSession?
+        weak var stoppedView: WKWebView?
+        do {
+            let session = try await interruptHandshake(reject: true)
+            stoppedSession = session
+            stoppedView = session.webView
+            session.stop()
+            session.webViewWebContentProcessDidTerminate(session.webView)
+            XCTAssertEqual(session.status, "预览已停止")
+            XCTAssertNil(session.webView.navigationDelegate)
+            XCTAssertFalse(session.reloadBundled(.init(source: "# Ignored")))
+        }
+        try await waitUntil { stoppedSession == nil && stoppedView == nil }
     }
 
     @MainActor
@@ -103,6 +110,112 @@ final class PreviewSessionTests: XCTestCase {
         XCTAssertFalse(session.reloadBundled(.init(source: "# Ignored")))
     }
 
+    // The offscreen test view has no display clock. Let the theme render, then
+    // hide the page before scheduling (0), or while waiting on frame 1 or 2.
+    @MainActor
+    private func simulateVisibility(_ view: WKWebView, hideOnFrame: Int) async throws {
+        _ = try await view.callAsyncJavaScript("""
+            const receive = window.valaxyPreview.receive
+            window.valaxyPreview.receive = async message => {
+              const reply = await receive(message)
+              window.valaxyPreview.receive = receive
+              let hidden = hideOnFrame === 0
+              let frame = 0
+              const pending = new Map()
+              Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden })
+              window.requestAnimationFrame = callback => {
+                const id = ++frame
+                pending.set(id, callback)
+                queueMicrotask(() => {
+                  if (!pending.has(id)) return
+                  if (id === hideOnFrame) {
+                    hidden = true
+                    document.dispatchEvent(new Event('visibilitychange'))
+                  } else if (!hidden) {
+                    pending.delete(id)
+                    callback(performance.now())
+                  }
+                })
+                return id
+              }
+              window.cancelAnimationFrame = id => pending.delete(id)
+              window.showPage = () => {
+                const clean = hidden && frame === hideOnFrame && pending.size === 0
+                hidden = false
+                document.dispatchEvent(new Event('visibilitychange'))
+                return clean
+              }
+              return reply
+            }
+            return true
+            """, arguments: ["hideOnFrame": hideOnFrame], contentWorld: .page)
+    }
+
+    @MainActor
+    private func showPageAndCheckFrames(_ view: WKWebView) async throws {
+        let clean = try await view.callAsyncJavaScript("return window.showPage()", contentWorld: .page)
+        XCTAssertEqual(clean as? Bool, true)
+    }
+
+    @MainActor
+    func testPageAlreadyHiddenDoesNotCollectSamples() async throws {
+        let session = try makeSession()
+        defer { session.stop() }
+        session.update(.init(source: "# First draft"))
+        try await waitUntil { session.status == "已更新 · v1" }
+
+        try await simulateVisibility(session.webView, hideOnFrame: 0)
+        session.update(.init(source: "# Hidden draft"), fromInput: true)
+        try await waitUntil { session.status == "已更新 · v2" }
+        XCTAssertTrue(session.inputTiming.isEmpty)
+        session.measure()
+        try await waitUntil { !session.measuring }
+        XCTAssertEqual(session.metrics, "测量中断")
+        try await showPageAndCheckFrames(session.webView)
+        try await waitUntil { session.status == "已更新 · v4" && session.webView.title == "Hidden draft" }
+    }
+
+    @MainActor
+    func testPageHiddenWhileAwaitingPaint() async throws {
+        let session = try makeSession()
+        defer { session.stop() }
+        let view = session.webView
+        XCTAssertFalse(session.canMeasure)
+        session.update(.init(source: "# First draft"))
+        try await waitUntil { session.status == "已更新 · v1" }
+        XCTAssertTrue(session.canMeasure)
+
+        try await simulateVisibility(view, hideOnFrame: 1)
+        session.update(.init(source: "# In flight"), fromInput: true)
+        try await waitUntil { session.status != "已更新 · v1" }
+        XCTAssertEqual(session.status, "已更新 · v2")
+        XCTAssertTrue(session.inputTiming.isEmpty)
+        XCTAssertTrue(session.ready)
+        guard session.ready else { return }
+        try await showPageAndCheckFrames(view)
+        session.update(.init(source: "# After return"), fromInput: true)
+        try await waitUntil { session.status == "已更新 · v3" && view.title == "After return" }
+        XCTAssertTrue(session.inputTiming.hasSuffix("· 1 次"))
+    }
+
+    @MainActor
+    func testPageHiddenDuringMeasurementRestoresDraft() async throws {
+        let session = try makeSession()
+        defer { session.stop() }
+        session.update(.init(source: "# Original"))
+        try await waitUntil { session.status == "已更新 · v1" }
+
+        try await simulateVisibility(session.webView, hideOnFrame: 2)
+        session.measure()
+        session.update(.init(source: "# Latest draft"), fromInput: true)
+        try await waitUntil { !session.measuring }
+        XCTAssertEqual(session.metrics, "测量中断")
+        XCTAssertTrue(session.ready)
+        guard session.ready else { return }
+        try await waitUntil { session.status == "已更新 · v3" && session.webView.title == "Latest draft" }
+        try await showPageAndCheckFrames(session.webView)
+    }
+
     @MainActor
     func testBundledRecoveryDuringMeasurement() async throws {
         let session = try makeSession()
@@ -111,6 +224,17 @@ final class PreviewSessionTests: XCTestCase {
         session.update(.init(source: "# First draft"))
         try await waitUntil { session.status == "已更新 · v1" && view.title == "First draft" }
 
+        // Hold the reply after rendering the first sample so the termination
+        // happens during measurement even when this offscreen view is hidden.
+        _ = try await view.callAsyncJavaScript("""
+            const receive = window.valaxyPreview.receive
+            window.valaxyPreview.receive = async message => {
+              await receive(message)
+              window.pendingSample = new Promise(() => {})
+              return window.pendingSample
+            }
+            return true
+            """, contentWorld: .page)
         session.measure()
         try await waitUntil { view.title?.contains("次编辑") == true }
         XCTAssertTrue(session.measuring)

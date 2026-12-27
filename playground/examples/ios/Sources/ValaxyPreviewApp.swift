@@ -86,7 +86,7 @@ private struct PreviewPane: View {
                 Text(session.status).lineLimit(2).accessibilityIdentifier("preview-status")
                 Spacer()
                 Button(session.measuring ? "测量中…" : "测量", action: session.measure)
-                    .disabled(!session.ready || session.measuring)
+                    .disabled(!session.canMeasure)
             }.font(.callout).padding(.horizontal)
             VStack(spacing: 2) {
                 if !session.inputTiming.isEmpty { Text(session.inputTiming).accessibilityIdentifier("input-timing") }
