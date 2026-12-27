@@ -96,10 +96,11 @@ describe('static preview package', () => {
     expect(previewOrigins(['https://a.test/', 'https://a.test', 'http://localhost:4000'])).toEqual(['https://a.test', 'http://localhost:4000'])
     for (const url of ['*', 'null', 'https://*.test', 'https://a.test/foo', 'file:///x', 'https://abc@a.test', 'https://a.test/?query'])
       expect(() => previewOrigins([url])).toThrow()
-    for (const url of ['javascript:alert(1)', 'http://remote.test', 'https://abc@a.test', 'https://a.test/?draft', 'https://a.test/#draft'])
+    for (const url of ['javascript:alert(1)', 'http://remote.test', 'http://[::1]:4173/', 'https://abc@a.test', 'https://a.test/?draft', 'https://a.test/#draft'])
       expect(() => previewManifestUrl(url)).toThrow()
     expect(previewManifestUrl('https://a.test/blog').href).toBe('https://a.test/blog/__valaxy/preview/manifest.json')
     expect(previewManifestUrl('http://localhost:4040/custom/manifest.json').pathname).toBe('/custom/manifest.json')
+    expect(previewManifestUrl('http://127.0.0.1:4173/').origin).toBe('http://127.0.0.1:4173')
   })
 })
 

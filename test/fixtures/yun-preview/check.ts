@@ -17,7 +17,9 @@ async function serve(page: Page, dir: string) {
     requests.push(url)
     if (!url.startsWith(base))
       return route.abort()
-    const file = url.slice(base.length).split('?')[0]
+    const file = decodeURIComponent(url.slice(base.length).split('?')[0])
+    if (file.includes('\\') || file.split('/').includes('..'))
+      return route.abort()
     await route.fulfill({ path: join(dir, file.endsWith('/') ? `${file}index.html` : file) })
       .catch(() => route.fulfill({ status: 404 }))
   })
@@ -71,6 +73,7 @@ async function checkPreview() {
     const render = async (source: string) => {
       const result = await send({ type: 'render', revision: ++revision, source, path: '/blog/posts/unpublished' })
       assert.equal(result.type, 'rendered', result.diagnostics?.join(', '))
+      return result.diagnostics
     }
     const secret = crypto.randomUUID()
     await render(`# ${secret}\n\nNew draft`)
@@ -131,25 +134,35 @@ async function checkPreview() {
     assert.deepEqual(requests.filter(url => url !== entry && !url.startsWith(`${base}__valaxy/preview/assets/`)), [`${base}posts/picture.svg`])
     assert(!requests.some(url => url.includes(secret)))
     assert(!requests.some(url => /assets\/(?:katex|highlight)-/i.test(url)))
+    assert.deepEqual(await render(`![cover](./云@2x+.svg?draft=${secret})`), [])
+    await expect(page.locator('article img')).toHaveJSProperty('naturalWidth', 24)
+    assert(requests.includes(`${base}posts/${encodeURIComponent('云@2x+.svg')}`))
     const data = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='
     const local = await send({
       type: 'render',
       revision: ++revision,
       source: '::: tip\n![图](./云.png)\n:::',
-      locale: 'zh-CN',
+      locale: 'zh-cn',
       path: '/blog/文章/山路',
       media: { '/blog/文章/云.png': data },
     })
     assert.deepEqual(local.diagnostics, [])
     await expect(page.locator('.custom-block-title')).toHaveText('提示')
     await expect(page.locator('article img')).toHaveAttribute('src', data)
+    await send({ type: 'render', revision: ++revision, source: '::: tip\nNext\n:::', locale: 'zh-CN' })
+    await expect(page.locator('.custom-block-title')).toHaveText('提示')
     await render('::: tip\nNext\n:::')
     await expect(page.locator('.custom-block-title')).toHaveText('TIP')
     await expect(page.locator('article img')).toHaveCount(0)
+    assert.deepEqual(await render('<TrailMarker tone="sky" />'), [])
+    await expect(page.locator('.trail-marker')).toHaveClass(/text-blue-600/)
     await render('<TrailMarker tone="sky">Sky</TrailMarker>\n\n$x^2$\n\n```ts\nconst a = 1\n```')
     await expect(page.locator('.trail-marker')).toHaveText('Sky')
     await expect(page.locator('.katex')).toHaveCount(1)
     await expect(page.locator('pre.shiki code span').first()).toHaveAttribute('style', /--shiki-dark/)
+    assert(!requests.some(url => url.includes('mhchem')))
+    assert.deepEqual(await render('$\\ce{H2O}$'), [])
+    await expect(page.locator('.katex')).toHaveCount(1)
     await render('No extensions')
     await expect(page.locator('.trail-marker, .katex, .shiki')).toHaveCount(0)
     assert.deepEqual(errors, [])

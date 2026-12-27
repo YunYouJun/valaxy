@@ -6,7 +6,8 @@ export { isPreviewManifest, previewProtocol } from './protocol'
 
 export function previewManifestUrl(site: string | URL) {
   const url = new URL(site)
-  const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+  // Keep local HTTP exceptions in sync with the playground's CSP.
+  const local = ['localhost', '127.0.0.1'].includes(url.hostname)
   if ((url.protocol !== 'https:' && !(local && url.protocol === 'http:')) || url.username || url.password || url.hash || url.search)
     throw new Error('Use an HTTPS site URL or a localhost address without credentials, query or fragment.')
   if (!url.pathname.endsWith('/manifest.json'))

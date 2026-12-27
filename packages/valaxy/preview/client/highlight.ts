@@ -2,10 +2,18 @@ import type { previewLanguages } from 'valaxy/preview/protocol'
 import { createHighlighterCore } from 'shiki/core'
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
 
-const highlighter = createHighlighterCore({
-  engine: createJavaScriptRegexEngine(),
-  themes: [import('shiki/themes/github-light.mjs'), import('shiki/themes/github-dark.mjs')],
-})
+let highlighter: ReturnType<typeof createHighlighterCore> | undefined
+
+function loadHighlighter() {
+  return highlighter ??= createHighlighterCore({
+    engine: createJavaScriptRegexEngine(),
+    themes: [import('shiki/themes/github-light.mjs'), import('shiki/themes/github-dark.mjs')],
+  }).catch((error) => {
+    highlighter = undefined
+    throw error
+  })
+}
+
 const grammars = {
   javascript: () => import('shiki/langs/javascript.mjs'),
   typescript: () => import('shiki/langs/typescript.mjs'),
@@ -22,7 +30,7 @@ export async function highlight(code: HTMLElement, language: string) {
   const lang = aliases.get(language) ?? language
   if (!Object.hasOwn(grammars, lang))
     return false
-  const shiki = await highlighter
+  const shiki = await loadHighlighter()
   if (!shiki.getLoadedLanguages().includes(lang))
     await shiki.loadLanguage(grammars[lang as keyof typeof grammars]())
   if (!code.isConnected)

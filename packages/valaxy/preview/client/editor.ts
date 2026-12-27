@@ -87,6 +87,7 @@ export function useEditor(iframe: TemplateRef<HTMLIFrameElement>, initial: strin
         ...info,
         onLoading() {
           cancelAnimationFrame(pending)
+          pending = 0
           manifest.value = undefined
           status.value = 'loading'
           diagnostics.value = []

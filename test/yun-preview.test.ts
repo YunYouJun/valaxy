@@ -55,6 +55,24 @@ color: "red;background:url(//other)"
     expect(diagnostics).toHaveLength(1)
   })
 
+  it('matches literal and encoded filenames without forwarding the draft URL', () => {
+    const file = '/blog/posts/%E4%BA%91%402x%2B%2C.png'
+    const draft = createYunDraftRenderer(new Set([file]))
+    for (const name of ['云@2x+,.png', '%E4%BA%91%402x%2b%2C.png']) {
+      const page = draft(`![ok](./${name}?secret=1#sub)`, path)
+      expect(page.diagnostics).toEqual([])
+      expect(page.html).toContain(`src="${file}"`)
+      const data = 'data:image/png;base64,YQ=='
+      const local = draft(`![ok](./${name})`, path, { '/blog/posts/云@2x+,.png': data })
+      expect(local.html).toContain(`src="${data}"`)
+    }
+    for (const other of ['../posts%2F云@2x+,.png', './云%25402x+,.png', `//other.test${file}`]) {
+      const page = draft(`![unknown](${other})`, path)
+      expect(page.diagnostics).toHaveLength(1)
+      expect(page.html).not.toContain('src=')
+    }
+  })
+
   it('applies the deployment base to root-relative links and restores site defaults on each edit', () => {
     const draft = createYunDraftRenderer(new Set(['/blog/posts/picture.png']), {}, {
       base: '/blog/',
@@ -92,6 +110,7 @@ type: 42
 prose: invalid
 color: "#12345"
 aside: "no"
+katex: "yes"
 date: {}
 categories: [[nested]]
 tags: [one, 2]
@@ -99,7 +118,7 @@ tags: [one, 2]
 # Fallback`, path)
     expect(draft.title).toBe('Fallback')
     expect(draft.frontmatter.color).toBeUndefined()
-    for (const key of ['title', 'type', 'prose', 'color', 'aside', 'date', 'categories', 'tags'])
+    for (const key of ['title', 'type', 'prose', 'color', 'aside', 'katex', 'date', 'categories', 'tags'])
       expect(draft.diagnostics).toContain(`Invalid frontmatter: ${key}`)
     const next = render('---\ncolor: teal\naside: false\ntags: [one, two]\n---\n## OK', path)
     expect(next.diagnostics).toEqual([])
@@ -113,6 +132,9 @@ describe('opt-in extensions', () => {
     const page = draft('<TrailMarker tone="sky">Way up</TrailMarker>', path)
     expect(page.components).toEqual([{ name: 'TrailMarker', content: 'Way up', props: { tone: 'sky' } }])
     expect(page.html).toContain('data-preview-component="0"')
+    const empty = draft('<TrailMarker tone="sky" />', path)
+    expect(empty.components).toEqual([{ name: 'TrailMarker', content: '', props: { tone: 'sky' } }])
+    expect(empty.diagnostics).toEqual([])
     for (const source of [
       '<TrailMarker :tone="input" />',
       '<TrailMarker tone="red" />',

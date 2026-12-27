@@ -43,7 +43,7 @@ async function render({ source, path = `${__PREVIEW_MANIFEST__.base}posts/draft`
   const url = new URL(path, origin)
   if (url.origin !== origin)
     throw new Error('Expected a local publish path')
-  const lang = document.documentElement.lang
+  const lang = document.documentElement.lang.toLowerCase()
   if (lang !== language) {
     language = lang
     renderDraft = createDraftRenderer(images, props.registry, {

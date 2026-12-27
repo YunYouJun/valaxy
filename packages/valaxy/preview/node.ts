@@ -154,7 +154,7 @@ export async function buildPreview(options: ResolvedValaxyOptions) {
     const titles = ['tip', 'warning', 'danger', 'info', 'details']
       .filter(key => typeof messages.blocks?.[key] === 'string')
       .map(key => [key, { text: messages.blocks[key] }])
-    return [lang, Object.fromEntries(titles)]
+    return [lang.toLowerCase(), Object.fromEntries(titles)]
   }))
   const { headers, toc } = config.markdown ?? {}
   const markdown: PreviewMarkdownOptions = {

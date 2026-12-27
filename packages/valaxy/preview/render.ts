@@ -60,10 +60,17 @@ function diagnoseSyntax(tokens: Token[], diagnostics: string[]) {
 const tags = new Set('p span br hr h1 h2 h3 h4 h5 h6 a img figure figcaption blockquote ul ol li strong em s code pre table thead tbody tr th td div details summary nav section sup'.split(' '))
 const attributes = new Set('class id title data-preview-component alt start tabindex aria-label loading decoding'.split(' '))
 
-function filterMarkup(html: string, article: URL, base: string, images: ReadonlySet<string>, diagnostics: string[], media?: Record<string, string>) {
+// Static filenames are encoded per segment. Markdown may leave characters
+// such as @ and + literal. Compare only validated paths, decoding once.
+function imageKey(value: string) {
+  const path = previewPath(value)
+  return path && decodeURIComponent(path)
+}
+
+function filterMarkup(html: string, article: URL, base: string, images: ReadonlyMap<string, string>, diagnostics: string[], media?: Record<string, string>) {
   const local = new Map<string, string>()
   for (const [key, data] of Object.entries(media ?? {})) {
-    const path = previewPath(key)
+    const path = imageKey(key)
     if (path && isImageData(data))
       local.set(path, data)
   }
@@ -104,18 +111,15 @@ function filterMarkup(html: string, article: URL, base: string, images: Readonly
         continue
       }
       if (image) {
-        const data = local.get(url.pathname)
-        if (url.origin === article.origin && data) {
-          el.setAttribute('src', data)
-          continue
-        }
-        // Only public images declared by the static host. Never probe unknown
-        // URLs or forward draft query strings to an image server.
-        if (url.origin !== article.origin || !images.has(url.pathname)) {
+        // Use only the in-memory data or the exact URL from the host inventory.
+        // Never probe unknown URLs or forward query strings from the draft.
+        const key = url.origin === article.origin && imageKey(url.pathname)
+        const src = key && (local.get(key) ?? images.get(key))
+        if (!src) {
           diagnostics.push(`Missing or restricted image: ${raw}`)
           continue
         }
-        el.setAttribute('src', url.pathname)
+        el.setAttribute('src', src)
       }
       else {
         if (url.origin === article.origin)
@@ -142,6 +146,12 @@ export interface PreviewMarkdownOptions {
 }
 
 export function createPreviewRenderer(images: ReadonlySet<string>, components: PreviewComponentRules = {}, options: PreviewMarkdownOptions = {}) {
+  const publicImages = new Map<string, string>()
+  for (const image of images) {
+    const key = imageKey(image)
+    if (key)
+      publicImages.set(key, image)
+  }
   const md = createMarkdownEngine({ html: false, linkify: true, xhtmlOut: true })
   md.linkify.set({ fuzzyLink: false })
   md.use(containerPlugin, { textOnly: true, cssI18n: false, blocks: { details: { text: 'DETAILS' }, ...options.blocks } })
@@ -175,7 +185,7 @@ export function createPreviewRenderer(images: ReadonlySet<string>, components: P
     const env = { title: '', headers: [] as Header[], components: [] as PreviewComponentNode[], diagnostics, math: katex && options.katex !== 'unsupported' }
     const tokens = md.parse(body, env)
     diagnoseSyntax(tokens, diagnostics)
-    const html = filterMarkup(md.renderer.render(tokens, md.options, env), article, options.base ?? '/', images, diagnostics, media)
+    const html = filterMarkup(md.renderer.render(tokens, md.options, env), article, options.base ?? '/', publicImages, diagnostics, media)
     if (Object.hasOwn(fields, 'title') && typeof fields.title !== 'string')
       diagnostics.push('Invalid frontmatter: title')
     const title = typeof fields.title === 'string' && fields.title ? fields.title : env.title
@@ -213,12 +223,18 @@ export function createDraftRenderer(images: ReadonlySet<string>, components?: Pr
       tags: list(fields.tags),
     } as const
     for (const key of Object.keys(fields)) {
-      if (key === 'title' || (key === 'katex' && typeof fields.katex === 'boolean'))
+      if (key === 'title')
         continue
-      if (!Object.hasOwn(display, key))
+      if (key === 'katex') {
+        if (typeof fields.katex !== 'boolean')
+          diagnostics.push('Invalid frontmatter: katex')
+      }
+      else if (!Object.hasOwn(display, key)) {
         diagnostics.push(`Unsupported frontmatter: ${key}`)
-      else if (display[key as keyof typeof display] === undefined)
+      }
+      else if (display[key as keyof typeof display] === undefined) {
         diagnostics.push(`Invalid frontmatter: ${key}`)
+      }
     }
     const frontmatter = { ...display, categories: display.categories ?? [], tags: display.tags ?? [] }
     return { ...page, frontmatter, diagnostics }

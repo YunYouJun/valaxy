@@ -40,6 +40,8 @@ export async function enhanceArticle(root: HTMLElement) {
   if (math.length) {
     try {
       const [{ default: katex }] = await Promise.all([import('katex'), import('katex/dist/katex.min.css')])
+      if (Array.from(math).some(node => /\\(?:ce|pu)\b/.test(node.textContent ?? '')))
+        await import('katex/contrib/mhchem')
       for (const node of math) {
         if (!root.isConnected)
           break
