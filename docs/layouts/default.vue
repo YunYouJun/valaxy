@@ -1,9 +1,18 @@
 <script setup lang="ts">
+import { watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 
 const { t } = useI18n()
 const route = useRoute()
+
+// Keep the font out of the shared layout's SSG preload links.
+if (!import.meta.env.SSR) {
+  watchEffect(() => {
+    if (route.meta.frontmatter?.end === false)
+      void import('@fontsource/literata/latin-400-italic.css')
+  })
+}
 </script>
 
 <template>

@@ -7,6 +7,7 @@ test('serves release fonts only on the release page before hydration', async ({ 
   const fontFamilies = () => page.evaluate(() => Array.from(document.fonts, font => font.family.replace(/["']/g, '')))
 
   await page.goto('/')
+  await expect(page.locator('link[rel="preload"][href*="literata-latin-400-italic"]')).toHaveCount(0)
   const homeFonts = await fontFamilies()
   for (const font of releaseFonts)
     expect(homeFonts).not.toContain(font)

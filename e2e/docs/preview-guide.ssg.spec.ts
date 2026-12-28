@@ -18,6 +18,11 @@ for (const [path, title, badge] of [
     await expect(page.locator('main h1 + .VABadge')).toHaveText(badge)
     await expect(page.locator('h2#enable-the-editor')).toBeVisible()
 
+    const ending = page.locator('.is-continued')
+    await expect(ending.locator('hr').first()).toBeHidden()
+    await expect(ending.locator('span')).toHaveCSS('font-style', 'italic')
+    await expect.poll(() => page.evaluate(() => Array.from(document.fonts, font => font.family))).toContain('Literata')
+
     const demo = page.locator('.draft-demo')
     const editor = demo.getByRole('textbox', { name: 'Markdown' })
     const sample = await editor.inputValue()
