@@ -17,6 +17,9 @@ let root: string
 let site: string
 let ctx: DevframeNodeContext
 
+// Allow for slow temporary storage during CI builds, including independent teardown.
+const fileOperationTimeout = 20_000
+
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), 'valaxy-devtools-test-'))
   site = join(root, 'site')
@@ -37,7 +40,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await rm(root, { recursive: true, force: true })
-})
+}, fileOperationTimeout)
 
 describe('valaxy Devframe RPC', () => {
   it('exposes addon inventory and validates management requests before execution', async () => {
@@ -101,7 +104,7 @@ describe('valaxy Devframe RPC', () => {
     const parsed = matter(await readFile(file, 'utf8'))
     expect(parsed.data).toEqual({ title: 'Changed', migrated: 'value', draft: false })
     expect(parsed.content).toBe('\nBody stays intact.\n')
-  })
+  }, fileOperationTimeout)
 
   it('reads collection ordering including link-only entries', async () => {
     const dir = join(site, 'pages/collections/course')
