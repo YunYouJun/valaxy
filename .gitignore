@@ -35,6 +35,7 @@ valaxy-blog
 .codebuddy/memory
 packages/**/.codebuddy/
 .claude/worktrees
+.claude/settings.local.json
 # Production browser regression artifacts
 playwright-report-ssg/
 test-results-ssg/
