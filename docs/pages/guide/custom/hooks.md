@@ -27,8 +27,8 @@ Valaxy provides a hooks system that allows you to customize various stages of th
 | `md:afterRender` | `ctx: MdAfterRenderContext` | Called after a Markdown page has been loaded and its frontmatter/excerpt resolved. `ctx.renderMarkdown` reuses the configured renderer and resolved Vite base for addon-generated HTML. |
 | `build:before` |  | Called before the build starts. Only fires during `valaxy build`. |
 | `build:after` |  | Called after the build completes. Only fires during `valaxy build`. |
-| `content:before-load` | | `@experimental` Called before all Content Loaders start fetching. |
-| `content:loaded` | | `@experimental` Called after all Content Loaders have finished. |
+| `content:before-load` <PressExperimentalBadge /> | | Called before all Content Loaders start fetching. |
+| `content:loaded` <PressExperimentalBadge /> | | Called after all Content Loaders have finished. |
 
 ```ts [valaxy.config.ts]
 import { defineValaxyConfig } from 'valaxy'

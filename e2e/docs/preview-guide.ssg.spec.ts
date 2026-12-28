@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test'
 import { waitForHydration } from '../utils/hydration'
 
-for (const [path, title] of [
-  ['/zh/guide/preview', '静态草稿预览'],
-  ['/guide/preview', 'Static draft preview'],
+for (const [path, title, badge] of [
+  ['/zh/guide/preview', '静态草稿预览', '实验性'],
+  ['/guide/preview', 'Static draft preview', 'Experimental'],
 ]) {
   test(`${path} has one title before and after hydration`, async ({ page }) => {
     const response = await page.goto(path, { waitUntil: 'domcontentloaded' })
@@ -15,6 +15,16 @@ for (const [path, title] of [
 
     await waitForHydration(page)
     await expect(page.locator('main h1')).toHaveText([title])
+    await expect(page.locator('main h1 + .VABadge')).toHaveText(badge)
     await expect(page.locator('h2#enable-the-editor')).toBeVisible()
+
+    const demo = page.locator('.draft-demo')
+    const editor = demo.getByRole('textbox', { name: 'Markdown' })
+    const sample = await editor.inputValue()
+    await editor.fill('---\ntitle: Hello\n---\n**Valaxy**')
+    await expect(demo.locator('.title')).toHaveText('Hello')
+    await expect(demo.locator('strong')).toHaveText('Valaxy')
+    await demo.getByRole('button').click()
+    await expect(editor).toHaveValue(sample)
   })
 }

@@ -107,11 +107,9 @@ Preview: [Collection | Valaxy Theme Yun](https://yun.valaxy.site/collections/ham
 | `collapse` | `boolean` | `true` | Whether to show the collection as a single collapsed card in homepage/archive post lists. See [Collapse Mode](#collapse-mode). |
 | `items` | `{ title?, key?, link? }[]` | — | Ordered list of articles. `key` maps to the `.md` filename (e.g. `key: '1'` → `1.md`). `link` references an existing page or external URL. `key` and `link` are mutually exclusive; if both are set, `link` takes precedence. Determines the article reading order and prev/next navigation. |
 
-### Collapse Mode
+### Collapse Mode <PressExperimentalBadge /> {#collapse-mode}
 
-::: tip
-`collapse` is an experimental feature available since `v0.28.0`.
-:::
+`collapse` is available since `v0.28.0`.
 
 When `collapse` is `true` (default), the collection appears as a **single card** in the homepage and archive post lists. Since collection articles live under `/collections/`, they are not shown individually in these lists — the collapsed card provides a convenient entry point to the collection.
 

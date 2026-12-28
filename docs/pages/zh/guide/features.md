@@ -221,7 +221,7 @@ export default defineValaxyConfig({
 
 
 - [数学公式 | 示例](/zh/examples/math)
-- [通过 CDN 加载 KaTeX](/zh/guide/config/extend#cdn-externals) (实验性)
+- [通过 CDN 加载 KaTeX](/zh/guide/config/extend#cdn-externals) <PressExperimentalBadge />
 
 
 

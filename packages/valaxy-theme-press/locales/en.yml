@@ -1,6 +1,7 @@
 valaxy_theme_press: Valaxy Theme Press
 
 theme:
+  experimental: Experimental
   outlineTitle: On this page
   outlineButtonLabel: Contents
   outlineAriaLabel: Table of contents for the current page

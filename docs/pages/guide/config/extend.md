@@ -250,7 +250,7 @@ Set `devtools: false` in `valaxy.config.ts` to disable the development tools and
 
 **MCP is disabled by default**. Set `mcp: true` in `valaxy.config.ts` to independently enable local read-only tools for listing posts, searching and reading Markdown, and browsing collection directories. This setting is independent of `devtools`: disabling the panel does not stop an enabled MCP server; use `mcp: false` to disable MCP. The built-in panel still disables WebMCP. See [MCP: disabled by default, opt-in integration](/guide/work-with-ai#mcp) for configuration and client connection examples.
 
-#### Addon DevTools panels
+#### Addon DevTools panels <PressExperimentalBadge /> {#addon-devtools-panels}
 
 The native **Valaxy** Dock group contains the main panel and addon tools. Enabled addons can register independent panels, editor fields and draft checks through a lazy Node-side entry:
 
@@ -265,7 +265,7 @@ export default defineValaxyConfig({
 })
 ```
 
-This is experimental API v1. Define contributions with `@valaxyjs/devtools/plugin` and share posts, configuration and change notifications through `@valaxyjs/devtools/client-api`. Editor fields are written only on explicit save; checks receive the unsaved draft. Disabled addons, disabled DevTools and production builds do not load the entry.
+With API v1, define contributions with `@valaxyjs/devtools/plugin` and share posts, configuration and change notifications through `@valaxyjs/devtools/client-api`. Editor fields are written only on explicit save; checks receive the unsaved draft. Disabled addons, disabled DevTools and production builds do not load the entry.
 
 See the repository's [DevTools README](https://github.com/YunYouJun/valaxy/tree/main/packages/devtools#addon-extensions-experimental-api-v1) for the full API and runnable SEO example. Restart the dev server after changing plugin registration.
 
@@ -360,9 +360,7 @@ export default defineSiteConfig({
 })
 ```
 
-### CDN Externals
-
-> Experimental
+### CDN Externals <PressExperimentalBadge /> {#cdn-externals}
 
 With the `cdn.modules` option, you can specify certain npm packages to be loaded from CDN at runtime instead of being bundled.
 This can significantly reduce bundle size and leverage CDN for faster resource loading.

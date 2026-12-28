@@ -224,7 +224,7 @@ export default defineValaxyConfig({
 
 
 - [Math Formulas | Examples](/examples/math)
-- [Load KaTeX from CDN](/guide/config/extend#cdn-externals) (Experimental)
+- [Load KaTeX from CDN](/guide/config/extend#cdn-externals) <PressExperimentalBadge />
 
 
 ## Auto Route Replacing

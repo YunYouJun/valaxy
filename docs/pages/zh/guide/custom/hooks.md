@@ -27,8 +27,8 @@ Valaxy 提供了钩子系统，以便你可以对生命周期的各个阶段进�
 | `md:afterRender` | `ctx: MdAfterRenderContext` | 在 Markdown 页面加载并解析 frontmatter/excerpt 之后执行；插件可通过 `ctx.renderMarkdown` 复用已配置的渲染器和最终 Vite base。|
 | `build:before` |  | 在构建开始之前执行。仅在 `valaxy build` 时触发。|
 | `build:after` |  | 在构建完成之后执行。仅在 `valaxy build` 时触发。|
-| `content:before-load` | | `@experimental` 在所有 Content Loader 开始获取之前触发。|
-| `content:loaded` | | `@experimental` 在所有 Content Loader 完成之后触发。|
+| `content:before-load` <PressExperimentalBadge /> | | 在所有 Content Loader 开始获取之前触发。|
+| `content:loaded` <PressExperimentalBadge /> | | 在所有 Content Loader 完成之后触发。|
 
 ```ts [valaxy.config.ts]
 import { defineValaxyConfig } from 'valaxy'

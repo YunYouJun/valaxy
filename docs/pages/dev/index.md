@@ -72,7 +72,7 @@ If you only want to develop client.
 - Docs: `pnpm docs:dev`
 - Demo(theme-yun): `pnpm demo`
 
-## Yun static draft preview (experimental) {#yun-draft-preview}
+## Yun static draft preview <PressExperimentalBadge /> {#yun-draft-preview}
 
 When changing Markdown rules or the Yun article layout, compare the same article rendered by SSG and in the browser. You can also send a new draft to the preview and edit its body or frontmatter without rebuilding.
 

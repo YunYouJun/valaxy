@@ -1,3 +1,17 @@
+@use '@fontsource/literata/latin-400-italic.css';
+
+.press-doc .end.is-continued {
+  color: var(--pr-c-text-2);
+
+  .line {
+    display: none;
+  }
+
+  span {
+    font: italic 400 1.125rem/1.6 Literata, Georgia, serif;
+  }
+}
+
 @keyframes fly {
   from {
     transform: translateY(0.5em);

@@ -1,6 +1,7 @@
 valaxy_theme_press: Valaxy 主题 Press
 
 theme:
+  experimental: 实验性
   outlineTitle: 本页目录
   outlineButtonLabel: 目录
   outlineAriaLabel: 当前页面目录

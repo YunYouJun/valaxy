@@ -2,14 +2,19 @@
 title: 静态草稿预览
 categories:
   - guide
+experimental: true
 end: false
 ---
 
-用 Yun 或 Press 预览一篇还没有写进仓库的文章。首次构建后，编辑正文或 Frontmatter 时，浏览器会直接更新预览。手机也可以打开同一份静态页面，无需运行 Node.js。
+默认关闭。请确认 Valaxy 和所用主题（Yun 或 Press）均支持静态预览。
 
-**实验功能，默认关闭。** 请搭配包含预览入口的 Valaxy 和主题版本使用。普通构建没有编辑页、embed 和预览解析器。仅打开已发布的文章无法预览新草稿。
+想在发布前看看文章的排版？试着修改下面的 `title` 或正文，观察预览如何变化。示例只在当前页面中运行，刷新后会重置。
+
+<DraftPreviewDemo zh />
 
 ## 开启预览 {#enable-the-editor}
+
+在自己的站点构建一次，就能用手机或电脑预览草稿，无需把文章写入仓库，也无需在设备上运行 Node.js。普通构建不包含编辑页、嵌入页和预览解析器，已有文章的链接也无法预览新草稿。
 
 在站点自己的 `valaxy.config.ts` 中加入 `preview`。如果已有配置，保留现有主题和其他选项。
 
@@ -30,6 +35,8 @@ pnpm exec vite preview --host 127.0.0.1 --port 4173 --strictPort
 
 打开 [站内编辑页](http://127.0.0.1:4173/__valaxy/preview/)，在左侧输入 Markdown。手机上用「编辑」和「预览」切换。若站点使用 `vite.base: '/blog/'`，启动预览命令时加上 `--base /blog/`，访问路径也要以 `/blog/` 开头。
 
+::: details 构建产物与自定义路径
+
 | `dist/` 下的产物 | 用途 |
 | --- | --- |
 | `__valaxy/preview/index.html` | 编辑、切换外观、查看诊断 |
@@ -39,17 +46,33 @@ pnpm exec vite preview --host 127.0.0.1 --port 4173 --strictPort
 
 可用 `preview.path: 'try/write'` 更改输出目录。使用相对于输出根目录的路径，每段只用英文字母、数字、下划线或连字符。与已有文件、目录或页面冲突会中止预览构建。自定义路径时，把完整的 `manifest.json` 地址交给宿主。
 
+:::
+
 关闭时移除配置或设为 `enabled: false`，重新构建并同步删除旧文件。默认构建会清空输出目录。若托管服务仅追加文件，还需清除旧的预览目录和缓存。
 
 ## 写作与隐私 {#writing-and-privacy}
 
 每次编辑都会替换整篇草稿。草稿中的展示字段优先于 `siteConfig.frontmatter` 中对应的默认值。删除这些字段后恢复站点默认值。两处都没指定时，标题取首个一级标题，样式沿用主题设置。目录和脚注随修订刷新。`draft: true` 用于控制[仓库文章的发布](/zh/guide/post#drafts)。在这里输入的文字不会成为站点页面。
 
-- 支持标准 Markdown、`[[toc]]`、锚点、脚注和 `tip`、`warning`、`danger`、`info`、`details` 容器。Shiki 和 KaTeX 在首次用到时加载。可用语言见清单中的 `capabilities.languages`。
-- Yun 展示 `title`、`date`、`categories`、`tags`、`type`、`prose` 和简单的 `color`。Press 展示标题、日期和标签。`aside: false` 隐藏大纲，`katex: false` 关闭公式。颜色仅接受合法十六进制值或颜色名。
-- 文章发布路径需要包含部署前缀。例如，`/blog/posts/day-one` 中的 `./lake.png` 对应 `/blog/posts/lake.png`，从根目录引用的 `/lake.png` 对应 `/blog/lake.png`。只会加载构建时收录的 `public/` 图片或宿主传入的内存图片。未找到的图片和远程图片会显示诊断。文内锚点可以滚动，其他链接不会带你离开预览。
-- 原始 HTML、Vue 表达式和未登记组件按文本显示。预览不会执行任意模板、脚本、文件包含、远程请求指令或构建插件。Mermaid、MathJax 和需要站点应用上下文的组件不在首版支持范围内。
-- **刷新前请自行保存。** 编辑器仅在当前页面内存里保留草稿。预览不会把它写入网址、本地存储、搜索索引或发布流程，也不加载评论、统计和广告。切换到第三方站点后，只有确认接收方才会发送草稿。确认后该站点的脚本可以读取全文、路径和后续修改，请只选择可信站点。
+::: warning 刷新前请自行保存
+编辑器仅在当前页面内存里保留草稿。预览不会把它写入网址、本地存储、搜索索引或发布流程，也不加载评论、统计和广告。切换到第三方站点后，只有确认接收方才会发送草稿。确认后该站点的脚本可以读取全文、路径和后续修改，请只选择可信站点。
+:::
+
+::: details 支持哪些 Markdown 语法？
+支持标准 Markdown、`[[toc]]`、锚点、脚注和 `tip`、`warning`、`danger`、`info`、`details` 容器。Shiki 和 KaTeX 在首次用到时加载。可用语言见清单中的 `capabilities.languages`。
+:::
+
+::: details Yun 和 Press 分别显示哪些字段？
+Yun 展示 `title`、`date`、`categories`、`tags`、`type`、`prose` 和简单的 `color`。Press 展示标题、日期和标签。`aside: false` 隐藏大纲，`katex: false` 关闭公式。颜色仅接受合法十六进制值或颜色名。
+:::
+
+::: details 图片和链接如何解析？
+文章发布路径需要包含部署前缀。例如，`/blog/posts/day-one` 中的 `./lake.png` 对应 `/blog/posts/lake.png`，从根目录引用的 `/lake.png` 对应 `/blog/lake.png`。只会加载构建时收录的 `public/` 图片或宿主传入的内存图片。未找到的图片和远程图片会显示诊断。文内锚点可以滚动，其他链接不会带你离开预览。
+:::
+
+::: details 哪些内容无法渲染？
+原始 HTML、Vue 表达式和未登记组件按文本显示。预览不会执行任意模板、脚本、文件包含、远程请求指令或构建插件。Mermaid、MathJax 和需要站点应用上下文的组件不在首版支持范围内。
+:::
 
 ## 允许外部编辑器 {#allow-a-separate-editor}
 

@@ -69,7 +69,7 @@ If you only want to develop client.
 - Docs: `pnpm docs:dev`
 - Demo(theme-yun): `pnpm demo`
 
-## Yun 静态草稿预览（实验） {#yun-draft-preview}
+## Yun 静态草稿预览 <PressExperimentalBadge /> {#yun-draft-preview}
 
 修改 Markdown 规则或 Yun 文章布局时，可以用同一份文稿对比静态生成的文章和浏览器预览。预览页也能接收构建时还不存在的草稿，修改正文或 Frontmatter 后无需重新构建。
 

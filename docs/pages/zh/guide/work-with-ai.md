@@ -9,7 +9,7 @@ Valaxy 提供 Agent Skills、主题提示词和可选的 AI 可读内容输出�
 | 能力 | 默认状态 | 使用方式 |
 | --- | --- | --- |
 | [本地 CLI](#content-cli) | 随 Valaxy 安装 | 查询组件来源、检查文章和 Demo 引用，无需启用 MCP |
-| Agent Skills | 按需安装 | 为编程助手提供 Valaxy 开发知识 |
+| Agent Skills <PressExperimentalBadge /> | 按需安装 | 为编程助手提供 Valaxy 开发知识 |
 | 主题提示词 | 按需使用 | 生成主题开发提示词并复制到编程助手 |
 | `llms.txt` 与 Markdown 输出 | 框架默认关闭，已有站点保持关闭。`pnpm create valaxy` 创建的新项目设置 `llms.enable: true` | 在 `site.config.ts` 中设置 `llms.enable`。设为 `false` 可停止发布文章 Markdown |
 | DevTools 管理面板 | 开发模式默认启用 | 在浏览器中管理文章和配置 |
@@ -17,17 +17,9 @@ Valaxy 提供 Agent Skills、主题提示词和可选的 AI 可读内容输出�
 | WebMCP | 关闭 | 内置面板暂不向浏览器 Agent 开放工具 |
 
 
-## Agent Skills {#agent-skills}
+## Agent Skills <PressExperimentalBadge /> {#agent-skills}
 
-::: tip
-
-🧪 实验性：Valaxy Skills 目前为实验性功能，正在积极开发中，欢迎反馈。
-
-
-:::
-
-
-[Valaxy Skills](https://github.com/YunYouJun/valaxy/tree/main/skills) 是由 Valaxy 团队维护的 AI Agent Skills。
+[Valaxy Skills](https://github.com/YunYouJun/valaxy/tree/main/skills) 是由 Valaxy 团队维护的 AI Agent Skills，正在积极开发中，欢迎反馈。
 
 安装 Skill 后，当你使用 AI Agent 来辅助开发 Valaxy 站点时，它可以自动利用 Valaxy 提供的丰富功能集。
 

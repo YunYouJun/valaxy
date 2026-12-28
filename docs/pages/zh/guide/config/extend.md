@@ -250,7 +250,7 @@ export default defineValaxyConfig({
 
 **MCP 默认关闭**。在 `valaxy.config.ts` 中设置 `mcp: true` 可独立开启本地只读 MCP 服务，查询文章、搜索和阅读 Markdown、浏览合集目录。该开关与 `devtools` 独立，关闭面板不会关闭已开启的 MCP；关闭 MCP 请设置 `mcp: false`。内置面板仍关闭 WebMCP。配置示例和客户端连接方式见 [MCP：默认关闭，按需接入](/zh/guide/work-with-ai#mcp)。
 
-#### Addon 扩展面板 {#devtools-addons}
+#### Addon 扩展面板 <PressExperimentalBadge /> {#devtools-addons}
 
 Vite DevTools 的 **Valaxy** Dock 分组承载主面板和 addon 面板。启用的 addon 可以通过 Node 侧 `devtools` 懒加载入口注册独立面板、文章编辑字段和草稿检查：
 
@@ -265,7 +265,7 @@ export default defineValaxyConfig({
 })
 ```
 
-这是实验性的 v1 接口。插件使用 `@valaxyjs/devtools/plugin` 定义贡献，面板通过 `@valaxyjs/devtools/client-api` 共享文章、配置与文件变化通知。声明式编辑字段在显式保存时写入，检查操作读取尚未保存的草稿。关闭 addon 或 DevTools、执行生产构建时不会加载该入口。
+在 v1 接口中，插件使用 `@valaxyjs/devtools/plugin` 定义贡献，面板通过 `@valaxyjs/devtools/client-api` 共享文章、配置与文件变化通知。声明式编辑字段在显式保存时写入，检查操作读取尚未保存的草稿。关闭 addon 或 DevTools、执行生产构建时不会加载该入口。
 
 完整接口与可运行的 SEO 示例见仓库的 [DevTools README](https://github.com/YunYouJun/valaxy/tree/main/packages/devtools#addon-extensions-experimental-api-v1)。修改插件注册后需要重启开发服务器。
 
@@ -360,9 +360,7 @@ export default defineSiteConfig({
 })
 ```
 
-### CDN 外部化 {#cdn-externals}
-
-> 实验性功能
+### CDN 外部化 <PressExperimentalBadge /> {#cdn-externals}
 
 通过 `cdn.modules` 配置项，你可以指定某些 npm 包在构建时从 CDN 加载，而非打包到最终产物中。
 这可以显著减小构建产物体积，并利用 CDN 加速资源加载。

@@ -170,7 +170,9 @@ valaxy moments --help
 
 Addon commands are resolved from the current project only when invoked, so the global `valaxy --help` output lists core commands only. An addon cannot override a core command or another enabled addon's command.
 
-Addon authors register subcommands with the experimental `extendCli` hook returned by `defineValaxyAddon`. Valaxy derives the root namespace from the package name and passes a CLI already scoped below it:
+#### Register the `extendCli` hook <PressExperimentalBadge /> {#extend-cli}
+
+Addon authors register subcommands with the `extendCli` hook returned by `defineValaxyAddon`. Valaxy derives the root namespace from the package name and passes a CLI already scoped below it:
 
 ```ts
 export const addonMoments = defineValaxyAddon(() => ({

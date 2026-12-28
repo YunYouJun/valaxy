@@ -57,13 +57,9 @@ if (typeof valaxy.discoverContent === 'function') {
 
 版本只覆盖入口文件。共享片段或组件变更时仍需 [反查受影响的文章](/zh/guide/markdown-includes#affected)。公开只读 MCP 不返回文件版本。
 
-::: warning 实验性功能
+## Content Loader <PressExperimentalBadge /> {#介绍}
 
-Content Loader 是一个实验性功能（`@experimental`），API 可能会在后续版本中发生变化。
-
-:::
-
-## 介绍
+Content Loader 的 API 可能会在后续版本中变化。
 
 Valaxy 支持通过 **Content Loader** 从外部 CMS 平台获取内容。Content Loader 在 Vite 启动之前运行，将远程内容写入 `.md` 文件，并自动集成到路由和 Markdown 处理管道中。
 
@@ -234,8 +230,8 @@ Content Loader 提供了两个生命周期钩子：
 
 | Hook | 描述 |
 | --- | --- |
-| `content:before-load` | 在所有 Content Loader 开始获取之前触发 |
-| `content:loaded` | 在所有 Content Loader 完成之后触发 |
+| `content:before-load` <PressExperimentalBadge /> | 在所有 Content Loader 开始获取之前触发 |
+| `content:loaded` <PressExperimentalBadge /> | 在所有 Content Loader 完成之后触发 |
 
 ```ts [valaxy.config.ts]
 import { defineValaxyConfig } from 'valaxy'
@@ -256,7 +252,7 @@ export default defineValaxyConfig({
 
 以下 Valaxy 插件使用 Content Loader 集成了具体的 CMS 平台：
 
-- [valaxy-addon-feishu](https://github.com/YunYouJun/valaxy/tree/main/packages/valaxy-addon-feishu) — 从飞书/Lark 文档获取内容（`@experimental`）
+- [valaxy-addon-feishu](https://github.com/YunYouJun/valaxy/tree/main/packages/valaxy-addon-feishu) <PressExperimentalBadge /> — 从飞书/Lark 文档获取内容
 
 ## 参考
 

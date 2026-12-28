@@ -176,7 +176,9 @@ valaxy moments --help
 
 插件命令仅在调用时从当前项目解析，因此全局 `valaxy --help` 只展示核心命令。插件不能覆盖核心命令，也不能与另一个已启用插件的命令重名。
 
-插件作者可通过 `defineValaxyAddon` 返回值中实验性的 `extendCli` 钩子注册子命令。Valaxy 会根据包名生成根命名空间，并传入已经限制在该命名空间下的 CLI：
+#### 注册 `extendCli` 钩子 <PressExperimentalBadge /> {#extend-cli}
+
+插件作者可通过 `defineValaxyAddon` 返回值中的 `extendCli` 钩子注册子命令。Valaxy 会根据包名生成根命名空间，并传入已经限制在该命名空间下的 CLI：
 
 ```ts
 export const addonMoments = defineValaxyAddon(() => ({

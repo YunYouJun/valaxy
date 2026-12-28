@@ -9,25 +9,16 @@ Valaxy provides Agent Skills, theme prompts, and optional AI-readable content ou
 | Capability | Default state | How to use it |
 | --- | --- | --- |
 | [Local CLI](#content-cli) | Included with Valaxy | Discover components and check articles and demo references without enabling MCP |
-| Agent Skills | Install on demand | Provide Valaxy development knowledge to a coding assistant |
+| Agent Skills <PressExperimentalBadge /> | Install on demand | Provide Valaxy development knowledge to a coding assistant |
 | Theme prompts | Use on demand | Generate a theme prompt and copy it into a coding assistant |
 | `llms.txt` and Markdown output | Off in the framework, so existing sites stay off. New projects from `pnpm create valaxy` set `llms.enable: true` | Set `llms.enable` in `site.config.ts`. Use `false` to stop publishing post Markdown |
 | DevTools management panel | Enabled during development | Manage posts and configuration in the browser |
 | MCP | Disabled | Set `mcp: true` and connect to the built-in local read-only tools |
 | WebMCP | Disabled | The built-in panel does not expose tools to browser agents |
 
-## Agent Skills
+## Agent Skills <PressExperimentalBadge /> {#agent-skills}
 
-
-::: tip
-
-
-🧪 Experimental: Valaxy Skills are currently experimental and under active development, feedbacks are welcome.
-
-:::
-
-
-[Valaxy Skills](https://github.com/YunYouJun/valaxy/tree/main/skills) are AI Agent Skills maintained by the Valaxy team.
+[Valaxy Skills](https://github.com/YunYouJun/valaxy/tree/main/skills) are AI Agent Skills maintained by the Valaxy team. We welcome feedback as we develop these skills.
 
 After installing the skill, when you use an AI Agent to assist with developing Valaxy sites, it can automatically leverage the rich feature set provided by Valaxy.
 

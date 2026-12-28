@@ -80,10 +80,13 @@ onUnmounted(() => {
 
               <ValaxyMd class="mx-auto w-full max-w-4xl" :frontmatter="frontmatter">
                 <div v-if="hasSidebar && !isHome && $title && frontmatter.pageTitle !== false" class="press-doc-header flex items-center justify-between flex-wrap gap-3">
-                  <h1 :id="$title" tabindex="-1" class="!mt-0">
-                    {{ $title }}
-                    <a class="header-anchor" :href="`#${$title}`" aria-hidden="true" />
-                  </h1>
+                  <div :class="frontmatter.experimental === true ? 'experimental-title' : 'contents'">
+                    <h1 :id="$title" tabindex="-1" class="!mt-0">
+                      {{ $title }}
+                      <a class="header-anchor" :href="`#${$title}`" aria-hidden="true" />
+                    </h1>
+                    <PressExperimentalBadge v-if="frontmatter.experimental === true" />
+                  </div>
                   <PressPostActions />
                 </div>
                 <slot name="main-content-md" />
@@ -134,6 +137,33 @@ onUnmounted(() => {
     &.no-aside {
       max-width: calc(100vw - var(--va-sidebar-width));
     }
+  }
+}
+
+.experimental-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.625rem;
+}
+
+@media (width < 480px) {
+  .press-doc .experimental-title h1 {
+    font-size: clamp(1.5rem, 6.5vw, 1.875rem);
+  }
+
+  .experimental-title {
+    column-gap: 0.5rem;
+  }
+
+  .experimental-title .header-anchor {
+    position: absolute;
+    inset-inline-end: 100%;
+    margin: 0;
+  }
+
+  .experimental-title .experimental {
+    font-size: 0.75rem;
   }
 }
 </style>

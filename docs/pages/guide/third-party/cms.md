@@ -57,13 +57,9 @@ For example, a string `"false"` in `draft` should produce a type error at `/draf
 
 The revision covers only the entry file. [Check affected articles](/guide/markdown-includes#affected) separately after changing shared fragments or components. Public read-only MCP omits revisions.
 
-::: warning Experimental
+## Content Loader <PressExperimentalBadge /> {#introduction}
 
-Content Loader is an experimental feature (`@experimental`). The API may change in future releases.
-
-:::
-
-## Introduction
+The Content Loader API may change in future releases.
 
 Valaxy supports fetching content from external CMS platforms via **Content Loaders**. Loaders run before Vite starts, writing remote content as `.md` files that integrate automatically into the routing and markdown pipeline.
 
@@ -234,8 +230,8 @@ Content Loaders provide two lifecycle hooks:
 
 | Hook | Description |
 | --- | --- |
-| `content:before-load` | Fired before all content loaders start fetching |
-| `content:loaded` | Fired after all content loaders have finished |
+| `content:before-load` <PressExperimentalBadge /> | Fired before all content loaders start fetching |
+| `content:loaded` <PressExperimentalBadge /> | Fired after all content loaders have finished |
 
 ```ts [valaxy.config.ts]
 import { defineValaxyConfig } from 'valaxy'
@@ -256,7 +252,7 @@ export default defineValaxyConfig({
 
 The following Valaxy addons integrate specific CMS platforms using Content Loaders:
 
-- [valaxy-addon-feishu](https://github.com/YunYouJun/valaxy/tree/main/packages/valaxy-addon-feishu) — Fetch content from Feishu/Lark documents (`@experimental`)
+- [valaxy-addon-feishu](https://github.com/YunYouJun/valaxy/tree/main/packages/valaxy-addon-feishu) <PressExperimentalBadge /> — Fetch content from Feishu/Lark documents
 
 ## References
 
