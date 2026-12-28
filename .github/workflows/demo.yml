@@ -102,10 +102,18 @@ jobs:
           done
 
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
-            jq -e '.draft == true' <<< "$deploy" >/dev/null || {
-              echo "Expected a Netlify draft deploy" >&2
+            # Ready ZIP deploys can omit the draft flag. Check the site's published deploy directly.
+            jq -e --arg id "$deploy_id" '.id == $id and (.draft == null or (.draft | tostring) == "true")' <<< "$deploy" >/dev/null || {
+              echo "Unexpected Netlify preview response" >&2
               exit 1
             }
+            published_id=$(curl "${curl_args[@]}" --fail --retry 2 --retry-max-time 30 "$api/sites/$NETLIFY_SITE_ID" \
+              | jq -er '.published_deploy.id | strings | select(length > 0)')
+            if [[ "$published_id" == "$deploy_id" ]]; then
+              echo "Netlify preview matches the production deploy" >&2
+              exit 1
+            fi
+            echo "Verified preview is separate from production (draft field: $(jq -r '.draft | type' <<< "$deploy"))"
           else
             production_url=$(jq -er '.ssl_url | strings | select(startswith("https://"))' <<< "$deploy")
             echo "production-url=$production_url" >> "$GITHUB_OUTPUT"
@@ -158,7 +166,7 @@ jobs:
                 description: 'Netlify deployment', target_url: url,
               }),
               github.rest.repos.createCommitComment({
-                ...repo, commit_sha: context.sha, body,
+                ...repo, commit_sha: sha, body,
               }),
             ])
             for (const result of results) {
