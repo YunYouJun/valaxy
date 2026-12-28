@@ -7,6 +7,10 @@ categories:
 top: 8
 ---
 
+## v1.8.0 {#v180}
+
+Plain-text excerpts (`excerpt_type: 'text'`) now convert rendered HTML using Valaxy's existing `htmlparser2` dependency instead of `html-to-text`. Headings keep their original casing, links no longer append raw `[https://...]` URLs, header-anchor zero-width spaces are stripped, and figures with a `<figcaption>` no longer duplicate the image `alt` text. Downstream installs no longer pull in `html-to-text` or its vulnerable `domutils@3.2.2` dependency.
+
 ## v1.7.1 {#v171}
 
 Rebuild your site after upgrading to regenerate feeds and LLMS files. With `timezone: 'Asia/Shanghai'` in `site.config.ts`, a post dated `2024-03-01 00:30:00` represents `2024-02-29T16:30:00Z` in feeds. Its date in `llms-full.txt` stays `2024-03-01`. Existing timestamps with explicit offsets keep their original instant.

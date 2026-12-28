@@ -5,6 +5,10 @@ categories:
 top: 8
 ---
 
+## v1.8.0 {#v180}
+
+纯文本摘要（`excerpt_type: 'text'`）现已改用 Valaxy 现有的 `htmlparser2` 将 HTML 转为纯文本，不再依赖 `html-to-text`。标题将保留原始大小写，链接不再在文本后拼接 `[https://...]` 原始 URL，标题锚点的零宽空格会被移除，且带 `<figcaption>` 的图片不再重复输出 `alt` 文本。下游安装也不再引入 `html-to-text` 及其存在漏洞的传递依赖 `domutils@3.2.2`。
+
 ## v1.7.1 {#v171}
 
 升级后重新构建站点，更新订阅源和 LLMS 文件。例如，在 `site.config.ts` 中设置 `timezone: 'Asia/Shanghai'` 时，文章时间 `2024-03-01 00:30:00` 在订阅源中对应 `2024-02-29T16:30:00Z`，在 `llms-full.txt` 中仍显示为 `2024-03-01`。已写明时区偏移的时间仍表示原来的时刻。
