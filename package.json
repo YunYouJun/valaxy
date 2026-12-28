@@ -94,6 +94,7 @@
   },
   "devDependencies": {
     "@antfu/eslint-config": "catalog:",
+    "@gglint/cli": "catalog:",
     "@iconify-json/logos": "catalog:build",
     "@iconify-json/vscode-icons": "catalog:build",
     "@microsoft/api-extractor": "catalog:",
