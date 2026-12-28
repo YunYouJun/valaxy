@@ -6,7 +6,7 @@ experimental: true
 end: false
 ---
 
-Off by default. Requires versions of Valaxy and Yun or Press that support static preview.
+Open [Valaxy Playground](https://play.valaxy.site/) to compare the same draft in Yun and Press without installing Valaxy. Save a local copy before refreshing the page, as a refresh clears your draft.
 
 Try changing `title` or editing the Markdown below to see the result as you type. This example runs in the current tab and resets on refresh.
 
@@ -14,7 +14,7 @@ Try changing `title` or editing the Markdown below to see the result as you type
 
 ## Enable the editor
 
-Build your site once to preview drafts on a phone or computer without committing an article or running Node.js on the device. Ordinary builds omit the editor, embed and preview parser. An existing article URL alone cannot render a new draft.
+**Site preview is off by default.** Make sure your versions of Valaxy and Yun or Press support static preview. Build your site once to preview drafts on a phone or computer without committing an article or running Node.js on the device. Ordinary builds omit the editor, embed and preview parser. An existing article URL alone cannot render a new draft.
 
 Add `preview` to your site's `valaxy.config.ts`. Keep your existing theme and other options.
 
@@ -76,13 +76,13 @@ Raw HTML, Vue expressions and unknown components remain text. Drafts cannot exec
 
 ## Allow a separate editor
 
-The same-origin editor works by default. To allow a cross-origin host, list the exact origin of the direct parent, including the scheme and any non-default port. This example uses `https://editor.example`.
+The same-origin editor works by default. To preview your site in the official Playground, allow `https://play.valaxy.site` in your site configuration. For a different editor, replace that origin in both the configuration and the headers below with the exact origin of the direct parent, including the scheme and any non-default port.
 
 ```ts
 export default {
   preview: {
     enabled: true,
-    allowedOrigins: ['https://editor.example'],
+    allowedOrigins: ['https://play.valaxy.site'],
   },
 }
 ```
@@ -91,13 +91,15 @@ Configure HTTP response headers on the static host. This example assumes a `/blo
 
 ```text
 /blog/__valaxy/preview/manifest.json
-  Access-Control-Allow-Origin: https://editor.example
+  Access-Control-Allow-Origin: https://play.valaxy.site
   Cache-Control: no-cache
 
 /blog/__valaxy/preview/embed/*
-  Content-Security-Policy: frame-ancestors 'self' https://editor.example
+  Content-Security-Policy: frame-ancestors 'self' https://play.valaxy.site
   Cache-Control: no-cache
 ```
+
+Rebuild and deploy your site, then choose **Connect site** in the Playground. Enter the site URL including its base path (for example, `https://blog.example/blog/`). Check the recipient before sharing your draft.
 
 Manifest discovery uses CORS, omits credentials and rejects redirects. For multiple origins, match the request's `Origin` against an allowlist and return `Vary: Origin`. For nested frames, allow each ancestor in the [frame-ancestors response header](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/frame-ancestors). Also check existing `X-Frame-Options` and the host's own `frame-src` policy.
 

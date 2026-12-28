@@ -6,7 +6,7 @@ experimental: true
 end: false
 ---
 
-默认关闭。请确认 Valaxy 和所用主题（Yun 或 Press）均支持静态预览。
+打开 [Valaxy Playground](https://play.valaxy.site/)，可以用同一篇草稿对比 Yun 和 Press 的排版，无需安装 Valaxy。刷新页面会清空草稿，请先保存到本地。
 
 想在发布前看看文章的排版？试着修改下面的 `title` 或正文，观察预览如何变化。示例只在当前页面中运行，刷新后会重置。
 
@@ -14,7 +14,7 @@ end: false
 
 ## 开启预览 {#enable-the-editor}
 
-在自己的站点构建一次，就能用手机或电脑预览草稿，无需把文章写入仓库，也无需在设备上运行 Node.js。普通构建不包含编辑页、嵌入页和预览解析器，已有文章的链接也无法预览新草稿。
+**站点预览默认关闭。** 请确认 Valaxy 和所用主题（Yun 或 Press）均支持静态预览。在自己的站点构建一次，就能用手机或电脑预览草稿，无需把文章写入仓库，也无需在设备上运行 Node.js。普通构建不包含编辑页、嵌入页和预览解析器，已有文章的链接也无法预览新草稿。
 
 在站点自己的 `valaxy.config.ts` 中加入 `preview`。如果已有配置，保留现有主题和其他选项。
 
@@ -76,13 +76,13 @@ Yun 展示 `title`、`date`、`categories`、`tags`、`type`、`prose` 和简单
 
 ## 允许外部编辑器 {#allow-a-separate-editor}
 
-站内编辑器默认同源可用。跨源时，先在站点配置中加入直接父窗口的完整来源，包含协议和非默认端口。这里用 `https://editor.example` 代表示例编辑器。
+站内编辑器默认同源可用。要让官方 Playground 预览你的站点，请在站点配置中允许 `https://play.valaxy.site`。如果使用其他编辑器，请将下方配置和响应头中的来源替换为直接父窗口的完整来源，包含协议和非默认端口。
 
 ```ts
 export default {
   preview: {
     enabled: true,
-    allowedOrigins: ['https://editor.example'],
+    allowedOrigins: ['https://play.valaxy.site'],
   },
 }
 ```
@@ -91,13 +91,15 @@ export default {
 
 ```text
 /blog/__valaxy/preview/manifest.json
-  Access-Control-Allow-Origin: https://editor.example
+  Access-Control-Allow-Origin: https://play.valaxy.site
   Cache-Control: no-cache
 
 /blog/__valaxy/preview/embed/*
-  Content-Security-Policy: frame-ancestors 'self' https://editor.example
+  Content-Security-Policy: frame-ancestors 'self' https://play.valaxy.site
   Cache-Control: no-cache
 ```
+
+重新构建并部署站点后，在 Playground 中点击「连接站点」，填写包含部署前缀的地址（例如 `https://blog.example/blog/`）。核对接收方后再允许发送草稿。
 
 清单由浏览器通过 CORS 获取，宿主不携带凭据，也不跟随重定向。允许多个来源时，服务端要逐一匹配请求的 `Origin` 并设置 `Vary: Origin`。嵌套 iframe 的每一层祖先都要符合 [frame-ancestors](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/frame-ancestors)。此策略只能通过响应头设置。请同时检查原有的 `X-Frame-Options` 和宿主自己的 `frame-src`。
 

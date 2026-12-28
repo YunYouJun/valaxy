@@ -42,7 +42,7 @@ try {
   for (const theme of ['yun', 'press'])
     assert(existsSync(installed.resolve(`valaxy-theme-${theme}/preview`)))
   assert(existsSync(installed.resolve('valaxy/preview/theme')))
-  for (const path of ['build.ts', 'main.ts', 'index.html', 'examples/web'])
+  for (const path of ['build.ts', 'main.ts', 'index.html', 'examples/web', 'public'])
     await cp(join(repo, 'playground', path), join(root, 'playground', path), { recursive: true })
 
   // Workspace paths can mask missing package exports even when Vite builds successfully.
@@ -76,7 +76,7 @@ try {
   assert.deepEqual(manifest.capabilities.components, ['TrailMarker'])
 
   execFileSync(process.execPath, ['--experimental-strip-types', 'playground/build.ts'], { cwd: root, stdio: 'inherit' })
-  for (const path of ['index.html', 'examples/web/index.html', 'themes/yun/embed/index.html', 'themes/press/embed/index.html'])
+  for (const path of ['index.html', '404.html', '_headers', 'examples/web/index.html', 'themes/yun/embed/index.html', 'themes/press/embed/index.html'])
     assert(existsSync(join(root, 'playground/dist', path)), path)
   console.log('Packed preview entry points, site build and both theme adapters passed.')
 }

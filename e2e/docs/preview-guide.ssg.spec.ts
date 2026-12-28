@@ -16,6 +16,7 @@ for (const [path, title, badge] of [
     await waitForHydration(page)
     await expect(page.locator('main h1')).toHaveText([title])
     await expect(page.locator('main h1 + .VABadge')).toHaveText(badge)
+    await expect(page.getByRole('link', { name: 'Valaxy Playground', exact: true })).toHaveAttribute('href', 'https://play.valaxy.site/')
     await expect(page.locator('h2#enable-the-editor')).toBeVisible()
 
     const ending = page.locator('.is-continued')
