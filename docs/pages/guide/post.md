@@ -275,7 +275,7 @@ You will get excerpt:
 ::: code-group
 
 ```md [excerpt_type: text]
-HEADER yun-bg
+Header yun-bg
 ```
 
 ```md [excerpt_type: md]

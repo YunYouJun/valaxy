@@ -9,7 +9,6 @@ import type { MarkdownRenderer } from './markdown/renderer'
 import matter from '@11ty/gray-matter'
 
 import fs from 'fs-extra'
-import { convert } from 'html-to-text'
 import { resolve } from 'pathe'
 import VueRouter from 'vue-router/vite'
 import { isReadmePage, isUnpublishedPage, mergePageExcludes, relativePagePath } from '../../shared'
@@ -18,6 +17,7 @@ import { EXCERPT_SEPARATOR } from '../constants'
 import { vLogger } from '../logger'
 import { getCreatedTime, getUpdatedTime } from '../utils/date'
 import { clearGitTimestampCache, getGitTimestampCache } from '../utils/getGitTimestamp'
+import { htmlToPlainText } from '../utils/html'
 import { countPerformanceTime } from '../utils/performance'
 import { createMarkdownRenderer } from './markdown'
 
@@ -38,7 +38,7 @@ export async function getExcerptByType(excerpt = '', type: ExcerptType = 'html',
     case 'html':
       return mdIt.renderAsync(excerpt)
     case 'text':
-      return convert(await mdIt.renderAsync(excerpt))
+      return htmlToPlainText(await mdIt.renderAsync(excerpt))
     default:
       return excerpt
   }
