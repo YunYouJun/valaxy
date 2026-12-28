@@ -54,12 +54,19 @@ beforeEach(async () => {
   await write('pages/posts/hello.md')
 })
 afterEach(async () => {
-  await server?.close()
+  // Keep a slow server shutdown tied to its own fixture if the hook times out.
+  const fixtureRoot = root
+  const fixtureServer = server
   server = undefined
-  // Windows can still be flushing generated files into `.valaxy` after close (ENOTEMPTY)
-  if (root)
-    await rm(root, { force: true, recursive: true, maxRetries: 5, retryDelay: 100 })
-})
+  try {
+    await fixtureServer?.close()
+  }
+  finally {
+    // Windows can still be flushing generated files into `.valaxy` after close (ENOTEMPTY)
+    if (fixtureRoot)
+      await rm(fixtureRoot, { force: true, recursive: true, maxRetries: 5, retryDelay: 100 })
+  }
+}, 20_000)
 
 async function start(devtools?: 'native' | 'standalone', router = true) {
   app.options.config.devtools = Boolean(devtools)

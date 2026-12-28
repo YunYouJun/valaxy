@@ -80,6 +80,12 @@ async function writeComponent(dir: string, relPath: string, source = '<template>
   return file
 }
 
+async function readDeclarations(plugin: ReturnType<typeof Components>, path: string) {
+  // Transforms and watcher events schedule throttled writes. Drain them before reading.
+  await plugin.api!.flushDeclarations()
+  return readFile(path, 'utf-8')
+}
+
 describe('lazy-components', () => {
   it('scans multi-root component directories with override precedence and exclusions', async () => {
     const root = join(await fixture(), '(preview)[2026]{site}')
@@ -280,10 +286,8 @@ describe('lazy-components', () => {
     const initialPanelCode = (await server.transformRequest(`${LAZY_COMPONENT_VIRTUAL_PREFIX}Panel`))!.code
     expect(initialPanelCode).toContain('/theme/components/Panel.vue')
 
-    await vi.waitFor(async () => {
-      const dts = await readFile(dtsPath, 'utf-8')
-      expect(dts).toContain(`LazyPanel: typeof import('${LAZY_COMPONENT_VIRTUAL_PREFIX}Panel')`)
-    })
+    const panelDeclaration = `LazyPanel: typeof import('${LAZY_COMPONENT_VIRTUAL_PREFIX}Panel')`
+    expect(await readDeclarations(componentsPlugin, dtsPath)).toContain(panelDeclaration)
 
     const reloads: Array<{ type: string }> = []
     const origSend = server.ws.send.bind(server.ws)
@@ -320,11 +324,9 @@ describe('lazy-components', () => {
     expect(pageTransformExplicit).not.toContain(`${LAZY_COMPONENT_VIRTUAL_PREFIX}Panel`)
     expect(pageTransformExplicit).toContain('LazyPanel.vue')
 
-    await vi.waitFor(async () => {
-      const dts = await readFile(dtsPath, 'utf-8')
-      expect(dts).toContain('LazyPanel.vue')
-      expect(dts).not.toContain(`${LAZY_COMPONENT_VIRTUAL_PREFIX}Panel`)
-    }, { timeout: 2000 })
+    const explicitDts = await readDeclarations(componentsPlugin, dtsPath)
+    expect(explicitDts).toContain('LazyPanel.vue')
+    expect(explicitDts).not.toContain(`${LAZY_COMPONENT_VIRTUAL_PREFIX}Panel`)
 
     // Removing explicit LazyPanel.vue switches BOTH consumer transforms AND components.d.ts back to virtual wrapper.
     await rm(explicitLazyPanel)
@@ -334,10 +336,7 @@ describe('lazy-components', () => {
     const pageTransformRestored = (await server.transformRequest(toAtFS(consumerFile)))!.code
     expect(pageTransformRestored).toContain(`${LAZY_COMPONENT_VIRTUAL_PREFIX}Panel`)
 
-    await vi.waitFor(async () => {
-      const dts = await readFile(dtsPath, 'utf-8')
-      expect(dts).toContain(`LazyPanel: typeof import('${LAZY_COMPONENT_VIRTUAL_PREFIX}Panel')`)
-    }, { timeout: 2000 })
+    expect(await readDeclarations(componentsPlugin, dtsPath)).toContain(panelDeclaration)
 
     // Deleting the user Panel override restores the theme component after invalidation.
     await rm(userPanel)
@@ -385,18 +384,14 @@ describe('lazy-components', () => {
     expect((await server.transformRequest(toAtFS(futurePage)))!.code).toContain(`${LAZY_COMPONENT_VIRTUAL_PREFIX}Future`)
 
     // Deleting base Future.vue prunes LazyFuture from components.d.ts (_componentCustomMap).
-    await vi.waitFor(async () => {
-      const dtsWithFuture = await readFile(dtsPath, 'utf-8')
-      expect(dtsWithFuture).toContain(`LazyFuture: typeof import('${LAZY_COMPONENT_VIRTUAL_PREFIX}Future')`)
-    }, { timeout: 2000 })
+    const dtsWithFuture = await readDeclarations(componentsPlugin, dtsPath)
+    expect(dtsWithFuture).toContain(`LazyFuture: typeof import('${LAZY_COMPONENT_VIRTUAL_PREFIX}Future')`)
     await rm(futureComp)
     server.watcher.emit('unlink', futureComp)
     expect(reloads).toHaveLength(10)
-    await vi.waitFor(async () => {
-      const dtsWithoutFuture = await readFile(dtsPath, 'utf-8')
-      expect(dtsWithoutFuture).not.toContain(`${LAZY_COMPONENT_VIRTUAL_PREFIX}Future`)
-      expect(dtsWithoutFuture).not.toContain('LazyFuture:')
-    }, { timeout: 2000 })
+    const dtsWithoutFuture = await readDeclarations(componentsPlugin, dtsPath)
+    expect(dtsWithoutFuture).not.toContain(`${LAZY_COMPONENT_VIRTUAL_PREFIX}Future`)
+    expect(dtsWithoutFuture).not.toContain('LazyFuture:')
   }, 30_000)
 
   it('honors globsExclude in watchers and handles directoryAsNamespace, file symlinks, and preset resolver order', async () => {
@@ -631,11 +626,9 @@ describe('lazy-components', () => {
     expect(initialCode).toContain('user-lazy-widget')
     expect(initialCode).toContain('LazyOrphan.vue')
 
-    await vi.waitFor(async () => {
-      const dts = await readFile(dtsPath, 'utf-8')
-      expect(dts).toContain('/virtual/user-resolver/LazyWidget')
-      expect(dts).toContain('LazyOrphan.vue')
-    }, { timeout: 2000 })
+    const initialDts = await readDeclarations(componentsPlugin, dtsPath)
+    expect(initialDts).toContain('/virtual/user-resolver/LazyWidget')
+    expect(initialDts).toContain('LazyOrphan.vue')
 
     // Removing Widget.vue must NOT prune LazyWidget when user resolver owns it.
     await rm(widgetFile)
@@ -643,8 +636,7 @@ describe('lazy-components', () => {
 
     expect((componentsPlugin.api as { getComponentCustomMap?: () => Record<string, { from: string }> }).getComponentCustomMap!().LazyWidget?.from).toBe('/virtual/user-resolver/LazyWidget')
     await componentsPlugin.api!.findComponent('LazyWidget')
-    await new Promise(resolve => setTimeout(resolve, 600))
-    const dtsAfterWidgetDelete = await readFile(dtsPath, 'utf-8')
+    const dtsAfterWidgetDelete = await readDeclarations(componentsPlugin, dtsPath)
     expect(dtsAfterWidgetDelete).toContain('LazyWidget')
     expect(dtsAfterWidgetDelete).toContain('/virtual/user-resolver/LazyWidget')
 
@@ -652,11 +644,9 @@ describe('lazy-components', () => {
     await rm(orphanLazyFile)
     server.watcher.emit('unlink', orphanLazyFile)
 
-    await vi.waitFor(async () => {
-      const dtsAfterOrphanDelete = await readFile(dtsPath, 'utf-8')
-      expect(dtsAfterOrphanDelete).not.toContain('LazyOrphan')
-      expect(dtsAfterOrphanDelete).not.toContain('LazyOrphan.vue')
-    }, { timeout: 2000 })
+    const dtsAfterOrphanDelete = await readDeclarations(componentsPlugin, dtsPath)
+    expect(dtsAfterOrphanDelete).not.toContain('LazyOrphan')
+    expect(dtsAfterOrphanDelete).not.toContain('LazyOrphan.vue')
   }, 30_000)
 
   it('prunes stale virtual lazy declarations on cold startup when targets were deleted offline while keeping user declarations', async () => {
@@ -720,14 +710,12 @@ describe('lazy-components', () => {
     servers.push(server1)
 
     await server1.transformRequest(toAtFS(consumerFile))
-    await vi.waitFor(async () => {
-      const dts = await readFile(dtsPath, 'utf-8')
-      expect(dts).toContain('virtual:valaxy-lazy-component/Widget')
-      expect(dts).toContain('LazyOrphan')
-      expect(dts).toContain('virtual:valaxy-lazy-component/Keep')
-      expect(dts).toContain('/virtual/user-resolver/LazyUserOwned')
-      expect(dts).toContain('typeof import(\'https://cdn.example.com/remote-widget.js\')[\'default\']')
-    }, { timeout: 2000 })
+    const initialDts = await readDeclarations(componentsPlugin1, dtsPath)
+    expect(initialDts).toContain('virtual:valaxy-lazy-component/Widget')
+    expect(initialDts).toContain('LazyOrphan')
+    expect(initialDts).toContain('virtual:valaxy-lazy-component/Keep')
+    expect(initialDts).toContain('/virtual/user-resolver/LazyUserOwned')
+    expect(initialDts).toContain('typeof import(\'https://cdn.example.com/remote-widget.js\')[\'default\']')
 
     await server1.close()
 
@@ -841,9 +829,7 @@ describe('lazy-components', () => {
     })
     servers.push(serverEmpty1)
     await serverEmpty1.transformRequest('/EmptyConsumer.vue')
-    await vi.waitFor(async () => {
-      expect(await readFile(emptyDtsPath, 'utf-8')).toContain('LazyGone')
-    }, { timeout: 2000 })
+    expect(await readDeclarations(compEmpty1, emptyDtsPath)).toContain('LazyGone')
     await serverEmpty1.close()
 
     await rm(goneWidget)
@@ -906,12 +892,10 @@ describe('lazy-components', () => {
     servers.push(serverAlias1)
 
     await serverAlias1.transformRequest(toAtFS(aliasConsumer))
-    await vi.waitFor(async () => {
-      const aliasDts = await readFile(aliasDtsPath, 'utf-8')
-      expect(aliasDts).toContain('@/components/LazyAliasOrphan.vue')
-      expect(aliasDts).toContain('virtual:valaxy-lazy-component/AliasKeep')
-      expect(aliasDts).toContain('/virtual/user-resolver/LazyUserOwned')
-    }, { timeout: 2000 })
+    const aliasDts = await readDeclarations(componentsAlias1, aliasDtsPath)
+    expect(aliasDts).toContain('@/components/LazyAliasOrphan.vue')
+    expect(aliasDts).toContain('virtual:valaxy-lazy-component/AliasKeep')
+    expect(aliasDts).toContain('/virtual/user-resolver/LazyUserOwned')
     await serverAlias1.close()
 
     await rm(aliasOrphanFile)
@@ -1026,12 +1010,10 @@ describe('lazy-components', () => {
     servers.push(serverGlob1)
 
     await serverGlob1.transformRequest(toAtFS(globConsumer)).catch(() => {})
-    await vi.waitFor(async () => {
-      const globDts = await readFile(globDtsPath, 'utf-8')
-      expect(globDts).toContain('@custom-glob/LazyCustomGlobOrphan.vue')
-      expect(globDts).toContain('virtual:valaxy-lazy-component/CustomGlobKeep')
-      expect(globDts).toContain('/virtual/user-resolver/LazyUserOwned')
-    }, { timeout: 2000 })
+    const globDts = await readDeclarations(componentsGlob1, globDtsPath)
+    expect(globDts).toContain('@custom-glob/LazyCustomGlobOrphan.vue')
+    expect(globDts).toContain('virtual:valaxy-lazy-component/CustomGlobKeep')
+    expect(globDts).toContain('/virtual/user-resolver/LazyUserOwned')
     await serverGlob1.close()
 
     await rm(globOrphanFile)
@@ -2173,22 +2155,20 @@ describe('lazy-components', () => {
     })
     servers.push(serverTsx)
     await serverTsx.transformRequest('/TsxConsumer.vue')
-    await vi.waitFor(async () => {
-      const dtsText = await readFile(tsxDtsPath, 'utf-8')
-      expect(dtsText).toContain('readonly Manual:')
-      expect(dtsText).toContain('"My Chart":')
-      expect(dtsText).toContain('"Other\\x20Chart":')
-      expect(dtsText).toContain('"My\\u0020Tab":')
-      expect(dtsText).toContain('const Manual:')
-      expect(dtsText).not.toContain('const readonly Manual:')
-      expect(dtsText).not.toContain('const \'My Chart\':')
-      expect(dtsText).not.toContain('const "My Chart":')
-      expect(dtsText).not.toContain('const Otherx20Chart:')
-      expect(dtsText).not.toContain('const Myu0020Tab:')
-      const tsSource = ts.createSourceFile('components.d.ts', dtsText, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
-      const parseDiagnostics = (tsSource as unknown as { parseDiagnostics?: unknown[] }).parseDiagnostics ?? []
-      expect(parseDiagnostics).toHaveLength(0)
-    }, { timeout: 2000 })
+    const dtsText = await readDeclarations(compTsx, tsxDtsPath)
+    expect(dtsText).toContain('readonly Manual:')
+    expect(dtsText).toContain('"My Chart":')
+    expect(dtsText).toContain('"Other\\x20Chart":')
+    expect(dtsText).toContain('"My\\u0020Tab":')
+    expect(dtsText).toContain('const Manual:')
+    expect(dtsText).not.toContain('const readonly Manual:')
+    expect(dtsText).not.toContain('const \'My Chart\':')
+    expect(dtsText).not.toContain('const "My Chart":')
+    expect(dtsText).not.toContain('const Otherx20Chart:')
+    expect(dtsText).not.toContain('const Myu0020Tab:')
+    const tsSource = ts.createSourceFile('components.d.ts', dtsText, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
+    const parseDiagnostics = (tsSource as unknown as { parseDiagnostics?: unknown[] }).parseDiagnostics ?? []
+    expect(parseDiagnostics).toHaveLength(0)
 
     // SHOULD_FIX 5 (Round 16 & Round 17): Watchers subscribe to static roots of external component globs
     // (including parenthesized alternations) so adding the first external component triggers HMR without restarting.
