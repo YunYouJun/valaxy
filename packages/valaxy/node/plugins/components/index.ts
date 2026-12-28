@@ -147,7 +147,7 @@ export function createComponentsPlugin(options: ComponentsOptions = {}): Plugin<
     },
 
     async transform(code, id) {
-      if (!filter(id) || !shouldTransform(code))
+      if (!filter(id) || !await shouldTransform(code))
         return null
 
       const result = await ctx.transform(code, id)

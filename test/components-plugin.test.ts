@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createValaxyNode, resolveOptions, ViteValaxyPlugins } from '../packages/valaxy/node'
 import { createComponentsPlugin } from '../packages/valaxy/node/plugins/components'
 import { parseDeclaration } from '../packages/valaxy/node/plugins/components/declaration'
-import { createSerializedWriter, groupComponentGlobs } from '../packages/valaxy/node/plugins/components/utils'
+import { createSerializedWriter, DISABLE_COMMENTS, groupComponentGlobs, shouldTransform } from '../packages/valaxy/node/plugins/components/utils'
 import { toAtFS } from '../packages/valaxy/node/utils/resolve'
 import { fixtureFolder } from './shared'
 
@@ -38,6 +38,26 @@ async function write(root: string, rel: string, content: string): Promise<string
 }
 
 describe('valaxy:components plugin', () => {
+  it.each(DISABLE_COMMENTS)('matches %s only as a real block comment', async (marker) => {
+    for (const code of [
+      'const ordinary = 1',
+      `const text = ${JSON.stringify(marker)}`,
+      `const text = \`example ${marker}\``,
+      `const text = \`example \${1} ${marker}\``,
+      `// Example: ${marker}\nconst value = 1`,
+      `/* Example: ${marker}\nconst value = 1`,
+    ])
+      expect(await shouldTransform(code)).toBe(true)
+
+    for (const code of [
+      `${marker}\nconst value = 1`,
+      `const value = ${marker} 1`,
+      `const value = 1;\n${marker}`,
+      `const text = \`example \${${marker} 1}\``,
+    ])
+      expect(await shouldTransform(code)).toBe(false)
+  })
+
   it('scans site and framework components on separate Windows drives', () => {
     const core = 'D:/repo/client/components/**/*.vue'
     const site = 'C:/site/components/**/*.vue'
@@ -276,6 +296,15 @@ describe('valaxy:components plugin', () => {
     expect(res!.code).toContain('const userCall = resolveComponent("RealCard")')
     expect(res!.code).toContain(`const tpl = \`text \${__valaxy_components_0} tail _resolveComponent("RealCard")\``)
     expect(res!.code).toContain('const compiled = __valaxy_components_1')
+
+    // Disable-marker documentation is rendered as a string by the Markdown/Vue compiler.
+    for (const marker of DISABLE_COMMENTS) {
+      const example = `import { resolveComponent as _resolveComponent } from 'vue'\nconst example = ${JSON.stringify(marker)}\nconst compiled = _resolveComponent("RealCard")`
+      const transformed = await transformHook.call({}, example, join(root, 'Documented.vue'))
+      expect(transformed?.code).toContain('const compiled = __valaxy_components_0')
+      expect(transformed?.code).toContain(JSON.stringify(marker))
+      expect(await transformHook.call({}, transformed!.code, join(root, 'Documented.vue'))).toBeNull()
+    }
 
     // 2. Unimported bare helpers (no Vue runtime import) & disable comments are never rewritten
     expect(await transformHook.call({}, 'const bare = _resolveComponent("RealCard")', join(root, 'Bare.vue'))).toBeNull()
