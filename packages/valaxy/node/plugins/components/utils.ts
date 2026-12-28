@@ -2,6 +2,7 @@
  * Utilities for Valaxy's built-in Vue 3 components auto-import plugin.
  * Derived in part from `unplugin-vue-components` (MIT, Copyright (c) 2020-PRESENT Anthony Fu).
  */
+import type { Node } from 'typescript'
 import type {
   ComponentInfo,
   FilterPattern,
@@ -27,13 +28,39 @@ export function groupComponentGlobs(root: string, globs: string[], exclude: stri
 }
 
 export const DISABLE_COMMENT = '/* valaxy-components disabled */'
-export const DISABLE_COMMENTS = [
+export const DISABLE_COMMENTS: readonly string[] = [
   DISABLE_COMMENT,
   '/* unplugin-vue-components disabled */',
-] as const
+]
 
-export function shouldTransform(code: string): boolean {
-  return !DISABLE_COMMENTS.some(marker => code.includes(marker))
+export async function shouldTransform(code: string): Promise<boolean> {
+  // Most modules do not mention the opt-out markers. The generated marker is
+  // prepended by our own transform, so it also needs no parser.
+  if (!DISABLE_COMMENTS.some(marker => code.includes(marker)))
+    return true
+  if (DISABLE_COMMENTS.some(marker => code.startsWith(marker)))
+    return false
+
+  // A Markdown code example is compiled into a JavaScript string. Only a
+  // standalone block comment in the parsed module may opt out of auto-imports.
+  const ts = await import('typescript')
+  const source = ts.createSourceFile('component.ts', code, ts.ScriptTarget.Latest)
+
+  function hasDisableComment(node: Node): boolean {
+    const pos = node.getFullStart()
+    const start = node.getStart(source)
+    const comments = [
+      ...(ts.getLeadingCommentRanges(code, pos) ?? []),
+      ...(ts.getTrailingCommentRanges(code, pos) ?? []),
+    ]
+    return comments.some(comment =>
+      comment.kind === ts.SyntaxKind.MultiLineCommentTrivia
+      && comment.end <= start
+      && DISABLE_COMMENTS.includes(code.slice(comment.pos, comment.end)),
+    ) || node.getChildren(source).some(hasDisableComment)
+  }
+
+  return !hasDisableComment(source)
 }
 
 export function capitalize(str: string): string {
