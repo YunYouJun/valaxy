@@ -73,7 +73,7 @@ For an example, you can see [demo/yun](./demo/yun/) folder.
 
 Want to get involved in the development? Look [here](https://valaxy.site/dev).
 
-The experimental [Yun static draft preview](./test/fixtures/yun-preview/README.md) is off by default. Run `pnpm test:yun-preview` to compare browser rendering with SSG on the test site.
+[Static draft preview](./docs/pages/guide/preview.md) is off by default. Set `preview: { enabled: true }` and build once to edit Markdown in a browser with Yun or Press. See the [Playground and host examples](./playground/README.md) and [Yun fixture and size comparison](./test/fixtures/yun-preview/README.md).
 
 Want to create your theme? Check [valaxy-theme-starter](https://github.com/YunYouJun/valaxy-theme-starter).
 

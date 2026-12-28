@@ -76,4 +76,4 @@ If you only want to develop client.
 
 When changing Markdown rules or the Yun article layout, compare the same article rendered by SSG and in the browser. You can also send a new draft to the preview and edit its body or frontmatter without rebuilding.
 
-**Preview is off by default.** Ordinary site builds omit the preview page. After building the packages and installing Playwright Chromium, run `pnpm test:yun-preview` from the repository root to build the test site's separate preview and run the comparison. See the [Yun preview README](https://github.com/YunYouJun/valaxy/blob/main/test/fixtures/yun-preview/README.md) for a hands-on example.
+**Preview is off by default.** See [static draft preview](/guide/preview) for site configuration. After building the packages and installing Playwright Chromium, run `pnpm test:yun-preview` for the [Yun fixture](https://github.com/YunYouJun/valaxy/blob/main/test/fixtures/yun-preview/README.md), `pnpm test:playground` for cross-origin switching between Yun and Press, and `pnpm test:preview-package` for an independent tarball installation.

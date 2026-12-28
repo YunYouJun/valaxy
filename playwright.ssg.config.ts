@@ -33,6 +33,7 @@ export default defineConfig({
         'release-styles.ssg.spec.ts',
         'api-reference.spec.ts',
         'api-hydration.ssg.spec.ts',
+        'preview-guide.ssg.spec.ts',
         'sidebar.spec.ts',
         'footnote-preview.ssg.spec.ts',
       ],

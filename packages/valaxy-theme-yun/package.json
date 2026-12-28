@@ -23,7 +23,7 @@
   ],
   "exports": {
     "./client": "./client/index.ts",
-    "./preview": "./preview/YunPreview.vue",
+    "./preview": "./preview/index.ts",
     "./theme": "./types/index.d.ts",
     "./*": "./*",
     ".": "./index.ts"

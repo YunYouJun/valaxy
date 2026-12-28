@@ -25,6 +25,7 @@
   ],
   "exports": {
     ".": "./index.ts",
+    "./preview": "./preview/index.ts",
     "./*": "./*"
   },
   "main": "node/index.ts",

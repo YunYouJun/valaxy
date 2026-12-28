@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import { normalizeRepositoryUrl } from '@valaxyjs/utils'
 import { useSiteConfig, useValaxyConfig, useValaxyI18n } from 'valaxy'
-import pkg from 'valaxy/package.json' with { type: 'json' }
+import { name as packageName, repository, version } from 'valaxy/package.json'
 import { capitalize, computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useThemeConfig } from '../composables'
@@ -29,11 +29,12 @@ const isThisYear = computed(() => {
   return !since.value || year.value === since.value
 })
 
-const poweredHtml = computed(() => t('footer.powered', [`<a href="${normalizeRepositoryUrl(pkg.repository.url)}" target="_blank" rel="noopener">Valaxy</a> <span class="op-60">v${pkg.version}</span>`]))
+const repositoryUrl = normalizeRepositoryUrl(repository.url)
+const poweredHtml = computed(() => t('footer.powered', [`<a href="${repositoryUrl}" target="_blank" rel="noopener">Valaxy</a> <span class="op-60">v${version}</span>`]))
 const footerIcon = computed(() => themeConfig.value.footer?.icon || {
-  url: normalizeRepositoryUrl(pkg.repository.url),
+  url: repositoryUrl,
   name: 'i-ri-cloud-line',
-  title: pkg.name,
+  title: packageName,
 })
 
 const policeCode = computed(() => {

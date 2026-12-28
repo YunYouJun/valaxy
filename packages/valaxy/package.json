@@ -28,10 +28,19 @@
       "types": "./dist/preview/render.d.mts",
       "default": "./dist/preview/render.mjs"
     },
+    "./preview/protocol": {
+      "types": "./dist/preview/protocol.d.mts",
+      "default": "./dist/preview/protocol.mjs"
+    },
+    "./preview/host": {
+      "types": "./dist/preview/host.d.mts",
+      "default": "./dist/preview/host.mjs"
+    },
     "./preview/node": {
       "types": "./dist/preview/node.d.mts",
       "default": "./dist/preview/node.mjs"
     },
+    "./preview/theme": "./preview/client/definePreview.ts",
     "./client/*": "./client/*",
     "./client": {
       "types": "./client/index.d.ts",
@@ -67,6 +76,7 @@
     "client",
     "dist",
     "index.d.ts",
+    "preview/client",
     "shared",
     "shims.d.ts",
     "types"

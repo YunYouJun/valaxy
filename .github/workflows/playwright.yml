@@ -35,6 +35,9 @@ jobs:
       - name: Test Fuse search from packed release artifacts
         run: node scripts/check-fuse-package.mjs
 
+      - name: Test preview exports from packed release artifacts
+        run: pnpm test:preview-package
+
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -64,6 +67,11 @@ jobs:
 
       - name: Verify Yun static draft preview
         run: pnpm test:yun-preview
+
+      - name: Verify the multi-site preview host in Chromium and WebKit
+        run: |
+          pnpm exec playwright install --with-deps webkit
+          pnpm test:playground --with-webkit
 
       - name: Build Demo Dist
         run: pnpm run build:demo

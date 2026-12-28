@@ -47,6 +47,8 @@ hide: true
 
 ## 草稿 {#drafts}
 
+还没创建文章文件时，可以用[静态草稿预览](/zh/guide/preview)试写。此功能默认关闭。
+
 `draft: true` 的页面可以在开发服务器里预览。生产构建的 HTML、JavaScript、sitemap、RSS、搜索索引和 `llms.txt` 不包含它。
 
 ```md

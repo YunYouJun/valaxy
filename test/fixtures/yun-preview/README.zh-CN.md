@@ -1,35 +1,29 @@
-# Yun 静态草稿预览（实验）
+# Yun 静态草稿预览
 
-[English](./README.md) | **简体中文**
+[English](./README.md) · **简体中文** · [站点配置](../../../docs/pages/zh/guide/preview.md) · [Web 和 iOS 示例](../../../playground/README.md)
 
-这个测试站点可以在浏览器里预览一篇还没写入仓库的文章。页面复用 Yun 的文章卡片、主题主色和排版，跟随系统切换浅色和深色模式。构建一次后，修改正文和 Frontmatter 都能即时看到结果。
+**默认关闭。** 普通 SPA 和 SSG 构建不生成预览入口，普通文章不加载编辑器和 Markdown 解析器。要在自己的 Yun 或 Press 站点试用，请在 `valaxy.config.ts` 中配置 `preview: { enabled: true }` 并构建一次。下文使用仓库里的测试站点，方便对照 [#789](https://github.com/YunYouJun/valaxy/issues/789) 的验收项。
 
-**默认关闭。** 普通 `valaxy build --ssg` 不生成预览页，文章页也不加载预览解析器或编辑器。目前只有仓库里的测试命令会为这个示例额外构建 `dist/preview/`，还没有面向博客站点的配置开关。设计背景见 [#789 第一步](https://github.com/YunYouJun/valaxy/issues/789)。
+## 本地试写
 
-## 在本地试用
-
-准备好 Node.js 22.12.0 或更高版本和 pnpm，在 **Valaxy 仓库根目录** 运行以下命令。已有依赖和 Playwright Chromium 时可以跳过对应的安装命令。
+在仓库根目录使用 Node.js 22.12+ 和 pnpm。
 
 ```bash
 pnpm install
 pnpm run build
 pnpm exec playwright install chromium
 pnpm test:yun-preview
-```
-
-测试先构建普通站点，检查输出目录和浏览器依赖，再单独构建预览页。Chromium 会用[同一份样稿](./pages/posts/sample.md)对比 SSG 和预览结果，并检查连续编辑、中文锚点、图片和浏览器存储。普通测试页用本地图片请求模拟评论、广告和统计，测试会确认这三类请求在预览页均未发生。测试结束后，从仓库根目录启动本地静态文件服务。
-
-```bash
 pnpm exec vite preview test/fixtures/yun-preview --base /blog/ --host 127.0.0.1 --port 4173 --strictPort
 ```
 
-打开 [预览页](http://127.0.0.1:4173/blog/preview/)。页面起初为空，等待宿主传入草稿。在该页的浏览器控制台运行下面的示例。也可以打开 [SSG 样稿](http://127.0.0.1:4173/blog/posts/sample.html) 对照排版。
+打开[站内编辑器](http://127.0.0.1:4173/blog/__valaxy/preview/)。可以把[同一份样稿](./pages/posts/sample.md)粘贴进去，对照 [SSG 文章](http://127.0.0.1:4173/blog/posts/sample.html)。也可以直接试写下面这篇未参与构建的文章。
 
-```js
-window.yunPreview.render(`---
+```md
+---
 title: 雨后的山路
 type: bilibili
 prose: editorial
+color: "#9a3472"
 tags: [散步, 山野]
 ---
 
@@ -41,58 +35,62 @@ tags: [散步, 山野]
 从溪边的小径上山。[^1]
 :::
 
+<TrailMarker tone="sky">沿蓝色路标前进</TrailMarker>
+
 ![路标](./picture.svg)
 
-[^1]: 沿途有两座木桥。`, '/blog/posts/unpublished')
+[^1]: 沿途有两座木桥。
 ```
 
-再运行一次，观察标题、排版和目录的变化。
+把全文替换为下面三行，检查标题是否回退到「山顶」，目录是否只剩「返程」，以及旧标签、颜色、图片和脚注是否移除。
 
-```js
-window.yunPreview.render(`# 山顶
+```md
+# 山顶
 
 ## 返程
-
-沿原路下山。`, '/blog/posts/unpublished')
 ```
 
-每次调用都传入**完整文稿**。第二次没有 Frontmatter，文章标题会取第一个一级标题「山顶」，排版恢复主题默认值，目录更新为「返程」，原来的标签、图片和脚注随之移除。
-
-## 传入路径与排查问题
-
-- `render(source, path)` 的第二个参数是包含部署前缀的同源文章发布路径。例子里的 `./picture.svg` 会解析到 `/blog/posts/picture.svg`。目录、锚点和脚注在页内滚动，点击其他链接不会离开预览页。
-- 图片须在构建时位于测试站点的 [public/](./public/) 中。新增图片或修改主题配置后需要重新构建。未登记的图片和远程图片不会发起请求。可在文章下方或通过 `window.yunPreview.diagnostics` 查看诊断。
-- 静态托管时，把 `test/fixtures/yun-preview/dist/` 整个目录挂到 `/blog/`。预览自身的 JS 和 CSS 使用相对路径，文章图片则按发布路径加载。同源 iframe 加载完成后，宿主可调用 `iframe.contentWindow.yunPreview.render(source, path)`。当前没有跨源消息协议。
-
-## 支持范围与隐私
-
-- Frontmatter 支持 `title`、`date`（文本）、`categories`、`tags`（字符串或字符串列表）、`type`、`prose`、`color`（十六进制或颜色名）和 `aside`。例如，设置 `aside: false` 可隐藏侧边目录。字段格式无效时，预览会忽略该字段并提示字段名。
-- 正文支持基础 Markdown、提示容器、目录、锚点和脚注。原始 HTML、Vue 组件和表达式按文本显示。当前示例未接入代码高亮、公式、脚注浮层或自定义构建插件。
-
-预览只在当前页面内存中保留草稿，刷新后清空。它不会把草稿写入地址栏或持久存储，也不加载评论、统计或广告。浏览器开发者工具可能保留命令历史，控制台试用请使用示例文本。
+- 文章发布路径默认是 `/blog/posts/draft`。`./picture.svg` 对应 `/blog/posts/picture.svg`。未登记的图片、远程图片、未支持的组件和表达式会触发诊断。原始 HTML 和 Vue 表达式按文字处理。
+- 编辑器在内存中保留当前草稿，刷新后丢弃。请在离开前自行保存。点击锚点和脚注只在文内滚动，草稿不会写入网址、存储或索引。普通测试页有评论、广告和统计请求探针，预览页不请求这些资源。
+- 直接打开 [embed](http://127.0.0.1:4173/blog/__valaxy/preview/embed/) 时会看到空白页，它在等宿主握手。要体验跨站切换，在仓库根目录运行 `pnpm build:playground` 和 `pnpm playground`。本测试站点只额外放行测试用来源，若要手动跨源接入，请先按[配置说明](../../../docs/pages/zh/guide/preview.md)的「允许外部编辑器」一节允许对应的本机来源并添加 HTTP 头。
 
 ## 体积对比
 
-用同一份 Yun 测试站点和依赖，分别在改动前（`d3265c8c`）和改动后（`4d572c06`）构建普通站点。Chromium 打开 `/blog/posts/sample` 时，两次都请求了 41 个 JS 和 1 个 CSS 文件，预览资源请求均为 0。
+以下是本轮使用相同文章、站点配置和依赖版本、在仓库外分别安装打包产物后，Chromium 访问 `/blog/posts/sample` 的结果。每次都请求了 41 个 JS 文件、1 个 CSS 文件和 **0 个预览资源**。
 
-| 普通文章页加载的资源 | 改动前 | 改动后 | 增量 |
+| 普通文章 | JS（gzip） | CSS（gzip） | 合计（gzip） |
 | --- | ---: | ---: | ---: |
-| JS（gzip） | 261,650 B | 261,844 B | +194 B |
-| CSS（gzip） | 60,397 B | 60,408 B | +11 B |
-| 合计（gzip） | 322,047 B | 322,252 B | **+205 B（约 0.064%）** |
+| 第一步合并后的基线 `5d0a84fe` | 267,988 B | 60,158 B | 328,146 B |
+| 当前版本，预览关闭 | 266,348 B | 60,149 B | 326,497 B |
+| 当前版本，预览开启 | 266,383 B | 60,149 B | 326,532 B |
 
-上表对浏览器实际请求的 JS 和 CSS 文件分别用 Node.js 26.15.0 的 `gzipSync` 默认参数压缩后求和，不含 HTML、图片和 HTTP 头。共享文章布局带来了少量变化。数值仅代表这份样稿和当次依赖版本。
+页头和页脚只导入实际使用的包信息。关闭预览时，普通文章比基线少 1,649 B。开启和关闭之间的 35 B 差距会随构建变化。测试另查普通客户端的全部模块，避免解析器被打入共享块而漏检。
 
-**单独构建预览后**，`dist/preview/` 多出 5 个文件。补充诊断和中文锚点处理后，实测未压缩共 427,173 B（约 427 kB），包括入口 HTML、JS、CSS 和两张主题背景图。按上表相同的方法压缩，预览页的 JS 为 113,392 B，CSS 为 19,231 B，合计 132,623 B。这些文件会占用静态托管空间，普通文章页不会下载它们。
+| 独立预览，首次打开 | JS（gzip） | CSS（gzip） | 合计（gzip） |
+| --- | ---: | ---: | ---: |
+| 站内编辑页，含初始预览 | 129,939 B | 21,533 B | 151,472 B |
+| 仅 embed，等待草稿 | 121,951 B | 19,546 B | 141,497 B |
 
-## 实现位置
+两行是独立访问，不能相加。包含按需加载的高亮、公式、字体等资源后，启用预览额外生成 **83 个文件，未压缩共 2,618,659 B**。普通文章不会下载这份目录。安装包本身有变化，`valaxy` 的 tarball 从 381,496 B 增至 404,941 B，`valaxy-theme-yun` 从 160,951 B 降至 159,598 B。
 
-示例使用 `valaxy` 和 `valaxy-theme-yun` 的独立包入口。若在仓库外接入，请确认安装的两个包都包含下表中的预览入口。只有构建脚本需要 `valaxy/preview/node`。浏览器入口加载 Yun 预览组件和样式，并传入构建时生成的主题配置和图片清单。
+单独构建的多站点 Playground 包含两个主题和 Web 示例，共 170 个文件、5,252,814 B（未压缩）。首次打开默认 Yun 时，宿主和预览合计加载 177,969 B gzip，没有请求 Press 的脚本或样式。首次切换到 Press 新增 131,881 B gzip。普通站点构建不生成此宿主。
 
-| 职责 | 代码 |
+用 Node.js 26.15.0 的 `gzipSync` 默认参数对浏览器请求的 JS、CSS 按 URL 去重、逐文件压缩并求和。未计 HTML、图片、HTTP 头及后续按需请求。工作区依赖解析、主题配置、路径、构建标识和压缩算法都可能影响结果。完成 `pnpm test:yun-preview` 后可运行以下命令，也可在命令末尾依次传入多份 `dist` 目录进行对照。
+
+```bash
+node --experimental-strip-types test/fixtures/yun-preview/size.ts
+pnpm build:playground
+node --experimental-strip-types test/fixtures/yun-preview/size.ts playground/dist
+```
+
+## 实现与验证
+
+| 位置 | 作用 |
 | --- | --- |
-| SSG 和预览共用的标题、目录、锚点与脚注规则 | [portable.ts](../../../packages/valaxy/node/plugins/markdown/portable.ts) |
-| 浏览器解析、内容过滤和资源诊断 | [`valaxy/preview`](../../../packages/valaxy/preview/render.ts) |
-| 构建时解析组件和生成 UnoCSS | [`valaxy/preview/node`](../../../packages/valaxy/preview/node.ts) |
-| Yun 共用文章布局与草稿展示 | [YunArticleShell.vue](../../../packages/valaxy-theme-yun/client/YunArticleShell.vue)、[`valaxy-theme-yun/preview`](../../../packages/valaxy-theme-yun/preview/YunPreview.vue)、[draft.ts](../../../packages/valaxy-theme-yun/preview/draft.ts) |
-| 测试站点的构建、浏览器入口与验证 | [build.ts](./build.ts)、[embed/main.ts](./embed/main.ts)、[check.ts](./check.ts) |
+| [portable.ts](../../../packages/valaxy/node/plugins/markdown/portable.ts) 和 [math.ts](../../../packages/valaxy/node/plugins/markdown/plugins/markdown-it/math.ts) | SSG 和浏览器共用的 Markdown 规则 |
+| [valaxy/preview](../../../packages/valaxy/preview/render.ts) | 解析草稿、过滤标记和资源、生成诊断 |
+| [valaxy/preview/node](../../../packages/valaxy/preview/node.ts) | 成功构建后生成独立静态目录和能力清单 |
+| [Yun 文章布局](../../../packages/valaxy-theme-yun/client/YunArticleShell.vue) 和 [预览适配器](../../../packages/valaxy-theme-yun/preview/index.ts) | 共享主题展示层 |
+| [构建验证](./build.ts) 和 [浏览器验证](./check.ts) | `pnpm test:yun-preview` 检查默认关闭、子目录、重建、结构和样式对照、会话与网络隔离 |
+| [多站点测试](../../../scripts/check-preview-host.ts) | `pnpm test:playground` 检查授权、切站、嵌套和错误处理 |
+| [独立安装测试](../../../scripts/check-preview-package.mjs) | `pnpm test:preview-package` 检查 tarball、包导出、类型声明和两款主题构建 |

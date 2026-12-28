@@ -26,21 +26,8 @@ const updatedDate = computed(() => frontmatter.value.updated ? formatDate(frontm
 </script>
 
 <template>
-  <article class="press-article max-w-7xl m-auto" p="x-6" w="full">
-    <header class="press-article-header pt-20 xl:pb-10 text-center">
-      <h1
-        class="
-          text-3xl
-          leading-9
-          font-extrabold
-          tracking-tight
-          sm:text-4xl sm:leading-10
-          md:text-5xl md:leading-14
-          mb-4
-        "
-      >
-        {{ $title }}
-      </h1>
+  <PressArticleShell :title="$title">
+    <template #meta>
       <div class="press-article-meta flex items-center justify-center gap-4 text-sm">
         <span v-if="createdDate" class="inline-flex items-center gap-1">
           <span class="i-ri-calendar-line" />
@@ -60,22 +47,12 @@ const updatedDate = computed(() => frontmatter.value.updated ? formatDate(frontm
           #{{ tag }}
         </RouterLink>
       </div>
-    </header>
-
-    <div
-      class="
-        press-article-body
-        xl:grid xl:grid-cols-12 xl:gap-x-6
-        pb-16
-        xl:pb-20
-      "
-      style="grid-template-rows: auto 1fr"
-    >
+    </template>
+    <template #author>
       <PressAuthor v-if="frontmatter.author" :frontmatter="frontmatter" />
-      <div class="press-article-content xl:pb-0 xl:col-span-8 xl:row-span-2">
-        <RouterView />
-      </div>
-
+    </template>
+    <RouterView />
+    <template #footer>
       <footer
         class="
           press-article-footer
@@ -130,8 +107,8 @@ const updatedDate = computed(() => frontmatter.value.updated ? formatDate(frontm
           </RouterLink>
         </div>
       </footer>
-    </div>
-  </article>
+    </template>
+  </PressArticleShell>
 </template>
 
 <style scoped>
@@ -159,10 +136,6 @@ const updatedDate = computed(() => frontmatter.value.updated ? formatDate(frontm
   background-color: var(--pr-c-brand-soft);
 }
 
-.press-article-body {
-  border-top: 1px solid var(--pr-c-divider-light);
-}
-
 .press-article-section + .press-article-section {
   border-top: 1px solid var(--pr-c-divider-light);
 }
@@ -182,11 +155,6 @@ const updatedDate = computed(() => frontmatter.value.updated ? formatDate(frontm
 }
 
 @media (width < 1280px) {
-  .press-article-body {
-    border-top: 0;
-  }
-
-  .press-article-content,
   .press-article-footer {
     border-top: 1px solid var(--pr-c-divider-light);
   }

@@ -109,6 +109,12 @@ export async function execBuild({ ssg, root, output, log, siteUrl }: { ssg: bool
     // after build
     await profileBuildPhase('build-after', () => callHookWithLog('build:after', valaxyApp))
   }
+
+  // build:after is also called on errors. Only package a successful site.
+  if (options.config.preview?.enabled === true) {
+    const { buildPreview } = await import('../../preview/node')
+    await profileBuildPhase('build-preview', () => buildPreview(options))
+  }
 }
 
 export function registerBuildCommand(cli: Argv) {

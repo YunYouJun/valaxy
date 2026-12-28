@@ -1,6 +1,6 @@
 import { useHead } from '@unhead/vue'
 import { computed, onMounted } from 'vue'
-import pkg from '../../../package.json' with { type: 'json' }
+import { version } from '../../../package.json'
 
 import { useFrontmatter, useValaxyI18n } from '../../composables'
 import { useRuntimeConfig, useSiteConfig } from '../../config'
@@ -69,7 +69,7 @@ export function useValaxyHead() {
       }),
       {
         name: 'generator',
-        content: `Valaxy ${pkg.version}`,
+        content: `Valaxy ${version}`,
       },
     ],
   })

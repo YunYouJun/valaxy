@@ -79,7 +79,21 @@ export interface ValaxyNode {
   options: ResolvedValaxyOptions
 }
 
+export interface PreviewOptions {
+  /** Generate a separate static editor and embed after a successful build. Defaults to false. */
+  enabled?: boolean
+  /** Relative output directory below the site root. Defaults to __valaxy/preview. */
+  path?: string
+  /** Exact HTTP(S) parent origins, in addition to this site. No wildcards. */
+  allowedOrigins?: string[]
+  /** Trusted Vue components, with an explicit list of literal values for each prop. */
+  components?: Record<string, { file: string, props?: Record<string, string[]> }>
+}
+
 export interface ValaxyExtendConfig {
+  /** @experimental Static Markdown preview. Disabled unless enabled is true. */
+  preview?: PreviewOptions
+
   /**
    * options for `valaxy build`
    */
