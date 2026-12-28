@@ -35,8 +35,8 @@ jobs:
       - name: ☁️ Build Yun Demo (SSG)
         run: pnpm run build:demo
 
-      - name: Deploy production to Netlify
-        if: github.event_name == 'push'
+      - name: Deploy Yun demo to Netlify
+        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
         id: netlify
         shell: bash
         env:
@@ -44,6 +44,18 @@ jobs:
           NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
         timeout-minutes: 5
         run: |
+          # Only a push to main can publish. A PR must always request a draft.
+          case "$GITHUB_EVENT_NAME:$GITHUB_REF" in
+            push:refs/heads/main) query=() ;;
+            pull_request:refs/pull/*/merge)
+              if [[ -z "$NETLIFY_AUTH_TOKEN" || -z "$NETLIFY_SITE_ID" ]]; then
+                echo "Netlify preview skipped because credentials are unavailable."
+                exit 0
+              fi
+              query=(--url-query 'draft=true')
+              ;;
+            *) echo "Unexpected Netlify deploy event" >&2; exit 1 ;;
+          esac
           : "${NETLIFY_AUTH_TOKEN:?Missing NETLIFY_AUTH_TOKEN}"
           : "${NETLIFY_SITE_ID:?Missing NETLIFY_SITE_ID}"
 
@@ -52,16 +64,28 @@ jobs:
           archive="$tmp_dir/demo.zip"
           (cd demo/yun/dist && zip -qr "$archive" .)
 
-          # The per-file uploader can return 422 after the deploy has gone live.
+          # Avoid per-file uploads, which can return 422 even after a deploy goes live.
           api=https://api.netlify.com/api/v1
-          curl_args=(--silent --show-error --fail-with-body --max-time 30
+          curl_args=(--silent --show-error --max-time 30
             --header "Authorization: Bearer $NETLIFY_AUTH_TOKEN")
-          deploy=$(curl "${curl_args[@]}" --header 'Content-Type: application/zip' \
-            --url-query 'title=Deploy from GitHub Actions' --data-binary "@$archive" \
-            "$api/sites/$NETLIFY_SITE_ID/deploys") || {
-            printf 'Netlify ZIP upload failed\n%s\n' "$deploy" >&2
+          for attempt in 1 2 3; do
+            result=$(curl "${curl_args[@]}" --header 'Content-Type: application/zip' \
+              "${query[@]}" --url-query 'title=Deploy from GitHub Actions' --data-binary "@$archive" \
+              --output "$tmp_dir/deploy.json" --write-out '%{http_code} %header{x-nf-request-id}' \
+              "$api/sites/$NETLIFY_SITE_ID/deploys")
+            status=${result%% *}
+            if [[ "$status" == 2?? ]]; then
+              break
+            fi
+            echo "Netlify ZIP upload HTTP $status (attempt $attempt, request ${result#* })" >&2
+            # Retry a rejected preview upload only. Never replay a production POST.
+            if [[ "$GITHUB_EVENT_NAME" == pull_request && "$status" == 422 && "$attempt" -lt 3 ]]; then
+              sleep $((attempt * 5))
+              continue
+            fi
             exit 1
-          }
+          done
+          deploy=$(cat "$tmp_dir/deploy.json")
           deploy_id=$(jq -er '.id | strings | select(length > 0)' <<< "$deploy")
           echo "Netlify deploy ID: $deploy_id"
 
@@ -74,16 +98,33 @@ jobs:
                 exit 1 ;;
             esac
             sleep 5
-            deploy=$(curl "${curl_args[@]}" --retry 2 --retry-max-time 30 "$api/deploys/$deploy_id")
+            deploy=$(curl "${curl_args[@]}" --fail --retry 2 --retry-max-time 30 "$api/deploys/$deploy_id")
           done
 
-          production_url=$(jq -er '.ssl_url | strings | select(length > 0)' <<< "$deploy")
-          deploy_url=$(jq -er '.deploy_ssl_url | strings | select(length > 0)' <<< "$deploy")
-          printf 'production-url=%s\ndeploy-url=%s\n' "$production_url" "$deploy_url" >> "$GITHUB_OUTPUT"
-          printf 'Published to %s\nDeployment URL: %s\n' "$production_url" "$deploy_url"
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            # Ready ZIP deploys can omit the draft flag. Check the site's published deploy directly.
+            jq -e --arg id "$deploy_id" '.id == $id and (.draft == null or (.draft | tostring) == "true")' <<< "$deploy" >/dev/null || {
+              echo "Unexpected Netlify preview response" >&2
+              exit 1
+            }
+            published_id=$(curl "${curl_args[@]}" --fail --retry 2 --retry-max-time 30 "$api/sites/$NETLIFY_SITE_ID" \
+              | jq -er '.published_deploy.id | strings | select(length > 0)')
+            if [[ "$published_id" == "$deploy_id" ]]; then
+              echo "Netlify preview matches the production deploy" >&2
+              exit 1
+            fi
+            echo "Verified preview is separate from production (draft field: $(jq -r '.draft | type' <<< "$deploy"))"
+          else
+            production_url=$(jq -er '.ssl_url | strings | select(startswith("https://"))' <<< "$deploy")
+            echo "production-url=$production_url" >> "$GITHUB_OUTPUT"
+            echo "Published to $production_url"
+          fi
+          deploy_url=$(jq -er '.deploy_ssl_url | strings | select(startswith("https://"))' <<< "$deploy")
+          echo "deploy-url=$deploy_url" >> "$GITHUB_OUTPUT"
+          echo "Deployment URL: $deploy_url"
 
-      - name: Report Netlify production deploy
-        if: steps.netlify.outputs.production-url != ''
+      - name: Report Netlify deploy
+        if: steps.netlify.outputs.deploy-url != ''
         uses: actions/github-script@v9
         env:
           PRODUCTION_URL: ${{ steps.netlify.outputs.production-url }}
@@ -92,41 +133,42 @@ jobs:
           script: |
             const { PRODUCTION_URL, DEPLOY_URL } = process.env
             const repo = context.repo
+            const pr = context.payload.pull_request
+            const sha = pr?.head.sha ?? context.sha
+            const url = pr ? DEPLOY_URL : PRODUCTION_URL
+            const marker = '<!-- valaxy-yun-netlify-preview -->'
+            const body = pr
+              ? `${marker}\n🚀 Deployed on ${DEPLOY_URL}`
+              : `🎉 Published on ${PRODUCTION_URL} as production\n🚀 Deployed on ${DEPLOY_URL}`
             const recordDeployment = async () => {
               const { data } = await github.rest.repos.createDeployment({
-                ...repo, ref: context.sha, environment: 'production', auto_merge: false, required_contexts: [],
+                ...repo, ref: sha, environment: pr ? 'pull request' : 'production', auto_merge: false, required_contexts: [],
               })
               await github.rest.repos.createDeploymentStatus({
-                ...repo, deployment_id: data.id, state: 'success', environment_url: PRODUCTION_URL,
+                ...repo, deployment_id: data.id, state: 'success', environment_url: url,
               })
+            }
+            const updatePreviewComment = async () => {
+              if (!pr) return
+              const issue = { ...repo, issue_number: pr.number }
+              const comments = await github.paginate(github.rest.issues.listComments, { ...issue, per_page: 100 })
+              const previous = comments.find(c => c.user?.login === 'github-actions[bot]' && c.body?.startsWith(marker))
+              if (previous)
+                await github.rest.issues.updateComment({ ...repo, comment_id: previous.id, body })
+              else
+                await github.rest.issues.createComment({ ...issue, body })
             }
             const results = await Promise.allSettled([
               recordDeployment(),
+              updatePreviewComment(),
               github.rest.repos.createCommitStatus({
-                ...repo, sha: context.sha, context: 'Netlify', state: 'success',
-                description: 'Netlify deployment', target_url: PRODUCTION_URL,
+                ...repo, sha, context: 'Netlify', state: 'success',
+                description: 'Netlify deployment', target_url: url,
               }),
               github.rest.repos.createCommitComment({
-                ...repo, commit_sha: context.sha,
-                body: `🎉 Published on ${PRODUCTION_URL} as production\n🚀 Deployed on ${DEPLOY_URL}`,
+                ...repo, commit_sha: sha, body,
               }),
             ])
             for (const result of results) {
               if (result.status === 'rejected') core.warning(result.reason.message)
             }
-
-      - name: Deploy preview to Netlify
-        if: github.event_name == 'pull_request'
-        uses: nwtgck/actions-netlify@v4
-        with:
-          publish-dir: ./demo/yun/dist
-          production-branch: main
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          deploy-message: Deploy from GitHub Actions
-          enable-pull-request-comment: true
-          enable-commit-comment: true
-          overwrites-pull-request-comment: true
-        env:
-          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
-          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
-        timeout-minutes: 5
