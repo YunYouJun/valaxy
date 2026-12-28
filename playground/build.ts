@@ -10,7 +10,6 @@ async function buildPlayground() {
     root,
     base: './',
     configFile: false,
-    publicDir: false,
     plugins: [vue()],
     build: { rolldownOptions: { input: [join(root, 'index.html'), join(root, 'examples/web/index.html')] } },
   })

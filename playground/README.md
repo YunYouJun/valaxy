@@ -20,6 +20,14 @@ pnpm playground
 - 纯预览入口分别为 [Yun](http://127.0.0.1:4860/themes/yun/embed/) 和 [Press](http://127.0.0.1:4860/themes/press/embed/)。它们在握手前保持空白。对应清单位于 `themes/<theme>/manifest.json`。
 - 上述命令只生成和读取本地 `playground/dist/`。静态托管时保留目录层级和末尾斜杠，确保每个目录的 `index.html` 可访问。不要用编辑器首页兜底所有路径。无需发布站点即可测试。
 
+## Cloudflare Pages 托管
+
+为 `play.valaxy.site` 使用独立的 Pages 项目。在仓库根目录安装锁定的依赖，运行 `pnpm run build && pnpm build:playground`，只发布 `playground/dist`。保留根目录的 `404.html`，避免缺失的清单、脚本或嵌入页返回编辑器首页。不要开启 Web Analytics 或注入第三方脚本。
+
+[`_headers`](./public/_headers) 让入口和清单每次重新验证缓存，带哈希的资源长期缓存。官方页面只允许同源祖先嵌入。连接外部站点时，由该站点允许 `https://play.valaxy.site` 读取清单并嵌入预览。
+
+这些规则按域名根目录编写。自行托管到 `/studio/` 等子目录时，请给响应头规则和 [404 页](./public/404.html)的返回链接加上相应前缀。若允许其他页面嵌套 Playground，请将受信的祖先来源加入 `frame-ancestors`。
+
 ## 连接自己的站点
 
 1. 按[接入指南](../docs/pages/zh/guide/preview.md)的「允许外部编辑器」一节配置站点。用本地宿主时，允许的来源是 `http://127.0.0.1:4860`。站点的 `allowedOrigins`、清单的 CORS 和 embed 的 `frame-ancestors` 各自控制不同的环节。
