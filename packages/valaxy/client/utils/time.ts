@@ -73,7 +73,13 @@ export function orderByMeta(posts: Post[], orderBy: 'date' | 'updated' = 'date',
     time: toTimestamp(post[orderBy] || post.date, effectiveTz),
   }))
   keyed.sort((a, b) => {
-    const diff = desc ? b.time - a.time : a.time - b.time
+    // Posts without a parseable date go last in either direction. A NaN result would
+    // be read as "equal" by sort() and break the order of the dated posts.
+    const aInvalid = Number.isNaN(a.time)
+    const bInvalid = Number.isNaN(b.time)
+    if (aInvalid !== bInvalid)
+      return aInvalid ? 1 : -1
+    const diff = aInvalid ? 0 : desc ? b.time - a.time : a.time - b.time
     // Stable sort: when dates are equal, use path as tie-breaker
     // to ensure consistent order between SSR and client hydration
     if (diff !== 0)

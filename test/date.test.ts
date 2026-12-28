@@ -200,4 +200,15 @@ describe('naive date-time across browser host timezones', () => {
     expect(schemaDate('2024-02-09T24:00:00.0001', 'Asia/Shanghai')).toBeUndefined()
     expect(schemaDate('2024-02-09T24:00:00.0000', 'Asia/Shanghai')).toBe('2024-02-09T16:00:00.000Z')
   })
+
+  it('keeps dated posts in order when a post has an invalid date', () => {
+    process.env.TZ = 'UTC'
+    const posts: Post[] = [
+      { path: '/2023', date: '2023-01-01' },
+      { path: '/bad-date', date: 'not-a-date' },
+      { path: '/2024', date: '2024-01-01' },
+    ]
+    expect(orderByMeta([...posts], 'date', true).map(p => p.path)).toEqual(['/2024', '/2023', '/bad-date'])
+    expect(orderByMeta([...posts], 'date', false).map(p => p.path)).toEqual(['/2023', '/2024', '/bad-date'])
+  })
 })
