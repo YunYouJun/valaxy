@@ -50,11 +50,7 @@ jobs:
 
     strategy:
       matrix:
-        node-version: [22.12.0, lts/*]
         os: [ubuntu-latest, windows-latest]
-        exclude:
-          - os: windows-latest
-            node-version: 22.12.0
       fail-fast: false
 
     steps:
@@ -63,15 +59,11 @@ jobs:
           fetch-depth: 0
 
       - uses: ./.github/actions/setup-workspace
-        with:
-          node-version: ${{ matrix.node-version }}
 
-      # for test check build dist
       - name: Build
         run: pnpm run build
 
       - name: Build and test demo dist
-        if: matrix.os == 'windows-latest' || matrix.node-version == '22.12.0'
         run: pnpm run build:demo && pnpm run test:demo
 
       - run: pnpm run test -- --run

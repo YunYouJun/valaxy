@@ -272,7 +272,7 @@ The dev server supports hot reload for:
 - Styles
 
 ### Node Version
-Requires Node.js 22.12.0 or newer, matching the package engines and CI build/test matrix.
+Valaxy requires Node.js 22.12.0 or newer. CI builds and tests on Ubuntu and Windows using the latest Node.js LTS (`lts/*`).
 
 ## Testing Strategy
 
