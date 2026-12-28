@@ -14,6 +14,7 @@ interface Workflow {
   on: Record<string, { inputs?: Record<string, { required: boolean, type: string }>, tags?: string[] }>
   jobs: Record<string, {
     uses?: string
+    secrets?: string
     environment?: string
     if?: string
     needs?: string
@@ -133,6 +134,7 @@ describe('npm release workflows', () => {
     expect(job.if).toBe('github.repository == \'YunYouJun/valaxy\'')
     expect(job.permissions).toEqual({ contents: 'read' })
     expect(job.uses).toBe('./.github/workflows/edgeone.yml')
+    expect(job.secrets).toBe('inherit')
     expect(mirrors.on).toHaveProperty('workflow_call')
     expect(mirrors.on.workflow_dispatch.inputs?.version).toMatchObject({ required: true, type: 'string' })
     const build = mirrors.jobs['build-mirrors']

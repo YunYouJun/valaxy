@@ -85,6 +85,7 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/edgeone.yml
+    secrets: inherit
 
   release-addon:
     if: >
