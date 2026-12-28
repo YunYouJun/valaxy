@@ -28,10 +28,10 @@ export function groupComponentGlobs(root: string, globs: string[], exclude: stri
 }
 
 export const DISABLE_COMMENT = '/* valaxy-components disabled */'
-export const DISABLE_COMMENTS = [
+export const DISABLE_COMMENTS: readonly string[] = [
   DISABLE_COMMENT,
   '/* unplugin-vue-components disabled */',
-] as const
+]
 
 export async function shouldTransform(code: string): Promise<boolean> {
   // Most modules do not mention the opt-out markers. The generated marker is
@@ -56,7 +56,7 @@ export async function shouldTransform(code: string): Promise<boolean> {
     return comments.some(comment =>
       comment.kind === ts.SyntaxKind.MultiLineCommentTrivia
       && comment.end <= start
-      && DISABLE_COMMENTS.some(marker => code.slice(comment.pos, comment.end) === marker),
+      && DISABLE_COMMENTS.includes(code.slice(comment.pos, comment.end)),
     ) || node.getChildren(source).some(hasDisableComment)
   }
 

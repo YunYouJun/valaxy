@@ -9,7 +9,7 @@ for (const { locale, title } of [
     const target = `${locale}/guide/custom/components`
     const response = await page.goto(target, { waitUntil: 'domcontentloaded' })
     expect(response?.ok()).toBe(true)
-    expect(await response!.text()).toMatch(/<h3\b[^>]*\bid="component-source"/)
+    expect(await response!.text()).toMatch(/<h3[^>]* id="component-source"/)
     await waitForHydration(page)
     await expect(page.locator('h3#component-source')).toBeVisible()
 
