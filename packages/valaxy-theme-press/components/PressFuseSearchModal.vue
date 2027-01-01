@@ -1,8 +1,19 @@
 <script lang="ts" setup>
 import { isClient, useScrollLock } from '@vueuse/core'
+import {
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogOverlay,
+  DialogPortal,
+  DialogRoot,
+  DialogTitle,
+  VisuallyHidden,
+} from 'reka-ui'
 import { useFuseSearch } from 'valaxy'
 import { nextTick, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
 import { formatFuseExcerpt } from '../utils/excerpt'
 
 const props = defineProps<{
@@ -14,9 +25,42 @@ const emit = defineEmits(['close'])
 const input = ref('')
 const isLocked = useScrollLock(isClient ? document.documentElement : null)
 const { t, locale } = useI18n()
+const route = useRoute()
 const { results, fetchFuseListData } = useFuseSearch(input)
 
 const searchInputRef = ref<HTMLInputElement>()
+let returnFocusEl: HTMLElement | null = null
+let pendingNavigationFrom: string | null = null
+let navigatedAway = false
+let restoreFocusTimer: ReturnType<typeof setTimeout> | undefined
+
+function captureReturnFocusTarget(): HTMLElement | null {
+  if (!isClient)
+    return null
+  const active = document.activeElement
+  return active instanceof HTMLElement
+    && active !== document.body
+    && active !== document.documentElement
+    ? active
+    : document.querySelector<HTMLElement>('.press-search-btn')
+}
+
+function clearRestoreFocusTimer() {
+  if (restoreFocusTimer !== undefined) {
+    clearTimeout(restoreFocusTimer)
+    restoreFocusTimer = undefined
+  }
+}
+
+function focusSearchInput() {
+  if (searchInputRef.value) {
+    searchInputRef.value.focus()
+    return
+  }
+  nextTick(() => {
+    searchInputRef.value?.focus()
+  })
+}
 
 function handleModalClick(event: Event) {
   if (event.target === event.currentTarget) {
@@ -24,8 +68,50 @@ function handleModalClick(event: Event) {
   }
 }
 
+function onResultSelect(event: MouseEvent) {
+  if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+    pendingNavigationFrom = route.fullPath
+    navigatedAway = false
+  }
+  emit('close')
+}
+
+function resolveReturnFocusTarget(saved: HTMLElement | null) {
+  return saved?.isConnected
+    ? saved
+    : document.querySelector<HTMLElement>('.press-search-btn')
+}
+
+function onCloseAutoFocus(event: Event) {
+  event.preventDefault()
+  const saved = returnFocusEl
+  returnFocusEl = null
+  const navFrom = pendingNavigationFrom
+  pendingNavigationFrom = null
+  if (navFrom !== null) {
+    clearRestoreFocusTimer()
+    restoreFocusTimer = setTimeout(() => {
+      restoreFocusTimer = undefined
+      const stayedOnSamePage = !navigatedAway && route.fullPath === navFrom
+      navigatedAway = false
+      if (stayedOnSamePage && !props.open) {
+        const active = document.activeElement
+        if (!active || active === document.body || active === document.documentElement)
+          resolveReturnFocusTarget(saved)?.focus()
+      }
+    }, 0)
+    return
+  }
+  resolveReturnFocusTarget(saved)?.focus()
+}
+
 watch(() => props.open, (val) => {
+  isLocked.value = val
   if (val) {
+    clearRestoreFocusTimer()
+    pendingNavigationFrom = null
+    navigatedAway = false
+    returnFocusEl = captureReturnFocusTarget()
     fetchFuseListData()
     nextTick(() => {
       searchInputRef.value?.focus()
@@ -36,7 +122,13 @@ watch(() => props.open, (val) => {
   }
 }, { immediate: true })
 
+watch(() => route.fullPath, () => {
+  if (pendingNavigationFrom !== null)
+    navigatedAway = true
+})
+
 onUnmounted(() => {
+  clearRestoreFocusTimer()
   isLocked.value = false
 })
 
@@ -54,116 +146,142 @@ function getResultKey(title: string | Record<string, string>): string {
 </script>
 
 <template>
-  <Teleport to="#valaxy-teleports">
-    <Transition
-      name="modal"
-      appear
-      @enter="isLocked = true"
-      @after-leave="isLocked = false"
-    >
-      <div
-        v-if="open"
-        class="press-search-modal"
-        @click="handleModalClick"
-      >
-        <div class="press-search-content">
-          <div class="press-search-header">
-            <div class="press-search-input-wrapper">
-              <div class="press-search-icon">
-                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" fill="currentColor" />
-                </svg>
-              </div>
-              <input
-                ref="searchInputRef"
-                v-model="input"
-                class="press-search-input"
-                :placeholder="t('search.placeholder')"
-                @keydown.esc="emit('close')"
-              >
-              <button
-                type="button"
-                class="press-search-close"
-                :aria-label="t('theme.closeSearch')"
-                @click="emit('close')"
-              >
-                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M6.28 5.72a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.72z" fill="currentColor" />
-                </svg>
-              </button>
-            </div>
-          </div>
-
-          <div v-if="input" class="press-search-hits">
-            <span class="press-search-hits-text">
-              {{ t('search.hits', results.length || 0) }}
-            </span>
-          </div>
-
-          <div v-if="results.length > 0" class="press-search-results">
-            <div class="press-search-container">
-              <div class="press-result-list">
-                <AppLink
-                  v-for="(result, index) in results"
-                  :key="getResultKey(result.item.title)"
-                  :to="result.item.link"
-                  class="press-result-item"
-                  :style="{ animationDelay: `${index * 50}ms` }"
-                  @click="emit('close')"
-                >
-                  <div class="press-result-content">
-                    <h3 class="press-result-title">
-                      {{ getResultTitle(result.item.title) }}
-                    </h3>
-                    <p class="press-result-excerpt">
-                      {{ formatFuseExcerpt(result.item.excerpt) }}
-                    </p>
-                    <div class="press-result-meta">
-                      <span class="press-result-link">
-                        {{ result.item.link }}
-                      </span>
-                      <span class="press-result-score">
-                        <span class="press-result-score-label">Score:</span>
-                        <span class="press-result-score-value">{{ result.refIndex }}</span>
-                      </span>
-                    </div>
-                  </div>
-                  <div class="press-result-arrow">
-                    <svg width="16" height="16" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-                      <path d="M7.5 4.5L12.5 9.5L7.5 14.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+  <DialogRoot :open="open" @update:open="value => !value && emit('close')">
+    <DialogPortal to="#valaxy-teleports">
+      <Transition name="modal" appear>
+        <DialogOverlay v-if="open" force-mount class="press-search-overlay" />
+      </Transition>
+      <Transition name="modal" appear>
+        <DialogContent
+          v-if="open"
+          force-mount
+          as-child
+          @open-auto-focus.prevent="focusSearchInput"
+          @close-auto-focus="onCloseAutoFocus"
+        >
+          <div
+            class="press-search-modal"
+            aria-modal="true"
+            @click="handleModalClick"
+          >
+            <VisuallyHidden as-child>
+              <DialogTitle>{{ t('menu.search') }}</DialogTitle>
+            </VisuallyHidden>
+            <VisuallyHidden as-child>
+              <DialogDescription>{{ t('search.placeholder') }}</DialogDescription>
+            </VisuallyHidden>
+            <div class="press-search-content">
+              <div class="press-search-header">
+                <div class="press-search-input-wrapper">
+                  <div class="press-search-icon" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" fill="currentColor" />
                     </svg>
                   </div>
-                </AppLink>
+                  <input
+                    ref="searchInputRef"
+                    v-model="input"
+                    type="search"
+                    class="press-search-input"
+                    :placeholder="t('search.placeholder')"
+                    :aria-label="t('menu.search')"
+                  >
+                  <DialogClose
+                    type="button"
+                    class="press-search-close"
+                    :aria-label="t('theme.closeSearch')"
+                  >
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M6.28 5.72a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.72z" fill="currentColor" />
+                    </svg>
+                  </DialogClose>
+                </div>
               </div>
-            </div>
 
-            <div class="press-search-footer">
-              <div class="press-search-footer-content">
-                <span class="press-search-powered-by">Search by Local</span>
+              <div
+                role="status"
+                aria-live="polite"
+                :class="input ? 'press-search-hits' : 'sr-only'"
+              >
+                <span v-if="input" class="press-search-hits-text">
+                  {{ t('search.hits', results.length || 0) }}
+                </span>
+              </div>
+
+              <div v-if="results.length > 0" class="press-search-results">
+                <div class="press-search-container">
+                  <div class="press-result-list">
+                    <AppLink
+                      v-for="(result, index) in results"
+                      :key="getResultKey(result.item.title)"
+                      :to="result.item.link"
+                      class="press-result-item"
+                      :style="{ animationDelay: `${index * 50}ms` }"
+                      @click="onResultSelect($event)"
+                    >
+                      <div class="press-result-content">
+                        <h3 class="press-result-title">
+                          {{ getResultTitle(result.item.title) }}
+                        </h3>
+                        <p class="press-result-excerpt">
+                          {{ formatFuseExcerpt(result.item.excerpt) }}
+                        </p>
+                        <div class="press-result-meta">
+                          <span class="press-result-link">
+                            {{ result.item.link }}
+                          </span>
+                          <span class="press-result-score">
+                            <span class="press-result-score-label">Score:</span>
+                            <span class="press-result-score-value">{{ result.refIndex }}</span>
+                          </span>
+                        </div>
+                      </div>
+                      <div class="press-result-arrow">
+                        <svg width="16" height="16" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                          <path d="M7.5 4.5L12.5 9.5L7.5 14.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                      </div>
+                    </AppLink>
+                  </div>
+                </div>
+
+                <div class="press-search-footer">
+                  <div class="press-search-footer-content">
+                    <span class="press-search-powered-by">Search by Local</span>
+                  </div>
+                </div>
+              </div>
+
+              <div v-else-if="input && results.length === 0" class="press-search-empty">
+                <div class="press-search-empty-icon">
+                  <svg width="48" height="48" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </div>
+                <p class="press-search-empty-text">
+                  No results found
+                </p>
+                <p class="press-search-empty-subtext">
+                  Try adjusting your search terms
+                </p>
               </div>
             </div>
           </div>
-
-          <div v-else-if="input && results.length === 0" class="press-search-empty">
-            <div class="press-search-empty-icon">
-              <svg width="48" height="48" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-            </div>
-            <p class="press-search-empty-text">
-              No results found
-            </p>
-            <p class="press-search-empty-subtext">
-              Try adjusting your search terms
-            </p>
-          </div>
-        </div>
-      </div>
-    </Transition>
-  </Teleport>
+        </DialogContent>
+      </Transition>
+    </DialogPortal>
+  </DialogRoot>
 </template>
 
 <style lang="scss" scoped>
+.press-search-overlay {
+  position: fixed;
+  inset: 0;
+  backdrop-filter: blur(20px);
+  z-index: var(--pr-z-search);
+  background-color: rgb(0 0 0 / 0.4);
+}
+
 .press-search-modal {
   position: fixed;
   top: 0;
@@ -174,9 +292,7 @@ function getResultKey(title: string | Record<string, string>): string {
   flex-direction: column;
   align-items: center;
   padding-top: 2rem;
-  backdrop-filter: blur(20px);
   z-index: var(--pr-z-search);
-  background-color: rgb(0 0 0 / 0.4);
   pointer-events: auto;
 }
 

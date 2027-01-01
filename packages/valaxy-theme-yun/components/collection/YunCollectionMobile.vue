@@ -1,6 +1,15 @@
 <script setup lang="ts">
 import type YunDrawerHeader from '../ui/YunDrawerHeader.vue'
-import { useEventListener, useMediaQuery } from '@vueuse/core'
+import { useMediaQuery } from '@vueuse/core'
+import {
+  DialogContent,
+  DialogDescription,
+  DialogOverlay,
+  DialogPortal,
+  DialogRoot,
+  DialogTitle,
+  VisuallyHidden,
+} from 'reka-ui'
 import { nextTick, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
@@ -13,26 +22,70 @@ const { t } = useI18n()
 const route = useRoute()
 const isDesktop = useMediaQuery('(min-width: 1024px)', { ssrWidth: 1280 })
 const drawerHeader = useTemplateRef<InstanceType<typeof YunDrawerHeader>>('drawerHeader')
+let shouldRestoreFocus = false
+
+function focusCloseButton() {
+  if (drawerHeader.value) {
+    drawerHeader.value.focusClose()
+    return
+  }
+  nextTick(() => drawerHeader.value?.focusClose())
+}
 
 watch(isOpen, (open) => {
-  if (open)
+  if (open) {
+    shouldRestoreFocus = false
     nextTick(() => drawerHeader.value?.focusClose())
+  }
 })
 
-watch(() => route.fullPath, () => isOpen.value = false)
+watch(() => route.fullPath, () => close())
 watch(isDesktop, (desktop) => {
   if (desktop)
-    isOpen.value = false
-})
-
-useEventListener('keydown', (event: KeyboardEvent) => {
-  if (event.key === 'Escape' && isOpen.value && !(event.target instanceof Element && event.target.closest('.yun-select-content')))
-    close(true)
+    close()
 })
 
 function close(restoreFocus = false) {
+  if (!isOpen.value)
+    return
+  shouldRestoreFocus = restoreFocus
   isOpen.value = false
-  if (restoreFocus)
+}
+
+function isInsideSelectContent(target: EventTarget | null) {
+  return target instanceof Element && Boolean(target.closest('.yun-select-content'))
+}
+
+function onEscapeKeyDown(event: KeyboardEvent) {
+  if (isInsideSelectContent(event.target) || document.querySelector('.yun-select-content[data-state="open"]')) {
+    event.preventDefault()
+    return
+  }
+  event.preventDefault()
+  close(true)
+}
+
+function onPointerDownOutside(event: Event) {
+  const originalTarget = (event as CustomEvent<{ originalEvent?: Event }>).detail?.originalEvent?.target ?? event.target
+  if (isInsideSelectContent(originalTarget)) {
+    event.preventDefault()
+    return
+  }
+  event.preventDefault()
+  close(true)
+}
+
+function onInteractOutside(event: Event) {
+  const originalTarget = (event as CustomEvent<{ originalEvent?: Event }>).detail?.originalEvent?.target ?? event.target
+  if (isInsideSelectContent(originalTarget))
+    event.preventDefault()
+}
+
+function onCloseAutoFocus(event: Event) {
+  event.preventDefault()
+  const restore = shouldRestoreFocus
+  shouldRestoreFocus = false
+  if (restore)
     nextTick(() => document.querySelector<HTMLElement>('[aria-controls="yun-collection-menu"][aria-expanded="false"]')?.focus({ preventScroll: true }))
 }
 
@@ -43,27 +96,52 @@ function onNavClick(event: MouseEvent) {
 </script>
 
 <template>
-  <template v-if="collection">
-    <YunOverlay :show="isOpen" @click="close(true)" />
+  <DialogRoot v-if="collection" :open="isOpen" @update:open="value => !value && close(true)">
+    <DialogPortal to="#valaxy-teleports">
+      <Transition name="fade">
+        <DialogOverlay
+          v-if="isOpen"
+          force-mount
+          class="yun-overlay z-$yun-z-overlay"
+          @click="close(true)"
+        />
+      </Transition>
 
-    <aside
-      v-if="isOpen"
-      id="yun-collection-menu"
-      class="yun-collection-mobile"
-      :aria-label="t('theme.collectionContents')"
-    >
-      <YunDrawerHeader
-        ref="drawerHeader"
-        class="yun-collection-mobile-header"
-        :title="t('theme.collectionContents')"
-        :close-label="t('theme.closeMenu')"
-        @close="close(true)"
-      />
-      <div class="yun-collection-mobile-content" @click="onNavClick">
-        <YunCollectionSidebar />
-      </div>
-    </aside>
-  </template>
+      <DialogContent
+        v-if="isOpen"
+        force-mount
+        as-child
+        @open-auto-focus.prevent="focusCloseButton"
+        @close-auto-focus="onCloseAutoFocus"
+        @escape-key-down="onEscapeKeyDown"
+        @pointer-down-outside="onPointerDownOutside"
+        @interact-outside="onInteractOutside"
+      >
+        <aside
+          id="yun-collection-menu"
+          aria-modal="true"
+          class="yun-collection-mobile"
+        >
+          <VisuallyHidden as-child>
+            <DialogTitle>{{ t('theme.collectionContents') }}</DialogTitle>
+          </VisuallyHidden>
+          <VisuallyHidden as-child>
+            <DialogDescription>{{ t('theme.collectionContents') }}</DialogDescription>
+          </VisuallyHidden>
+          <YunDrawerHeader
+            ref="drawerHeader"
+            class="yun-collection-mobile-header"
+            :title="t('theme.collectionContents')"
+            :close-label="t('theme.closeMenu')"
+            @close="close(true)"
+          />
+          <div class="yun-collection-mobile-content" @click="onNavClick">
+            <YunCollectionSidebar />
+          </div>
+        </aside>
+      </DialogContent>
+    </DialogPortal>
+  </DialogRoot>
 </template>
 
 <style scoped>

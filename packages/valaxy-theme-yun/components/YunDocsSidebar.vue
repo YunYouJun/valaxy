@@ -1,6 +1,15 @@
 <script setup lang="ts">
 import type YunDrawerHeader from './ui/YunDrawerHeader.vue'
-import { useEventListener, useMediaQuery } from '@vueuse/core'
+import { useMediaQuery } from '@vueuse/core'
+import {
+  DialogContent,
+  DialogDescription,
+  DialogOverlay,
+  DialogPortal,
+  DialogRoot,
+  DialogTitle,
+  VisuallyHidden,
+} from 'reka-ui'
 import { computed, nextTick, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
@@ -24,29 +33,44 @@ const hasNavigation = computed(() => hasYunDocsSidebarNavigation(sidebarItems.va
 const isDesktop = useMediaQuery('(min-width: 1024px)', { ssrWidth: 1280 })
 const drawerHeader = useTemplateRef<InstanceType<typeof YunDrawerHeader>>('drawerHeader')
 const triggerRef = useTemplateRef<HTMLButtonElement>('trigger')
+let shouldRestoreFocus = false
+
+function focusCloseButton() {
+  if (drawerHeader.value) {
+    drawerHeader.value.focusClose()
+    return
+  }
+  nextTick(() => drawerHeader.value?.focusClose())
+}
 
 watch(isOpen, (open) => {
-  if (open)
+  if (open) {
+    shouldRestoreFocus = false
     nextTick(() => drawerHeader.value?.focusClose())
+  }
 })
 
 watch(
   () => route.fullPath,
-  () => isOpen.value = false,
+  () => close(),
 )
 watch(isDesktop, (desktop) => {
   if (desktop)
-    isOpen.value = false
-})
-
-useEventListener('keydown', (event: KeyboardEvent) => {
-  if (event.key === 'Escape' && isOpen.value)
-    close(true)
+    close()
 })
 
 function close(restoreFocus = false) {
+  if (!isOpen.value)
+    return
+  shouldRestoreFocus = restoreFocus
   isOpen.value = false
-  if (restoreFocus)
+}
+
+function onCloseAutoFocus(event: Event) {
+  event.preventDefault()
+  const restore = shouldRestoreFocus
+  shouldRestoreFocus = false
+  if (restore)
     nextTick(() => (triggerRef.value || document.querySelector<HTMLElement>('[aria-controls="yun-docs-sidebar"][aria-expanded="false"]'))?.focus({ preventScroll: true }))
 }
 </script>
@@ -66,8 +90,6 @@ function close(restoreFocus = false) {
       <span i-ri-side-bar-line aria-hidden="true" />
     </button>
 
-    <YunOverlay :show="isOpen" @click="close(true)" />
-
     <aside
       id="yun-docs-sidebar-desktop"
       class="va-card yun-docs-sidebar yun-docs-sidebar-desktop"
@@ -77,24 +99,53 @@ function close(restoreFocus = false) {
       </nav>
     </aside>
 
-    <Transition name="yun-docs-drawer">
-      <aside
-        v-if="isOpen"
-        id="yun-docs-sidebar"
-        class="va-card yun-docs-sidebar yun-docs-sidebar-mobile"
-      >
-        <YunDrawerHeader
-          ref="drawerHeader"
-          class="yun-docs-sidebar-mobile-header"
-          :title="t('theme.docsSidebar')"
-          :close-label="t('theme.closeMenu')"
-          @close="close(true)"
-        />
-        <nav :aria-label="t('theme.docsSidebar')">
-          <YunDocsSidebarNav :items="sidebarItems" @navigate="close()" />
-        </nav>
-      </aside>
-    </Transition>
+    <DialogRoot :open="isOpen" @update:open="value => !value && close(true)">
+      <DialogPortal to="#valaxy-teleports">
+        <Transition name="fade">
+          <DialogOverlay
+            v-if="isOpen"
+            force-mount
+            class="yun-overlay z-$yun-z-overlay"
+            @click="close(true)"
+          />
+        </Transition>
+
+        <Transition name="yun-docs-drawer">
+          <DialogContent
+            v-if="isOpen"
+            force-mount
+            as-child
+            @open-auto-focus.prevent="focusCloseButton"
+            @close-auto-focus="onCloseAutoFocus"
+            @escape-key-down.prevent="close(true)"
+            @pointer-down-outside.prevent="close(true)"
+          >
+            <aside
+              id="yun-docs-sidebar"
+              aria-modal="true"
+              class="va-card yun-docs-sidebar yun-docs-sidebar-mobile"
+            >
+              <VisuallyHidden as-child>
+                <DialogTitle>{{ t('theme.docsSidebar') }}</DialogTitle>
+              </VisuallyHidden>
+              <VisuallyHidden as-child>
+                <DialogDescription>{{ t('theme.docsSidebar') }}</DialogDescription>
+              </VisuallyHidden>
+              <YunDrawerHeader
+                ref="drawerHeader"
+                class="yun-docs-sidebar-mobile-header"
+                :title="t('theme.docsSidebar')"
+                :close-label="t('theme.closeMenu')"
+                @close="close(true)"
+              />
+              <nav :aria-label="t('theme.docsSidebar')">
+                <YunDocsSidebarNav :items="sidebarItems" @navigate="close()" />
+              </nav>
+            </aside>
+          </DialogContent>
+        </Transition>
+      </DialogPortal>
+    </DialogRoot>
   </template>
 </template>
 
