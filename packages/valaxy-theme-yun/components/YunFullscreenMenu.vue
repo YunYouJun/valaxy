@@ -45,6 +45,20 @@ function closeMenu(restoreFocus = false, keepDrag = false) {
   yunApp.fullscreenMenu.toggle()
 }
 
+function isHamburgerToggle(target: EventTarget | null) {
+  return target instanceof Element && Boolean(target.closest('.yun-nav-menu .vt-hamburger'))
+}
+
+function onPointerDownOutside(event: Event) {
+  event.preventDefault()
+  const originalTarget = (event as CustomEvent<{ originalEvent?: Event }>).detail?.originalEvent?.target ?? event.target
+  if (isHamburgerToggle(originalTarget)) {
+    shouldRestoreFocus = true
+    return
+  }
+  closeMenu(true)
+}
+
 function onCloseAutoFocus(event: Event) {
   event.preventDefault()
   const restore = shouldRestoreFocus
@@ -149,7 +163,7 @@ function onTouchEnd() {
           force-mount
           as-child
           @escape-key-down.prevent="closeMenu(true)"
-          @pointer-down-outside.prevent="closeMenu(true)"
+          @pointer-down-outside="onPointerDownOutside"
           @close-auto-focus="onCloseAutoFocus"
         >
           <div

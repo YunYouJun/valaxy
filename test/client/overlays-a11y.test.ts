@@ -398,6 +398,51 @@ describe('conditional mobile drawers accessibility with reka-ui Dialog', () => {
     expect(document.activeElement).toBe(hamburger)
   })
 
+  it('yunFullscreenMenu lets the navbar hamburger toggle close cleanly on pointerdown + click', async () => {
+    setupTeleports()
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const yunApp = useYunAppStore()
+
+    const nav = document.createElement('div')
+    nav.className = 'yun-nav-menu'
+    const hamburger = document.createElement('button')
+    hamburger.className = 'vt-hamburger'
+    hamburger.addEventListener('click', () => yunApp.fullscreenMenu.toggle())
+    nav.append(hamburger)
+    document.body.append(nav)
+
+    const host = document.createElement('div')
+    document.body.append(host)
+    const app = createApp(YunFullscreenMenu)
+    app.use(pinia)
+    app.use(createTestI18n())
+    app.component('YunSiteInfo', defineComponent({ template: '<a href="/" class="site-link">Site</a>' }))
+    app.component('YunGradientDivider', defineComponent({ template: '<hr />' }))
+    app.component('YunPostsInfo', defineComponent({ template: '<a href="/posts">Posts</a>' }))
+    app.component('YunSocialLinks', defineComponent({ template: '<a href="https://example.com">Social</a>' }))
+    app.component('YunSidebarLinks', defineComponent({ template: '<a href="/about">About</a>' }))
+    app.component('YunConfig', defineComponent({ template: '<button type="button">Theme</button>' }))
+    app.mount(host)
+    cleanups.push(() => app.unmount())
+
+    yunApp.fullscreenMenu.isOpen = true
+    await nextTick()
+    await nextTick()
+    await new Promise(resolve => setTimeout(resolve, 20))
+
+    hamburger.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    await nextTick()
+    expect(yunApp.fullscreenMenu.isOpen).toBe(true)
+
+    hamburger.click()
+    await nextTick()
+    await new Promise(resolve => setTimeout(resolve, 20))
+
+    expect(yunApp.fullscreenMenu.isOpen).toBe(false)
+    expect(document.activeElement).toBe(hamburger)
+  })
+
   it('yunDocsSidebar exposes modal dialog, focuses close button on open, and restores trigger focus on Escape', async () => {
     const teleports = setupTeleports()
     const open = ref(false)
