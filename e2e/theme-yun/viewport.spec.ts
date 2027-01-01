@@ -242,7 +242,7 @@ test('keeps the desktop navbar visible when returning home via SPA navigation', 
     observer.observe(el, { attributes: true, attributeFilter: ['class'] })
   })
 
-  await navMenu.locator('a[href="/"]').click()
+  await navMenu.locator('a.yun-nav-menu-item[href="/"]').click()
   await expect(page).toHaveURL(new RegExp(`^${env['theme-yun']}/?$`))
   await expect(page.locator('#yun-banner .banner-char-container')).toBeVisible()
   await expect(navMenu).toHaveCSS('visibility', 'visible')
