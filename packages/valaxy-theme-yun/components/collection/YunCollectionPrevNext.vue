@@ -2,11 +2,14 @@
 import type { CollectionConfig } from 'valaxy'
 import { resolveCollectionItemHref } from 'valaxy'
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 const props = defineProps<{
   collection: CollectionConfig
   currentIndex: number
 }>()
+
+const { t } = useI18n()
 
 const items = computed(() => props.collection.items || [])
 const prev = computed(() => props.currentIndex > 0 ? items.value[props.currentIndex - 1] : null)
@@ -25,7 +28,7 @@ const nextResolved = computed(() => {
 </script>
 
 <template>
-  <nav v-if="prevResolved?.href || nextResolved?.href" class="collection-prev-next" flex="~ justify-between" p="4">
+  <nav v-if="prevResolved?.href || nextResolved?.href" class="collection-prev-next" :aria-label="t('theme.postNav')" flex="~ justify-between" p="4">
     <template v-if="prev && prevResolved?.href">
       <a
         v-if="prevResolved.isExternal"

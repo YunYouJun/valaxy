@@ -44,7 +44,7 @@ const homeLink = computed(() => currentLocale.value === 'zh' ? '/zh/' : '/')
 <template>
   <div class="layout antialiased not-found-layout">
     <PressNav />
-    <main class="not-found-shell">
+    <main id="valaxy-main-content" tabindex="-1" class="not-found-shell">
       <section class="not-found-panel" aria-labelledby="not-found-title">
         <PressNotFoundVisual :label="content.orbit" />
 

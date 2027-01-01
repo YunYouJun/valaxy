@@ -9,7 +9,15 @@ const { t } = useI18n()
 </script>
 
 <template>
-  <div v-show="open" id="pr-NavScreen" class="pr-NavScreen" :inert="!open">
+  <div
+    v-show="open"
+    id="pr-NavScreen"
+    class="pr-NavScreen"
+    :role="open ? 'dialog' : undefined"
+    :aria-modal="open ? true : undefined"
+    :aria-label="open ? t('nav.site') : undefined"
+    :inert="!open"
+  >
     <div v-if="open" class="screen-content">
       <p class="screen-heading">
         {{ t('nav.site') }}

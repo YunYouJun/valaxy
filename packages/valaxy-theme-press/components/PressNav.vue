@@ -52,18 +52,19 @@ const classes = computed(() => ({
     @mount-auto-focus="focusCloseButton"
     @unmount-auto-focus.prevent
   >
-    <nav
+    <header
       ref="navigation"
-      w="full" class="press-nav font-bold" :class="classes"
-      :role="isScreenOpen ? 'dialog' : undefined"
-      :aria-modal="isScreenOpen ? true : undefined"
-      :aria-label="isScreenOpen ? t('nav.site') : undefined"
+      w="full"
+      class="press-nav font-bold"
+      :class="classes"
       @keydown.esc="onEscape"
     >
-      <PressNavBar :is-screen-open="isScreenOpen" @toggle-screen="toggleNavigation" />
+      <nav :aria-label="t('nav.site')">
+        <PressNavBar :is-screen-open="isScreenOpen" @toggle-screen="toggleNavigation" />
+      </nav>
 
       <PressNavScreen :open="isScreenOpen" />
-    </nav>
+    </header>
   </FocusScope>
 </template>
 

@@ -39,7 +39,7 @@ const issueLink = computed(() => {
 </script>
 
 <template>
-  <main class="yun-404 va-main w-full min-h-screen" text="center" flex="~ col" justify="center" items="center">
+  <main id="valaxy-main-content" tabindex="-1" class="yun-404 va-main w-full min-h-screen" text="center" flex="~ col" justify="center" items="center">
     <div class="yun-404-line top" />
 
     <h1 class="yun-404-code" aria-label="404">

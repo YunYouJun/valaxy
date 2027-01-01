@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import { useValaxyI18n } from 'valaxy'
+import { provide } from 'vue'
 import { useYunAppStore } from '../stores'
 
 const yun = useYunAppStore()
 const { $t } = useValaxyI18n()
+provide('valaxy-has-main', true)
 </script>
 
 <template>
   <YunLayoutWrapper>
     <YunLayoutLeft />
 
-    <main class="yun-main yun-moments-main lt-md:w-full" flex="~ center">
+    <main id="valaxy-main-content" tabindex="-1" class="yun-main yun-moments-main lt-md:w-full" flex="~ center">
       <div class="content w-full md:w-3xl lg:w-2xl xl:w-2xl 2xl:w-4xl">
         <RouterView v-slot="{ Component }">
           <component :is="Component">

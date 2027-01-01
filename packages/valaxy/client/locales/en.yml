@@ -113,6 +113,10 @@ reward:
 
 accessibility:
   back: Back
+  skip_to_content: Skip to main content
+  pagination: Pagination
+  primary_nav: Primary navigation
+  sidebar_nav: Sidebar navigation
 #   nav_toggle: Toggle navigation bar
 #   prev_page: Previous page
 #   next_page: Next page

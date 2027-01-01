@@ -112,6 +112,10 @@ reward:
 
 accessibility:
   back: 返回
+  skip_to_content: 跳转到主要内容
+  pagination: 分页导航
+  primary_nav: 主导航
+  sidebar_nav: 侧边栏导航
   # nav_toggle: 切换导航栏
   # prev_page: 上一页
   # next_page: 下一页

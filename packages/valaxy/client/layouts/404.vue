@@ -7,7 +7,7 @@ const { back } = useBack()
 </script>
 
 <template>
-  <main class="va-main w-full h-screen" text="center" flex="~ col" justify="center" items="center">
+  <main id="valaxy-main-content" tabindex="-1" class="va-main w-full h-screen" text="center" flex="~ col" justify="center" items="center">
     <div class="not-found" title="404" font="mono">
       404
     </div>

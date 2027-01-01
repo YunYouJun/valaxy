@@ -13,7 +13,7 @@ const tags = useTags()
 </script>
 
 <template>
-  <nav class="site-nav" text-xl mt-6>
+  <nav class="site-nav" :aria-label="t('accessibility.sidebar_nav')" text-xl mt-6>
     <RouterLink class="site-link-item yun-icon-btn" to="/" :title="t('menu.home')">
       <div i-ri-home-4-line />
     </RouterLink>

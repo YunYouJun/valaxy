@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import { usePagination } from 'valaxy'
+import { useI18n } from 'vue-i18n'
 
 const props = defineProps<{
   /**
@@ -11,6 +12,8 @@ const props = defineProps<{
    */
   pageSize: number
 }>()
+
+const { t } = useI18n()
 
 const { curPage, totalPages, showPage, getTo, surLen, prevTo, nextTo, showPrev, showNext } = usePagination({
   total: props.total,
@@ -24,7 +27,7 @@ defineExpose({
 
 <template>
   <ClientOnly>
-    <nav class="pagination">
+    <nav class="pagination" :aria-label="t('accessibility.pagination')">
       <RouterLink v-if="showPrev" class="page-number" :to="prevTo" aria-label="prev">
         <div i-ri-arrow-left-s-line />
       </RouterLink>
