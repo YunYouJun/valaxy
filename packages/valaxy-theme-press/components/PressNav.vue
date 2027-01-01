@@ -44,28 +44,34 @@ const classes = computed(() => ({
 </script>
 
 <template>
-  <FocusScope
-    as-child
-    :present="isScreenOpen"
-    :trapped="isScreenOpen"
-    :loop="isScreenOpen"
-    @mount-auto-focus="focusCloseButton"
-    @unmount-auto-focus.prevent
+  <header
+    w="full"
+    class="press-nav font-bold"
+    :class="classes"
   >
-    <header
-      ref="navigation"
-      w="full"
-      class="press-nav font-bold"
-      :class="classes"
-      @keydown.esc="onEscape"
+    <FocusScope
+      as-child
+      :present="isScreenOpen"
+      :trapped="isScreenOpen"
+      :loop="isScreenOpen"
+      @mount-auto-focus="focusCloseButton"
+      @unmount-auto-focus.prevent
     >
-      <nav :aria-label="t('nav.site')">
-        <PressNavBar :is-screen-open="isScreenOpen" @toggle-screen="toggleNavigation" />
-      </nav>
+      <div
+        ref="navigation"
+        :role="isScreenOpen ? 'dialog' : undefined"
+        :aria-modal="isScreenOpen ? true : undefined"
+        :aria-label="isScreenOpen ? t('nav.site') : undefined"
+        @keydown.esc="onEscape"
+      >
+        <nav :aria-label="t('nav.site')">
+          <PressNavBar :is-screen-open="isScreenOpen" @toggle-screen="toggleNavigation" />
+        </nav>
 
-      <PressNavScreen :open="isScreenOpen" />
-    </header>
-  </FocusScope>
+        <PressNavScreen :open="isScreenOpen" />
+      </div>
+    </FocusScope>
+  </header>
 </template>
 
 <style>

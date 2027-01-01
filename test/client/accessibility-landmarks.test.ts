@@ -165,16 +165,21 @@ describe('accessibility skip link and landmarks', () => {
       expect(header).not.toBeNull()
       expect(header?.getAttribute('role')).toBeNull()
       expect(nav?.getAttribute('aria-label')).toBe('Site navigation')
+      expect(header?.querySelector('[role="dialog"]')).toBeNull()
       expect(screen?.getAttribute('role')).toBeNull()
 
       isScreenOpen.value = true
       await nextTick()
 
+      const dialog = header?.querySelector('[role="dialog"]')
       expect(header?.getAttribute('role')).toBeNull()
       expect(nav?.getAttribute('aria-label')).toBe('Site navigation')
-      expect(screen?.getAttribute('role')).toBe('dialog')
-      expect(screen?.getAttribute('aria-modal')).toBe('true')
-      expect(screen?.getAttribute('aria-label')).toBe('Site navigation')
+      expect(dialog).not.toBeNull()
+      expect(dialog?.getAttribute('aria-modal')).toBe('true')
+      expect(dialog?.getAttribute('aria-label')).toBe('Site navigation')
+      expect(dialog?.querySelector('.pr-navbar')).not.toBeNull()
+      expect(dialog?.querySelector('#pr-NavScreen')).toBe(screen)
+      expect(screen?.getAttribute('role')).toBeNull()
     }
     finally {
       app.unmount()
