@@ -2,6 +2,9 @@ import antfu from '@antfu/eslint-config'
 
 export default antfu(
   {
+    vue: {
+      a11y: true,
+    },
     ignores: [
       'cache',
       'dist',
@@ -20,6 +23,15 @@ export default antfu(
     rules: {
       'no-dupe-keys': 'off',
       'e18e/prefer-static-regex': 'off',
+      // Keep keyboard & focus rules at error; scope unrelated pre-existing vue-a11y findings to warn.
+      'vue-a11y/click-events-have-key-events': 'error',
+      'vue-a11y/interactive-supports-focus': 'error',
+      'vue-a11y/alt-text': 'warn',
+      'vue-a11y/anchor-has-content': 'warn',
+      'vue-a11y/heading-has-content': 'warn',
+      'vue-a11y/label-has-for': 'warn',
+      'vue-a11y/no-aria-hidden-on-focusable': 'warn',
+      'vue-a11y/no-static-element-interactions': 'warn',
     },
   },
   {

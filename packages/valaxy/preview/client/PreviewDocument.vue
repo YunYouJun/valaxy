@@ -103,6 +103,7 @@ defineExpose({ render, clear, diagnostics })
 </script>
 
 <template>
+  <!-- eslint-disable-next-line vue-a11y/click-events-have-key-events -- delegates clicks from rendered markdown links -->
   <div v-if="page" class="valaxy-preview" @click="follow" @auxclick="follow">
     <component :is="shell" :theme="theme" :page="page">
       <article :key="revision" ref="article" class="markdown-body" v-html="page.html" />

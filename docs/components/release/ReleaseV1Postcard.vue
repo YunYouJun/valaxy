@@ -58,6 +58,7 @@ defineExpose({ open })
 </script>
 
 <template>
+  <!-- eslint-disable-next-line vue-a11y/click-events-have-key-events -- native dialog handles Escape key dismissal -->
   <dialog ref="dialog" class="postcard-dialog" :aria-label="copy.title" @click.self="dialog?.close()">
     <div class="postcard-sheet">
       <canvas ref="canvas" class="postcard-canvas" role="img" :aria-label="`${copy.alt}${text}`" />

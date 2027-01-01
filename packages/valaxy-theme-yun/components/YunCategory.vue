@@ -89,7 +89,8 @@ const motionVariants = props.level === 1
       <span v-if="collapse" i-ri-folder-add-line aria-hidden="true" />
       <span v-else i-ri-folder-reduce-line aria-hidden="true" />
     </button>
-    <span
+    <button
+      type="button"
       class="category-name inline-flex items-center gap-2 w-full"
       @click="jumpToDisplayCategory(parentKey)"
     >
@@ -99,7 +100,7 @@ const motionVariants = props.level === 1
       <span class="category-count">
         {{ category.total }}
       </span>
-    </span>
+    </button>
   </li>
 
   <Transition
@@ -169,11 +170,23 @@ const motionVariants = props.level === 1
 }
 
 .category-name {
+  padding: 0;
+  border: 0;
+  border-radius: 0.25rem;
+  background: transparent;
   color: var(--va-c-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
   transition: color 180ms ease;
 
   &:hover {
     color: var(--va-c-link);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--yun-focus-color);
+    outline-offset: 2px;
   }
 
   @media (prefers-reduced-motion: reduce) {

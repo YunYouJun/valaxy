@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useFrontmatter, useSiteConfig, useValaxyI18n } from 'valaxy'
 import { computed, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { useYunAppStore } from '../../stores'
 
 const { $t, $tO } = useValaxyI18n()
@@ -24,22 +24,12 @@ watch(() => yunApp.scrollY, () => {
   if (yunApp.isNimbo)
     showPostTitle.value = yunApp.scrollY > 200
 })
-
-const router = useRouter()
-function goToLink() {
-  if (!showPostTitle.value)
-    router.push('/')
-}
 </script>
 
 <template>
   <div
     flex="~ center col h-full"
     class="nav-menu-title-container"
-    :class="{
-      'cursor-pointer': !showPostTitle,
-    }"
-    @click="goToLink"
   >
     <div
       v-if="fm.title && showPostTitle"
@@ -58,9 +48,13 @@ function goToLink() {
         {{ $tO(fm.subtitle || '') }}
       </span>
     </div>
-    <span v-if="showSiteTitle" class="font-light truncate">
+    <RouterLink
+      v-if="showSiteTitle"
+      to="/"
+      class="nav-menu-site-title font-light truncate"
+    >
       {{ $t(siteConfig.title) }}
-    </span>
+    </RouterLink>
   </div>
 </template>
 
@@ -69,6 +63,17 @@ function goToLink() {
 .nav-menu-title-container {
   opacity: 0;
   animation: nav-menu-title-enter 0.4s ease 1.2s forwards;
+}
+
+.nav-menu-site-title {
+  color: inherit;
+  text-decoration: none;
+  border-radius: 0.25rem;
+
+  &:focus-visible {
+    outline: 2px solid var(--yun-focus-color);
+    outline-offset: 2px;
+  }
 }
 
 .nav-menu-post-title {

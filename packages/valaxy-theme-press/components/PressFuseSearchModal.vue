@@ -61,6 +61,7 @@ function getResultKey(title: string | Record<string, string>): string {
       @enter="isLocked = true"
       @after-leave="isLocked = false"
     >
+      <!-- eslint-disable-next-line vue-a11y/click-events-have-key-events -- backdrop click dismissal; modal closes on Escape -->
       <div
         v-if="open"
         class="press-search-modal"

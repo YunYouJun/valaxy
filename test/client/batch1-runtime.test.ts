@@ -176,8 +176,8 @@ describe('batch 1 client runtime safety & cleanup', () => {
     expect(anchors[2].getAttribute('href')).toBe('#')
     expect(anchors[3].getAttribute('href')).toBe('#')
 
-    const figure = container.querySelector('figure.va-photo-list-item')!
-    expect(figure.getAttribute('data-sub-html')).toBe(
+    const trigger = container.querySelector('figure.va-photo-list-item button.va-photo-trigger')!
+    expect(trigger.getAttribute('data-sub-html')).toBe(
       '<h4>&lt;img src=x onerror=alert(1)&gt;</h4><p>A &amp; &quot;B&quot;</p>',
     )
 

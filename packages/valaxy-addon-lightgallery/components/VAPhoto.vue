@@ -13,8 +13,16 @@ const subHtml = computed(() => {
 </script>
 
 <template>
-  <figure class="va-photo-list-item" :data-src="photo.src" :data-sub-html="subHtml">
-    <img class="va-photo-list-cover" :src="photo.src" loading="lazy" :alt="photo.caption">
+  <figure class="va-photo-list-item">
+    <button
+      type="button"
+      class="va-photo-trigger"
+      :data-src="photo.src"
+      :data-sub-html="subHtml"
+      :aria-label="photo.caption || photo.desc || photo.src"
+    >
+      <img class="va-photo-list-cover" :src="photo.src" loading="lazy" :alt="photo.caption">
+    </button>
     <figcaption class="yun-title-effects text-$va-c-text op-80 hover:op-100">
       {{ photo.caption }}
     </figcaption>
@@ -27,7 +35,20 @@ const subHtml = computed(() => {
   position: relative;
   width: 15rem;
   margin: 1.8rem;
-  cursor: pointer;
+
+  .va-photo-trigger {
+    display: inline-flex;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: 2px solid var(--va-c-primary, currentColor);
+      outline-offset: 2px;
+    }
+  }
 
   img {
     box-sizing: border-box;
