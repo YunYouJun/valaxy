@@ -5,11 +5,18 @@ const appStore = useAppStore()
 </script>
 
 <template>
-  <button class="switch switch-appearance" type="button" aria-label="Toggle Dark Mode" @click="appStore.toggleDarkWithTransition">
+  <button
+    class="switch switch-appearance"
+    type="button"
+    role="switch"
+    :aria-checked="appStore.isDark"
+    aria-label="Toggle Dark Mode"
+    @click="appStore.toggleDarkWithTransition"
+  >
     <span class="check">
       <span class="icon-wrap">
-        <div v-if="!appStore.isDark" class="icon" i-ri-sun-line />
-        <div v-else class="icon" i-ri-moon-line />
+        <div v-if="!appStore.isDark" class="icon" i-ri-sun-line aria-hidden="true" />
+        <div v-else class="icon" i-ri-moon-line aria-hidden="true" />
       </span>
     </span>
   </button>

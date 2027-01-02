@@ -41,6 +41,8 @@ post:
   author_note: Author’s note
   author_note_preview: Preview author’s note
   decrypt: DECRYPT
+  decrypt_password: Enter password
+  decrypt_error: Incorrect password. Please try again.
   posted: 'Posted on '
   edited: 'Edited on '
   created: Created

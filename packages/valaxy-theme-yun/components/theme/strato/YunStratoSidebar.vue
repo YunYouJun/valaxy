@@ -118,16 +118,24 @@ useEventListener('keydown', (event: KeyboardEvent) => {
     >
       <div v-if="$slots.default" class="sidebar-nav" m="t-6">
         <button
+          type="button"
           m="x-4" class="sidebar-nav-item yun-icon-btn"
-          :class="showOverview && 'active'" @click="showOverview = true"
+          :class="showOverview && 'active'"
+          :aria-label="t('sidebar.overview')"
+          :aria-pressed="showOverview"
+          @click="showOverview = true"
         >
-          <div i-ri-passport-line />
+          <div i-ri-passport-line aria-hidden="true" />
         </button>
         <button
+          type="button"
           m="x-4" class="sidebar-nav-item yun-icon-btn"
-          :class="!showOverview && 'active'" @click="showOverview = false"
+          :class="!showOverview && 'active'"
+          :aria-label="t('sidebar.toc')"
+          :aria-pressed="!showOverview"
+          @click="showOverview = false"
         >
-          <div i-ri-list-ordered />
+          <div i-ri-list-ordered aria-hidden="true" />
         </button>
       </div>
 

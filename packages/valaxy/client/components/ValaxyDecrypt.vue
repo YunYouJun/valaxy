@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import { runContentUpdated, useDecrypt, useFrontmatter } from 'valaxy'
 import { onMounted, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
+import ValaxyDecryptForm from './ValaxyDecryptForm.vue'
 
 const props = withDefaults(defineProps<{
   encryptedContent: string
@@ -9,8 +9,6 @@ const props = withDefaults(defineProps<{
 }>(), {
   hint: '',
 })
-
-const { t } = useI18n()
 
 const password = ref('')
 const decryptedContent = ref('')
@@ -36,6 +34,7 @@ async function decryptContent() {
 function encryptAgain() {
   decryptedContent.value = ''
   password.value = ''
+  hasError.value = false
 
   setTimeout(() => {
     runContentUpdated()
@@ -51,39 +50,14 @@ onMounted(() => {
 <template>
   <div>
     <div v-if="!decryptedContent" w-full pt-14 pb-10>
-      <form
-        class="decrypt-password-container w-full sm:w-1/2"
-        flex-center m-auto relative
-        @submit.prevent="decryptContent"
-      >
-        <input
-          v-model="password"
-          w-full
-          border="~ solid dark:dark-100"
-          pl-5 pr-11 py-3 rounded-full hover:shadow transition
-          type="password" placeholder="Enter password"
-          aria-label="Enter password"
-          :class="hasError && 'border-red'"
-          @input="hasError = false"
-        >
-        <button
-          type="submit"
-          class="inline-flex items-center justify-center bg-transparent border-0 p-0 text-gray/70 hover:text-gray transition cursor-pointer absolute text-2xl right-3 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
-          :aria-label="t('post.decrypt')"
-        >
-          <span i-ri-arrow-right-circle-line aria-hidden="true" />
-        </button>
-
-        <div v-if="hint" class="-top-6" absolute text-xs op="50">
-          <div v-html="hint" />
-        </div>
-
-        <div v-if="hasWarning" class="-bottom-6" absolute text-xs op="50">
-          <a href="https://developer.mozilla.org/en-US/docs/Web/API/Web_Crypto_API" target="_blank">
-            <span>Web Crypto API</span>
-          </a> Only works in HTTPS
-        </div>
-      </form>
+      <ValaxyDecryptForm
+        v-model="password"
+        :has-error="hasError"
+        :hint="hint"
+        :show-https-warning="hasWarning"
+        @submit="decryptContent"
+        @clear-error="hasError = false"
+      />
     </div>
     <div v-else>
       <ValaxyDynamicComponent

@@ -40,6 +40,7 @@ export function useCollapseCode() {
       parent?.classList.remove('folded')
       const codeHeightLimitClass = `max-h-${codeHeightLimit}px`
       parent?.classList.remove(codeHeightLimitClass)
+      el.setAttribute('aria-expanded', 'true')
     }
   })
 

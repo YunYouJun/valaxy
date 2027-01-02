@@ -6,7 +6,16 @@ import { isPromiseLike } from '../async-utils'
 
 export interface Options {
   codeCopyButtonTitle?: string
+  codeUnfoldButtonTitle?: string
   siteConfig?: UserSiteConfig
+}
+
+function escapeAttr(value: string) {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
 }
 
 export function extractLang(info: string) {
@@ -65,12 +74,14 @@ export function preWrapperPlugin(md: MarkdownRenderer, options: Options) {
 
     const codeHeightLimitClass = getCodeHeightLimitStyle(options, (env ?? {}) as MarkdownEnv)
 
+    const unfoldTitle = escapeAttr(options.codeUnfoldButtonTitle || 'Expand code')
+
     const wrap = (code: string) =>
       `<div class="language-${lang}${active}${codeHeightLimitClass}">`
       + `<button title="${options.codeCopyButtonTitle || 'Copy code'}" class="copy"></button>`
       + `<span class="lang">${lang}</span>`
       + `${code}`
-      + '<button class="code-block-unfold-btn"></button>'
+      + `<button type="button" class="code-block-unfold-btn" aria-label="${unfoldTitle}" aria-expanded="false"></button>`
       + '</div>'
 
     // Support async fence results from markdown-exit with async highlight
