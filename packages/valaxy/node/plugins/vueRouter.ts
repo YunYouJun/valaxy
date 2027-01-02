@@ -12,7 +12,7 @@ import fs from 'fs-extra'
 import { resolve } from 'pathe'
 import VueRouter from 'vue-router/vite'
 import { isReadmePage, isUnpublishedPage, mergePageExcludes, relativePagePath } from '../../shared'
-import { plainSeoDescription, stripEncryptedContent } from '../../shared/seo'
+import { stripEncryptedContent } from '../../shared/seo'
 import { EXCERPT_SEPARATOR } from '../constants'
 import { vLogger } from '../logger'
 import { getCreatedTime, getUpdatedTime } from '../utils/date'
@@ -82,6 +82,32 @@ export async function createRouterPlugin(valaxyApp: ValaxyNode, base?: MarkdownB
   })
 }
 
+/**
+ * Sensitive frontmatter keys that must never be serialized into `route.meta`.
+ */
+export const ALWAYS_EXCLUDED_ROUTE_FRONTMATTER_KEYS = [
+  'password',
+  'gallery_password',
+  'encryptedContent',
+  'partiallyEncryptedContents',
+  'encryptedPhotos',
+] as const
+
+/**
+ * Page-only frontmatter keys omitted from serialized `route.meta.frontmatter`
+ * by default. They remain available inside each page's lazy Markdown chunk.
+ */
+export const DEFAULT_EXCLUDED_ROUTE_FRONTMATTER_KEYS = [
+  'albums',
+  'excerpt',
+  'from',
+  'girls',
+  'links',
+  'password_hint',
+  'photos',
+  'projects',
+] as const
+
 /** Share the actual route resolution pipeline with content inspection. */
 export async function createRouterOptions(valaxyApp: ValaxyNode, base?: MarkdownBase, parseMatter = (source: string) => matter(source, matterOptions), onDispose?: (dispose: () => void) => void): Promise<Options> {
   const { options } = valaxyApp
@@ -92,10 +118,20 @@ export async function createRouterOptions(valaxyApp: ValaxyNode, base?: Markdown
 
   const mdIt = await createMarkdownRenderer(options, base, onDispose)
 
-  // Cache the deep-cloned default frontmatter to avoid re-cloning on every route.
-  // Only re-clone when the reference changes (e.g. HMR config reload).
-  let _lastFrontmatterRef = valaxyConfig.siteConfig.frontmatter
-  let _cachedFrontmatter = structuredClone(valaxyConfig.siteConfig.frontmatter)
+  const {
+    excludeFrontmatterKeys: userExcludeFrontmatterKeys,
+    includeFrontmatterKeys: userIncludeFrontmatterKeys,
+    ...routerOptions
+  } = valaxyConfig.router || {}
+
+  const excludedFrontmatterKeys = new Set<string>([
+    ...DEFAULT_EXCLUDED_ROUTE_FRONTMATTER_KEYS,
+    ...(userExcludeFrontmatterKeys || []),
+  ])
+  for (const key of userIncludeFrontmatterKeys || [])
+    excludedFrontmatterKeys.delete(key)
+  for (const key of ALWAYS_EXCLUDED_ROUTE_FRONTMATTER_KEYS)
+    excludedFrontmatterKeys.add(key)
 
   return {
     extensions: ['.vue', '.md'],
@@ -114,10 +150,10 @@ export async function createRouterOptions(valaxyApp: ValaxyNode, base?: Markdown
 
     caseSensitive: false,
 
-    ...valaxyConfig.router,
+    ...routerOptions,
 
     // Defaults stay in front of a user exclude list. `publishing` turns a class back on.
-    exclude: mergePageExcludes(valaxyConfig.siteConfig.publishing, valaxyConfig.router?.exclude),
+    exclude: mergePageExcludes(valaxyConfig.siteConfig.publishing, routerOptions.exclude),
 
     /**
      * @experimental See https://github.com/posva/unplugin-vue-router/issues/43 (now part of vue-router)
@@ -140,26 +176,13 @@ export async function createRouterOptions(valaxyApp: ValaxyNode, base?: Markdown
         return
       }
 
-      // Re-clone only when the frontmatter config reference changes (e.g. HMR)
-      if (valaxyConfig.siteConfig.frontmatter !== _lastFrontmatterRef) {
-        _lastFrontmatterRef = valaxyConfig.siteConfig.frontmatter
-        _cachedFrontmatter = structuredClone(valaxyConfig.siteConfig.frontmatter)
-      }
-      const defaultFrontmatter = structuredClone(_cachedFrontmatter)
+      const defaultFrontmatter = valaxyConfig.siteConfig.frontmatter || {}
       const defaultPassword = defaultFrontmatter.password
-      delete defaultFrontmatter.password
-      if (route.meta && route.meta.frontmatter) {
-        // reset frontmatter, extendRoute will be trigger when save md file
-        const { frontmatter: _, seoDescription: _seoDescription, ...otherMeta } = route.meta
+      if (route.meta && (route.meta.frontmatter || route.meta.excerpt !== undefined || route.meta.seoDescription !== undefined)) {
+        // reset frontmatter and excerpt, extendRoute will be trigger when save md file
+        const { frontmatter: _, excerpt: _excerpt, seoDescription: _seoDescription, ...otherMeta } = route.meta
         route.meta = otherMeta as typeof route.meta
       }
-      /**
-       * merge deeply
-       * 添加全局默认的 frontmatter
-       */
-      route.addToMeta({
-        frontmatter: defaultFrontmatter,
-      })
 
       // encode for chinese filename dev and build same
       // const encodedPath = encodeURI(route.path)
@@ -260,35 +283,14 @@ export async function createRouterOptions(valaxyApp: ValaxyNode, base?: Markdown
           }
         }
 
-        // const keys = [
-        //   'title',
-        //   'categories',
-        //   'description',
-        //   'date',
-        //   'updated',
-        //   'excerpt_type',
-
-        //   'hero',
-        // ]
-        const excludeKeys = [
-          'albums',
-          'excerpt',
-          'girls',
-          'links',
-          'photos',
-          // @TODO defineBasicLoader for page
-          // Waiting for upstream API to stabilize
-          // https://github.com/YunYouJun/valaxy/issues/487
-          // 'projects',
-        ]
         const routerFM: Post = {
           ...mdFm,
           // Normalize tags: ensure always an array for consistent consumption
-          tags: typeof mdFm.tags === 'string' ? [mdFm.tags] : mdFm.tags,
+          ...(mdFm.tags !== undefined ? { tags: typeof mdFm.tags === 'string' ? [mdFm.tags] : mdFm.tags } : {}),
           // set default updated to date if not present
           updated: mdFm.updated ?? mdFm.date,
         }
-        excludeKeys.forEach((key) => {
+        excludedFrontmatterKeys.forEach((key) => {
           delete routerFM[key]
         })
         /**
@@ -300,19 +302,6 @@ export async function createRouterOptions(valaxyApp: ValaxyNode, base?: Markdown
         const manualExcerpt = typeof mdFm.excerpt === 'string' ? stripEncryptedContent(mdFm.excerpt) : mdFm.excerpt
         let resolvedExcerpt = manualExcerpt || (publicExcerpt ? await getExcerptByType(publicExcerpt, mdFm.excerpt_type || defaultFrontmatter.excerpt_type || valaxyConfig.siteConfig.excerpt.type, mdIt) : '')
 
-        const explicitDescription = mdFm.description
-        const hasExplicitDescription = typeof explicitDescription === 'string'
-          ? explicitDescription.trim().length > 0
-          : explicitDescription != null && typeof explicitDescription === 'object'
-        const seoSource = encrypted
-          ? ''
-          : (typeof mdFm.excerpt === 'string' && mdFm.excerpt.trim()
-              ? mdFm.excerpt
-              : (publicExcerpt || publicContent))
-        const seoDescription = hasExplicitDescription
-          ? ''
-          : plainSeoDescription(seoSource, valaxyConfig.siteConfig.excerpt?.length || 200)
-
         // auto excerpt: generate from content if no manual excerpt
         if (!resolvedExcerpt && valaxyConfig.siteConfig.excerpt.auto) {
           const autoExcerptLength = valaxyConfig.siteConfig.excerpt.length
@@ -323,8 +312,7 @@ export async function createRouterOptions(valaxyApp: ValaxyNode, base?: Markdown
 
         route.addToMeta({
           frontmatter: routerFM,
-          excerpt: resolvedExcerpt,
-          ...(seoDescription ? { seoDescription } : {}),
+          ...(resolvedExcerpt ? { excerpt: resolvedExcerpt } : {}),
         })
 
         // set layout
@@ -378,10 +366,13 @@ export async function createRouterOptions(valaxyApp: ValaxyNode, base?: Markdown
       // Runtime filtering alone still ships the draft component in a JS chunk.
       // Run after user hooks so their final metadata and inserted routes are honored.
       if (options.mode === 'build' && !valaxyConfig.siteConfig.publishing?.drafts) {
+        const defaultDraft = Boolean(valaxyConfig.siteConfig.frontmatter?.draft)
         const prune = (parent: EditableTreeNode) => {
           for (const route of parent.children) {
             prune(route)
-            if (!(route.meta.frontmatter as Page | undefined)?.draft)
+            const fm = route.meta.frontmatter as Page | undefined
+            const isDraft = fm?.draft === undefined ? defaultDraft : Boolean(fm.draft)
+            if (!isDraft)
               continue
 
             if (route.children.length) {

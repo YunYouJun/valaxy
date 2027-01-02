@@ -43,7 +43,12 @@ export function usePageList() {
       .filter(i => i.meta!.frontmatter)
       // Keep this safety net consistent with the router publishing policy.
       // In dev, they remain in the router so they can be previewed.
-      .filter(i => import.meta.env.DEV || siteConfig.value.publishing?.drafts || !i.meta!.frontmatter!.draft)
+      .filter((i) => {
+        if (import.meta.env.DEV || siteConfig.value.publishing?.drafts)
+          return true
+        const draft = i.meta!.frontmatter!.draft
+        return !(draft === undefined ? siteConfig.value.frontmatter?.draft : draft)
+      })
       .filter(i => i.path && !excludePages.includes(i.path))
       .map((i) => {
         return { path: i.path, excerpt: i.meta!.excerpt, ...i.meta!.frontmatter || {} } as Post

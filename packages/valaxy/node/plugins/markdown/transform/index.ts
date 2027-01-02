@@ -106,7 +106,7 @@ export async function createMarkdownPlugin(
       setupMarkdownPageMetadata(mdIt, options)
 
       const environments = new WeakMap<MarkdownEnv, ValaxyFileInfo>()
-      const recordEnvironment = (env: MarkdownEnv) => {
+      const recordEnvironment = (env: MarkdownEnv, content?: string) => {
         if (!env.id)
           return
         const fileInfo = {
@@ -119,6 +119,7 @@ export async function createMarkdownPlugin(
           demoFiles: env.demoFiles ??= [],
           headers: env.headers ?? [],
           frontmatter: env.frontmatter ?? {},
+          ...(content !== undefined ? { content } : {}),
         }
         environments.set(env, fileInfo)
         state.set(fileInfo)
@@ -127,7 +128,7 @@ export async function createMarkdownPlugin(
       // get env
       function initEnv(md: MarkdownRenderer) {
         md.core.ruler.push('valaxy_md_env', (mdState) => {
-          recordEnvironment(mdState.env as MarkdownEnv)
+          recordEnvironment(mdState.env as MarkdownEnv, mdState.src)
         })
       }
       mdIt.use(initEnv)

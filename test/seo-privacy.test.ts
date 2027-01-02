@@ -95,9 +95,17 @@ describe('route SEO privacy', () => {
     const router = await createRouterOptions(app)
     await router.extendRoute!(route as never)
     expect(route.meta.seoDescription).toBeUndefined()
-    expect(route.meta.excerpt).toBe('')
+    expect(route.meta.excerpt).toBeUndefined()
     expect(JSON.stringify(route.meta)).not.toContain('PrivateBody')
     expect(route.meta.frontmatter).not.toHaveProperty('password')
+
+    const id = join(root, 'pages/posts/private.md')
+    const fm = protection.startsWith('password:') ? { password: 'test' } : { encrypt: true }
+    const page = await generatePageData('', {
+      id,
+      fileInfo: { id, title: 'Private', headers: [], links: [], frontmatter: fm, content: 'PrivateBody\n\n<!-- more -->\nPrivate ending.' },
+    }, app.options)
+    expect(page.seoDescription).toBeUndefined()
   })
 
   it('honors inherited encryption before removing passwords from public frontmatter', async () => {
@@ -107,29 +115,55 @@ describe('route SEO privacy', () => {
     const router = await createRouterOptions(app)
     await router.extendRoute!(route as never)
     expect(route.meta.seoDescription).toBeUndefined()
-    expect(route.meta.excerpt).toBe('')
+    expect(route.meta.excerpt).toBeUndefined()
     expect(JSON.stringify(route.meta)).not.toContain('PrivateBody')
     expect(route.meta.frontmatter).not.toHaveProperty('password')
+
+    const id = join(root, 'pages/posts/private.md')
+    const page = await generatePageData('', {
+      id,
+      fileInfo: { id, title: 'Private', headers: [], links: [], frontmatter: {}, content: 'PrivateBody' },
+    }, app.options)
+    expect(page.seoDescription).toBeUndefined()
   })
 
-  it.each(['false', '\'\'', 'null'])('allows a page to override an inherited password with %s', async (password) => {
+  it.each([
+    ['false', false],
+    ['\'\'', ''],
+    ['null', null],
+  ])('allows a page to override an inherited password with %s', async (passwordYaml, passwordValue) => {
     app.options.config.siteConfig.frontmatter.password = 'test'
-    await writeRoute(`---\npassword: ${password}\n---\nPublic opening.`)
+    await writeRoute(`---\npassword: ${passwordYaml}\n---\nPublic opening.`)
     const route = createRoute()
     const router = await createRouterOptions(app)
     await router.extendRoute!(route as never)
-    expect(route.meta.seoDescription).toBe('Public opening.')
+    expect(route.meta.seoDescription).toBeUndefined()
     expect(route.meta.excerpt).toContain('Public opening.')
+
+    const id = join(root, 'pages/posts/private.md')
+    const page = await generatePageData('', {
+      id,
+      fileInfo: { id, title: 'Public', headers: [], links: [], frontmatter: { password: passwordValue }, content: 'Public opening.' },
+    }, app.options)
+    expect(page.seoDescription).toBe('Public opening.')
   })
 
   it('removes private sections before choosing the more separator', async () => {
-    await writeRoute(`<!-- valaxy-encrypt-start:test -->\nPrivateBody\n<!-- more -->\nPrivate ending.\n<!-- valaxy-encrypt-end -->\n\nPublic opening.\n<!-- more -->\nNot in summary.`)
+    const body = `<!-- valaxy-encrypt-start:test -->\nPrivateBody\n<!-- more -->\nPrivate ending.\n<!-- valaxy-encrypt-end -->\n\nPublic opening.\n<!-- more -->\nNot in summary.`
+    await writeRoute(body)
     const route = createRoute()
     const router = await createRouterOptions(app)
     await router.extendRoute!(route as never)
-    expect(route.meta.seoDescription).toBe('Public opening.')
+    expect(route.meta.seoDescription).toBeUndefined()
     expect(route.meta.excerpt).toContain('Public opening.')
     expect(JSON.stringify(route.meta)).not.toContain('PrivateBody')
+
+    const id = join(root, 'pages/posts/private.md')
+    const page = await generatePageData('', {
+      id,
+      fileInfo: { id, title: 'Public', headers: [], links: [], frontmatter: {}, content: body },
+    }, app.options)
+    expect(page.seoDescription).toBe('Public opening.')
   })
 
   it('preserves an explicit public description and manual excerpt', async () => {
@@ -140,18 +174,25 @@ describe('route SEO privacy', () => {
     expect(route.meta.frontmatter.description).toBe('Public description.')
     expect(route.meta.excerpt).toBe('Public teaser.')
     expect(route.meta.seoDescription).toBeUndefined()
+
+    const id = join(root, 'pages/posts/private.md')
+    const page = await generatePageData('', {
+      id,
+      fileInfo: { id, title: 'Private', headers: [], links: [], frontmatter: { password: 'test', description: 'Public description.', excerpt: 'Public teaser.' }, content: 'PrivateBody' },
+    }, app.options)
+    expect(page.seoDescription).toBeUndefined()
   })
 
-  it('clears a stale summary when an existing page becomes encrypted', async () => {
+  it('clears a stale excerpt when an existing page becomes encrypted', async () => {
     await writeRoute('PrivateBody')
     const route = createRoute()
     const router = await createRouterOptions(app)
     await router.extendRoute!(route as never)
-    expect(route.meta.seoDescription).toBe('PrivateBody')
+    expect(route.meta.excerpt).toContain('PrivateBody')
     await writeRoute('---\npassword: test\n---\nPrivateBody')
     await router.extendRoute!(route as never)
     expect(route.meta.seoDescription).toBeUndefined()
-    expect(route.meta.excerpt).toBe('')
+    expect(route.meta.excerpt).toBeUndefined()
   })
 
   it.each([{ password: 'test' }, { encrypt: true }])('does not infer a private first image: %j', async (frontmatter) => {

@@ -33,8 +33,7 @@ describe('route metadata refresh', () => {
 
     expect(route.meta.layout).toBe('release')
     expect(route.meta.releasePage).toBe(true)
-    expect(route.meta.frontmatter).toEqual(options.config.siteConfig.frontmatter)
-    expect(route.meta.frontmatter).not.toHaveProperty('stale')
+    expect(route.meta.frontmatter).toBeUndefined()
   })
 })
 
@@ -113,9 +112,12 @@ describe('route metadata for Markdown pages', () => {
   it('keeps page collections available to extendMd without copying them into route frontmatter', async () => {
     const pageFields = {
       albums: ['summer'],
+      from: '/legacy-gallery',
       girls: ['alice'],
       links: ['home'],
+      password_hint: 'secret hint',
       photos: ['sunset.jpg'],
+      projects: { demo: { title: 'Demo', collection: [] } },
       excerpt: 'Highlights',
     }
     const frontmatter = { title: 'Gallery', ...pageFields }
@@ -130,6 +132,50 @@ describe('route metadata for Markdown pages', () => {
     expect(route.meta.excerpt).toBe(pageFields.excerpt)
     for (const key of Object.keys(pageFields))
       expect(post).not.toHaveProperty(key)
+  })
+
+  it('omits global siteConfig.frontmatter defaults, empty excerpt, and seoDescription from route meta', async () => {
+    app.options.config.siteConfig.frontmatter = {
+      time_warning: 180 * 86400000,
+      password: 'global-secret',
+    }
+    app.options.config.siteConfig.excerpt = {
+      ...app.options.config.siteConfig.excerpt,
+      auto: false,
+    }
+    writeFileSync(join(root, 'pages/posts/minimal.md'), '---\ntitle: Minimal\n---\nSome body text without more separator.\n')
+    const route = {
+      fullPath: '/posts/minimal',
+      children: [],
+      components: new Map([['default', join(root, 'pages/posts/minimal.md')]]),
+      meta: { excerpt: 'stale', seoDescription: 'stale' } as Record<string, unknown>,
+      addToMeta(meta: Record<string, unknown>) {
+        Object.assign(this.meta, meta)
+      },
+    }
+    const router = await createRouterOptions(app)
+    await router.extendRoute!(route as unknown as Parameters<NonNullable<typeof router.extendRoute>>[0])
+
+    expect(route.meta.frontmatter).not.toHaveProperty('time_warning')
+    expect(route.meta.frontmatter).not.toHaveProperty('password')
+    expect(route.meta).not.toHaveProperty('excerpt')
+    expect(route.meta).not.toHaveProperty('seoDescription')
+  })
+
+  it('supports router.excludeFrontmatterKeys and includeFrontmatterKeys without exposing sensitive keys', async () => {
+    app.options.config.router = {
+      excludeFrontmatterKeys: ['customHeavy'],
+      includeFrontmatterKeys: ['projects', 'password', 'gallery_password'],
+    }
+    writeFileSync(
+      join(root, 'pages/posts/custom.md'),
+      '---\ntitle: Custom\ncustomHeavy: large\nprojects:\n  a: 1\npassword: secret\ngallery_password: secret2\n---\n',
+    )
+    const post = await resolvePost('custom.md')
+    expect(post).not.toHaveProperty('customHeavy')
+    expect(post).toHaveProperty('projects', { a: 1 })
+    expect(post).not.toHaveProperty('password')
+    expect(post).not.toHaveProperty('gallery_password')
   })
 
   it('uses commit dates for routes and orders posts by their Git update time', async () => {

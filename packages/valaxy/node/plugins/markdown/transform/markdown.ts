@@ -21,8 +21,9 @@ export function injectPageDataCode(pageData: PageData, id?: string) {
   const staticPageData = transformObject(pageData)
 
   const vueContextImports = [
-    `import { provide, shallowRef } from 'vue'`,
+    `import { inject, provide, shallowRef } from 'vue'`,
     `import { useRoute, useRouter } from 'vue-router'`,
+    `import { dataSymbol } from 'valaxy'`,
     ...images.imports,
 
     // Use static page data instead of data loader
@@ -30,9 +31,11 @@ export function injectPageDataCode(pageData: PageData, id?: string) {
     ...images.assignments,
     'const router = useRouter()',
     'const route = useRoute()',
+    'const __valaxyData = inject(dataSymbol, null)',
     // $frontmatter contain runtime added data, will be deleted (for example, $frontmatter.partiallyEncryptedContents)
     `const $frontmatter = Object.assign(route.meta.frontmatter || {}, pageData.value?.frontmatter || {})
     router.currentRoute.value.data = pageData.value
+    __valaxyData?._notifyPageData?.()
 
     provide('valaxy:frontmatter', $frontmatter)
     `,

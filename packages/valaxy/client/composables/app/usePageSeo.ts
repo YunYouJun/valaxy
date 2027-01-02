@@ -1,7 +1,10 @@
-import { computed } from 'vue'
+import type { PageData } from '../../../types'
+import type { ValaxyData } from '../../app/data'
+import { computed, hasInjectionContext, inject } from 'vue'
 import { useRoute } from 'vue-router'
 import { isNoindexPaginationPath, openGraphType, pickPageShareImage, pickShareImage } from '../../../shared/seo'
 import { useSiteConfig } from '../../config'
+import { dataSymbol } from '../../symbols'
 import { resolveSiteUrl } from '../../utils/path'
 import { resolveCanonicalPath, resolveShareImage } from '../../utils/seo'
 import { useFrontmatter } from '../common'
@@ -19,10 +22,15 @@ export function usePageSeo() {
   const fm = useFrontmatter()
   const route = useRoute()
   const siteConfig = useSiteConfig()
+  const data = (hasInjectionContext() && dataSymbol)
+    ? inject<ValaxyData | undefined>(dataSymbol, undefined)
+    : undefined
   const { $t, $tO } = useValaxyI18n()
 
   const description = computed(() => {
+    const pageData = data?.page.value ?? (route as unknown as { data?: PageData }).data
     return asText($tO(fm.value.description))
+      || asText(pageData?.seoDescription)
       || asText(route.meta.seoDescription)
       || asText($t(siteConfig.value.description))
   })

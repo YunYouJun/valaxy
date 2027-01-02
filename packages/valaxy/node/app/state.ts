@@ -11,6 +11,8 @@ export interface ValaxyFileInfo {
   includes?: string[]
   demoFiles?: string[]
   frontmatter: Record<string, any>
+  /** Raw Markdown body (without frontmatter) used for plain-text SEO description generation. */
+  content?: string
 }
 
 /**

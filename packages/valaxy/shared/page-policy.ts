@@ -100,14 +100,15 @@ interface DraftRoute {
  * Drop `draft: true` routes from a production route tree.
  * Development keeps them so authors can preview. Mutates child arrays the same way the router setup always has.
  */
-export function omitProductionDraftRoutes<T extends DraftRoute>(routes: T[], includeDrafts = false): T[] {
+export function omitProductionDraftRoutes<T extends DraftRoute>(routes: T[], includeDrafts = false, defaultDraft = false): T[] {
   if (includeDrafts)
     return routes
 
   return routes.filter((route) => {
     if (route.children?.length)
-      route.children = omitProductionDraftRoutes(route.children, includeDrafts)
-    return !route.meta?.frontmatter?.draft
+      route.children = omitProductionDraftRoutes(route.children, includeDrafts, defaultDraft)
+    const draft = route.meta?.frontmatter?.draft
+    return !(draft === undefined ? defaultDraft : draft)
   })
 }
 

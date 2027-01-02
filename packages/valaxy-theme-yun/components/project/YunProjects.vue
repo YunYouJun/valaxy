@@ -1,13 +1,13 @@
 <script lang="ts" setup>
 import type { ProjectDataType } from '../../types'
 import { useFrontmatter, useValaxyI18n } from 'valaxy'
-import { computed, reactive, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const fm = useFrontmatter()
 const { t } = useI18n()
 const { $tO } = useValaxyI18n()
-const projects = reactive(fm.value.projects as ProjectDataType)
+const projects = computed(() => (fm.value.projects || {}) as ProjectDataType)
 const pageTitle = computed(() => $tO(fm.value.title) || t('title.projects'))
 
 const curCategory = ref('all')

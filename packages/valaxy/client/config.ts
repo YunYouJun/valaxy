@@ -1,13 +1,12 @@
-import type { ComputedRef, InjectionKey } from 'vue'
+import type { ComputedRef } from 'vue'
 
 // import type { RouteMeta } from 'vue-router'
 // fix build caused by pnpm
 // This is likely not portable. A type annotation is necessary.
 // https://github.com/microsoft/TypeScript/issues/42873
 import type { DefaultTheme, ValaxyAddon, ValaxyConfig } from '../types'
-import type { ValaxyData } from './app/data'
 import { computed, hasInjectionContext, inject, readonly, shallowRef } from 'vue'
-import { valaxyConfigSymbol } from './symbols'
+import { dataSymbol, valaxyConfigSymbol } from './symbols'
 
 // @ts-expect-error virtual module @valaxyjs/config
 import valaxyConfig from '/@valaxyjs/config'
@@ -28,10 +27,8 @@ interface ValaxyContext {
   userRoot: string
 }
 
-export { valaxyConfigSymbol }
+export { dataSymbol, valaxyConfigSymbol }
 export const valaxyConfigRef = shallowRef<ValaxyConfig>(parse<ValaxyConfig>(valaxyConfig))
-
-export const dataSymbol: InjectionKey<ValaxyData> = Symbol('ValaxyData')
 
 export const valaxyContextRef = shallowRef<ValaxyContext>(parse<ValaxyContext>(valaxyContext))
 

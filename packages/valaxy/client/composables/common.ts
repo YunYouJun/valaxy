@@ -4,7 +4,9 @@ import type { ValaxyData } from '../app/data'
 import { isClient } from '@vueuse/core'
 import { computed, hasInjectionContext, inject } from 'vue'
 import { useRoute } from 'vue-router'
-import { dataSymbol, useSiteConfig } from '../config'
+import * as clientConfig from '../config'
+import { dataSymbol, valaxyConfigSymbol } from '../symbols'
+import { mergeFrontmatterDefaults } from '../utils/frontmatter'
 
 /**
  * Get `route.meta.frontmatter` from your markdown file
@@ -26,8 +28,23 @@ import { dataSymbol, useSiteConfig } from '../config'
 export function useFrontmatter<FM extends Record<string, any>>() {
   // inject not in app root
   const route = useRoute()
+  const injectedConfig = hasInjectionContext()
+    ? inject(valaxyConfigSymbol, undefined)
+    : undefined
+  const siteConfig = injectedConfig
+    ? computed(() => injectedConfig.value?.siteConfig)
+    : (hasInjectionContext() && 'useSiteConfig' in clientConfig && typeof clientConfig.useSiteConfig === 'function'
+        ? clientConfig.useSiteConfig()
+        : undefined)
+  const data = hasInjectionContext()
+    ? inject<ValaxyData | undefined>(dataSymbol, undefined)
+    : undefined
   const frontmatter = computed(() => {
-    return route.meta.frontmatter as Partial<(PostFrontMatter & FM)> || {}
+    void data?.page.value
+    return mergeFrontmatterDefaults<FM>(
+      siteConfig?.value?.frontmatter,
+      route.meta.frontmatter as Partial<(PostFrontMatter & FM)> | undefined,
+    )
   })
   return frontmatter
 }
@@ -85,7 +102,7 @@ export function useData<FM = Record<string, any>>(): ValaxyData<FM> {
  * get full url
  */
 export function useFullUrl() {
-  const siteConfig = useSiteConfig()
+  const siteConfig = clientConfig.useSiteConfig()
   const route = useRoute()
   const url = computed(() => {
     const siteUrl = siteConfig.value.url.endsWith('/') ? siteConfig.value.url.slice(0, -1) : siteConfig.value.url
