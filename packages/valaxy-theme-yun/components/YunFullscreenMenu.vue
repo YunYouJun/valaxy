@@ -1,5 +1,14 @@
 <script setup lang="ts">
-import { isClient, useEventListener, useMediaQuery, useScrollLock } from '@vueuse/core'
+import { isClient, useMediaQuery, useScrollLock } from '@vueuse/core'
+import {
+  DialogContent,
+  DialogDescription,
+  DialogOverlay,
+  DialogPortal,
+  DialogRoot,
+  DialogTitle,
+  VisuallyHidden,
+} from 'reka-ui'
 import { useSiteConfig } from 'valaxy'
 import { nextTick, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -24,15 +33,37 @@ const isDragging = shallowRef(false)
 let touchStartX = 0
 let touchStartY = 0
 let swipeTracking = false
+let shouldRestoreFocus = false
 
 function closeMenu(restoreFocus = false, keepDrag = false) {
   if (!yunApp.fullscreenMenu.isOpen)
     return
+  shouldRestoreFocus = restoreFocus
   if (!keepDrag)
     dragX.value = 0
   isDragging.value = false
   yunApp.fullscreenMenu.toggle()
-  if (restoreFocus)
+}
+
+function isHamburgerToggle(target: EventTarget | null) {
+  return target instanceof Element && Boolean(target.closest('.yun-nav-menu .vt-hamburger'))
+}
+
+function onPointerDownOutside(event: Event) {
+  event.preventDefault()
+  const originalTarget = (event as CustomEvent<{ originalEvent?: Event }>).detail?.originalEvent?.target ?? event.target
+  if (isHamburgerToggle(originalTarget)) {
+    shouldRestoreFocus = true
+    return
+  }
+  closeMenu(true)
+}
+
+function onCloseAutoFocus(event: Event) {
+  event.preventDefault()
+  const restore = shouldRestoreFocus
+  shouldRestoreFocus = false
+  if (restore)
     nextTick(() => document.querySelector<HTMLElement>('.yun-nav-menu .vt-hamburger')?.focus({ preventScroll: true }))
 }
 
@@ -46,6 +77,7 @@ watch(
   (open) => {
     isLocked.value = open
     if (open) {
+      shouldRestoreFocus = false
       dragX.value = 0
       isDragging.value = false
     }
@@ -65,13 +97,6 @@ watch(() => route.fullPath, () => {
 watch(isDesktop, (desktop) => {
   if (desktop && yunApp.fullscreenMenu.isOpen)
     closeMenu()
-})
-
-useEventListener('keydown', (event: KeyboardEvent) => {
-  if (event.key === 'Escape' && yunApp.fullscreenMenu.isOpen) {
-    event.preventDefault()
-    closeMenu(true)
-  }
 })
 
 function onTouchStart(event: TouchEvent) {
@@ -114,56 +139,78 @@ function onTouchEnd() {
 </script>
 
 <template>
-  <Transition name="yun-drawer-backdrop">
-    <div
-      v-if="yunApp.fullscreenMenu.isOpen"
-      v-bind="$attrs"
-      class="yun-fullscreen-backdrop fixed inset-0 z-$yun-z-fullscreen-menu"
-      :style="isDragging ? { opacity: Math.max(0.2, 1 + dragX / 280), transition: 'none' } : undefined"
-      aria-hidden="true"
-      @click="closeMenu(true)"
-    />
-  </Transition>
+  <DialogRoot :open="yunApp.fullscreenMenu.isOpen" @update:open="value => !value && closeMenu(true)">
+    <DialogPortal to="#valaxy-teleports">
+      <Transition name="yun-drawer-backdrop">
+        <DialogOverlay
+          v-if="yunApp.fullscreenMenu.isOpen"
+          force-mount
+          as-child
+        >
+          <div
+            v-bind="$attrs"
+            class="yun-fullscreen-backdrop fixed inset-0 z-$yun-z-fullscreen-menu"
+            :style="isDragging ? { opacity: Math.max(0.2, 1 + dragX / 280), transition: 'none' } : undefined"
+            aria-hidden="true"
+            @click="closeMenu(true)"
+          />
+        </DialogOverlay>
+      </Transition>
 
-  <Transition name="slide-left" @after-leave="onAfterLeave">
-    <div
-      v-if="yunApp.fullscreenMenu.isOpen"
-      v-bind="$attrs"
-      p="t-14 md:t-18"
-      flex="~ col"
-      role="dialog"
-      :aria-label="t('sidebar.overview')"
-      class="yun-fullscreen-menu fixed left-0 bottom-0 top-0 bg-$va-c-bg-soft z-$yun-z-fullscreen-menu overflow-auto shadow-2xl"
-      :class="{ 'is-dragging': isDragging }"
-      :style="dragX !== 0 ? { '--yun-drawer-drag': `${dragX}px` } : undefined"
-      @touchstart.passive="onTouchStart"
-      @touchmove.passive="onTouchMove"
-      @touchend="onTouchEnd"
-      @touchcancel="onTouchEnd"
-    >
-      <!-- <div v-if="app.isMobile" class="flex-center gap-2">
-        <YunToggleDark transition />
-        <YunToggleLocale v-if="app.showToggleLocale" />
-      </div> -->
+      <Transition name="slide-left" @after-leave="onAfterLeave">
+        <DialogContent
+          v-if="yunApp.fullscreenMenu.isOpen"
+          force-mount
+          as-child
+          @escape-key-down.prevent="closeMenu(true)"
+          @pointer-down-outside="onPointerDownOutside"
+          @close-auto-focus="onCloseAutoFocus"
+        >
+          <div
+            v-bind="$attrs"
+            p="t-14 md:t-18"
+            flex="~ col"
+            aria-modal="true"
+            class="yun-fullscreen-menu fixed left-0 bottom-0 top-0 bg-$va-c-bg-soft z-$yun-z-fullscreen-menu overflow-auto shadow-2xl"
+            :class="{ 'is-dragging': isDragging }"
+            :style="dragX !== 0 ? { '--yun-drawer-drag': `${dragX}px` } : undefined"
+            @touchstart.passive="onTouchStart"
+            @touchmove.passive="onTouchMove"
+            @touchend="onTouchEnd"
+            @touchcancel="onTouchEnd"
+          >
+            <VisuallyHidden as-child>
+              <DialogTitle>{{ t('sidebar.overview') }}</DialogTitle>
+            </VisuallyHidden>
+            <VisuallyHidden as-child>
+              <DialogDescription>{{ t('menu.title') }}</DialogDescription>
+            </VisuallyHidden>
+            <!-- <div v-if="app.isMobile" class="flex-center gap-2">
+              <YunToggleDark transition />
+              <YunToggleLocale v-if="app.showToggleLocale" />
+            </div> -->
 
-      <!-- <YunFullscreenMenuList /> -->
-      <YunSiteInfo class="text-center" />
-      <YunGradientDivider class="my-4" />
-      <YunPostsInfo />
-      <template v-if="siteConfig.social?.length">
-        <YunGradientDivider class="my-4" />
-        <YunSocialLinks />
-      </template>
-      <template v-if="themeConfig.pages?.length">
-        <YunGradientDivider class="my-4" />
-        <YunSidebarLinks />
-      </template>
+            <!-- <YunFullscreenMenuList /> -->
+            <YunSiteInfo class="text-center" />
+            <YunGradientDivider class="my-4" />
+            <YunPostsInfo />
+            <template v-if="siteConfig.social?.length">
+              <YunGradientDivider class="my-4" />
+              <YunSocialLinks />
+            </template>
+            <template v-if="themeConfig.pages?.length">
+              <YunGradientDivider class="my-4" />
+              <YunSidebarLinks />
+            </template>
 
-      <div class="mt-auto pt-4 flex-center">
-        <YunConfig />
-      </div>
-    </div>
-  </Transition>
+            <div class="mt-auto pt-4 flex-center">
+              <YunConfig />
+            </div>
+          </div>
+        </DialogContent>
+      </Transition>
+    </DialogPortal>
+  </DialogRoot>
 </template>
 
 <style lang="scss">

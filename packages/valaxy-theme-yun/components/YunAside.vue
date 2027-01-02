@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import type YunDrawerHeader from './ui/YunDrawerHeader.vue'
-import { useResizeObserver, useScroll } from '@vueuse/core'
+import { isClient, useEventListener, useMediaQuery, useResizeObserver, useScroll } from '@vueuse/core'
+import { FocusScope } from 'reka-ui'
 import { useFrontmatter } from 'valaxy'
 import { computed, nextTick, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -19,6 +20,8 @@ const showToc = computed(() => {
 })
 
 const asideEnabled = computed(() => fm.value.aside !== false)
+const isCompact = useMediaQuery('(max-width: 1279px)', { ssrWidth: 1280 })
+const isModalOpen = computed(() => isCompact.value && yun.rightSidebar.isOpen)
 const asideRef = useTemplateRef<HTMLElement>('asideRef')
 const contentRef = useTemplateRef<HTMLElement>('contentRef')
 const drawerHeader = useTemplateRef<InstanceType<typeof YunDrawerHeader>>('drawerHeader')
@@ -26,6 +29,18 @@ const { arrivedState, measure } = useScroll(asideRef, { offset: { top: 2, bottom
 useResizeObserver(asideRef, measure)
 useResizeObserver(contentRef, measure)
 let keepHeadingFocus = false
+let returnFocusEl: HTMLElement | null = null
+
+function captureReturnFocusTarget(): HTMLElement | null {
+  if (!isClient)
+    return null
+  const active = document.activeElement
+  return active instanceof HTMLElement
+    && active !== document.body
+    && active !== document.documentElement
+    ? active
+    : document.querySelector<HTMLElement>('[aria-controls="yun-page-outline"]')
+}
 
 function closeAside(focusHeading = false) {
   if (!yun.rightSidebar.isOpen)
@@ -34,63 +49,97 @@ function closeAside(focusHeading = false) {
   yun.rightSidebar.toggle()
 }
 
-watch(() => yun.rightSidebar.isOpen, (open) => {
+watch(() => yun.rightSidebar.isOpen, (open, prevOpen) => {
   if (open) {
-    nextTick(() => drawerHeader.value?.focusClose())
-  }
-  else if (keepHeadingFocus) {
     keepHeadingFocus = false
+    returnFocusEl = captureReturnFocusTarget()
+    if (isCompact.value) {
+      nextTick(() => {
+        if (drawerHeader.value?.closeButton) {
+          drawerHeader.value.focusClose()
+          return
+        }
+        const aside = asideRef.value
+        const target = aside?.querySelector<HTMLElement>('a[href], button:not([disabled])') || aside
+        target?.focus({ preventScroll: true })
+      })
+    }
   }
-  else {
-    nextTick(() => document.querySelector<HTMLElement>('[aria-controls="yun-page-outline"][aria-expanded="false"]')?.focus({ preventScroll: true }))
+  else if (prevOpen) {
+    const saved = returnFocusEl
+    returnFocusEl = null
+    if (keepHeadingFocus) {
+      keepHeadingFocus = false
+    }
+    else if (isCompact.value) {
+      nextTick(() => {
+        const target = saved?.isConnected
+          ? saved
+          : document.querySelector<HTMLElement>('[aria-controls="yun-page-outline"][aria-expanded="false"]')
+        target?.focus({ preventScroll: true })
+      })
+    }
   }
 })
 
-function onKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && yun.rightSidebar.isOpen) {
+useEventListener('keydown', (event: KeyboardEvent) => {
+  if (event.key === 'Escape' && isModalOpen.value) {
     event.preventDefault()
     closeAside()
   }
-}
+})
 </script>
 
 <template>
-  <aside
+  <FocusScope
     v-if="asideEnabled"
-    id="yun-page-outline"
-    ref="asideRef"
-    flex="~ col"
-    class="yun-aside"
-    :class="{ open: yun.rightSidebar.isOpen }"
-    :style="{
-      '--yun-aside-fade-top': arrivedState.top ? '0px' : '24px',
-      '--yun-aside-fade-bottom': arrivedState.bottom ? '0px' : '24px',
-    }"
-    text="center"
-    overflow="auto"
-    @keydown="onKeydown"
+    as-child
+    :present="isModalOpen"
+    :trapped="isModalOpen"
+    :loop="isModalOpen"
+    @mount-auto-focus.prevent
+    @unmount-auto-focus.prevent
   >
-    <YunDrawerHeader
-      ref="drawerHeader"
-      class="yun-aside-mobile-header"
-      :title="mobileTitle || t('sidebar.toc')"
-      :close-label="t('theme.closeOutline')"
-      close-class="yun-aside-close"
-      @close="closeAside()"
-    />
-    <div class="yun-aside-progress" aria-hidden="true">
-      <span class="yun-aside-progress-bar" />
-    </div>
-    <div ref="contentRef" class="yun-aside-content w-full" flex="~ col" pb-2>
-      <YunOutline v-if="showToc" @select="closeAside(true)" />
-
-      <div class="flex-grow" />
-
-      <div v-if="$slots.default" class="custom-container">
-        <slot />
+    <aside
+      id="yun-page-outline"
+      ref="asideRef"
+      flex="~ col"
+      class="yun-aside"
+      :class="{ open: yun.rightSidebar.isOpen }"
+      :role="isCompact ? 'dialog' : undefined"
+      :aria-modal="isModalOpen ? true : undefined"
+      :aria-label="mobileTitle || t('sidebar.toc')"
+      :inert="(isCompact && !yun.rightSidebar.isOpen) || undefined"
+      :tabindex="isCompact ? -1 : undefined"
+      :style="{
+        '--yun-aside-fade-top': arrivedState.top ? '0px' : '24px',
+        '--yun-aside-fade-bottom': arrivedState.bottom ? '0px' : '24px',
+      }"
+      text="center"
+      overflow="auto"
+    >
+      <YunDrawerHeader
+        ref="drawerHeader"
+        class="yun-aside-mobile-header"
+        :title="mobileTitle || t('sidebar.toc')"
+        :close-label="t('theme.closeOutline')"
+        close-class="yun-aside-close"
+        @close="closeAside()"
+      />
+      <div class="yun-aside-progress" aria-hidden="true">
+        <span class="yun-aside-progress-bar" />
       </div>
-    </div>
-  </aside>
+      <div ref="contentRef" class="yun-aside-content w-full" flex="~ col" pb-2>
+        <YunOutline v-if="showToc" @select="closeAside(true)" />
+
+        <div class="flex-grow" />
+
+        <div v-if="$slots.default" class="custom-container">
+          <slot />
+        </div>
+      </div>
+    </aside>
+  </FocusScope>
 </template>
 
 <style lang="scss">

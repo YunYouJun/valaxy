@@ -1,18 +1,88 @@
 <script lang="ts" setup>
-import { ref } from 'vue'
+import { isClient, useEventListener, useMediaQuery } from '@vueuse/core'
+import { FocusScope } from 'reka-ui'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
 import { useYunAppStore } from '../../../stores'
 
-defineProps<{
+const props = defineProps<{
   showHamburger?: boolean
 }>()
 
+const { t } = useI18n()
+const route = useRoute()
 const yun = useYunAppStore()
 const showOverview = ref(false)
+const sidebarRef = useTemplateRef<HTMLElement>('sidebarRef')
+
+const isCompact = useMediaQuery('(max-width: 767px)', { ssrWidth: 1280 })
+const isDrawerMode = computed(() => Boolean(props.showHamburger) || isCompact.value)
+const isModalOpen = computed(() => yun.leftSidebar.isOpen)
+
+let returnFocusEl: HTMLElement | null = null
+let skipRestoreFocus = false
+
+function captureReturnFocusTarget(): HTMLElement | null {
+  if (!isClient)
+    return null
+  const active = document.activeElement
+  return active instanceof HTMLElement
+    && active !== document.body
+    && active !== document.documentElement
+    ? active
+    : document.querySelector<HTMLElement>('.yun-strato-nav-left .sidebar-toggle')
+}
+
+function closeSidebar(restoreFocus = true) {
+  if (!yun.leftSidebar.isOpen)
+    return
+  skipRestoreFocus = !restoreFocus
+  yun.leftSidebar.isOpen = false
+}
+
+watch(() => yun.leftSidebar.isOpen, (open, prevOpen) => {
+  if (open) {
+    skipRestoreFocus = false
+    returnFocusEl = captureReturnFocusTarget()
+    nextTick(() => {
+      const sidebar = sidebarRef.value
+      const target = sidebar?.querySelector<HTMLElement>('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])') || sidebar
+      target?.focus({ preventScroll: true })
+    })
+  }
+  else if (prevOpen) {
+    const saved = returnFocusEl
+    returnFocusEl = null
+    if (skipRestoreFocus) {
+      skipRestoreFocus = false
+      return
+    }
+    nextTick(() => {
+      const target = saved?.isConnected
+        ? saved
+        : document.querySelector<HTMLElement>('.yun-strato-nav-left .sidebar-toggle')
+      target?.focus({ preventScroll: true })
+    })
+  }
+})
+
+watch(() => route.fullPath, () => {
+  if (yun.leftSidebar.isOpen)
+    closeSidebar(false)
+})
+
+useEventListener('keydown', (event: KeyboardEvent) => {
+  if (event.key === 'Escape' && isModalOpen.value) {
+    event.preventDefault()
+    closeSidebar(true)
+  }
+})
 </script>
 
 <template>
   <!-- class="md:hidden"  -->
-  <YunOverlay :show="yun.leftSidebar.isOpen" @click="yun.leftSidebar.toggle()" />
+  <YunOverlay :show="yun.leftSidebar.isOpen" @click="closeSidebar(true)" />
 
   <!-- <ValaxyHamburger
     :active="yunStore.leftSidebar.isOpen"
@@ -22,39 +92,54 @@ const showOverview = ref(false)
     @click="yunStore.leftSidebar.toggle()"
   /> -->
 
-  <aside
-    id="yun-left-sidebar"
-    class="va-card transition yun-sidebar fixed inset-y-0 left-0 overflow-y-auto"
-    :class="{
-      'open': yun.leftSidebar.isOpen,
-      'md:translate-x-0': !showHamburger,
-    }"
-    text="center" bg="$yun-sidebar-bg-color contain no-repeat"
-    z="$yun-z-left-sidebar"
+  <FocusScope
+    as-child
+    :present="isModalOpen"
+    :trapped="isModalOpen"
+    :loop="isModalOpen"
+    @mount-auto-focus.prevent
+    @unmount-auto-focus.prevent
   >
-    <div v-if="$slots.default" class="sidebar-nav" m="t-6">
-      <button
-        m="x-4" class="sidebar-nav-item yun-icon-btn"
-        :class="showOverview && 'active'" @click="showOverview = true"
-      >
-        <div i-ri-passport-line />
-      </button>
-      <button
-        m="x-4" class="sidebar-nav-item yun-icon-btn"
-        :class="!showOverview && 'active'" @click="showOverview = false"
-      >
-        <div i-ri-list-ordered />
-      </button>
-    </div>
+    <aside
+      id="yun-left-sidebar"
+      ref="sidebarRef"
+      class="va-card transition yun-sidebar fixed inset-y-0 left-0 overflow-y-auto"
+      :class="{
+        'open': yun.leftSidebar.isOpen,
+        'md:translate-x-0': !showHamburger,
+      }"
+      :role="isDrawerMode || isModalOpen ? 'dialog' : undefined"
+      :aria-modal="isModalOpen ? true : undefined"
+      :aria-label="t('sidebar.overview')"
+      :inert="(isDrawerMode && !yun.leftSidebar.isOpen) || undefined"
+      :tabindex="isDrawerMode || isModalOpen ? -1 : undefined"
+      text="center" bg="$yun-sidebar-bg-color contain no-repeat"
+      z="$yun-z-left-sidebar"
+    >
+      <div v-if="$slots.default" class="sidebar-nav" m="t-6">
+        <button
+          m="x-4" class="sidebar-nav-item yun-icon-btn"
+          :class="showOverview && 'active'" @click="showOverview = true"
+        >
+          <div i-ri-passport-line />
+        </button>
+        <button
+          m="x-4" class="sidebar-nav-item yun-icon-btn"
+          :class="!showOverview && 'active'" @click="showOverview = false"
+        >
+          <div i-ri-list-ordered />
+        </button>
+      </div>
 
-    <div v-if="showOverview || !$slots.default" :class="$slots.default && '-mt-4'">
-      <YunOverview />
-    </div>
+      <div v-if="showOverview || !$slots.default" :class="$slots.default && '-mt-4'">
+        <YunOverview />
+      </div>
 
-    <div v-else>
-      <slot />
-    </div>
-  </aside>
+      <div v-else>
+        <slot />
+      </div>
+    </aside>
+  </FocusScope>
 </template>
 
 <style lang="scss">
