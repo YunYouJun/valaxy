@@ -35,7 +35,7 @@ for (const route of ['/examples/mermaid', '/zh/examples/mermaid']) {
     await expect(expand).toBeFocused()
     await expect(diagram.locator('.diagram-preview .diagram-svg svg')).toBeVisible()
 
-    await page.getByRole('button', { name: 'Toggle Dark Mode', exact: true }).first().click()
+    await page.getByRole('switch', { name: 'Toggle Dark Mode', exact: true }).first().click()
     await expect(diagram).toHaveClass(/diagram-dark/)
     await expect(diagram).toHaveAttribute('aria-busy', 'false')
     await expect(diagram.locator('.diagram-svg svg')).toBeVisible()
