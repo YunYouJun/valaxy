@@ -87,6 +87,21 @@ let resizeObserver: ResizeObserver | undefined
 let bodyOverflow: string | undefined
 const pointers = new Map<number, { x: number, y: number }>()
 
+function syncSvgAccessibleName(element: SVGSVGElement | null) {
+  if (!element)
+    return
+  const hasCustomLabel = Boolean(element.getAttribute('aria-label')?.trim()) && !element.hasAttribute('data-auto-aria-label')
+  const hasTitle = Boolean(element.querySelector('title')?.textContent?.trim())
+  if (hasCustomLabel || hasTitle)
+    return
+  const roleDescription = element.getAttribute('aria-roledescription')?.trim()
+  const label = roleDescription
+    ? `${labels.value.diagram}: ${roleDescription}`
+    : labels.value.diagram
+  element.setAttribute('aria-label', label)
+  element.setAttribute('data-auto-aria-label', 'true')
+}
+
 async function render() {
   const current = ++revision
   loading.value = true
@@ -122,7 +137,8 @@ async function render() {
     </style><div>${result.svg}</div>`
     const element = root.querySelector('svg')
     element?.removeAttribute('style')
-    const box = element?.viewBox.baseVal
+    syncSvgAccessibleName(element)
+    const box = element?.viewBox?.baseVal
     if (box?.width && box.height)
       dimensions.value = { width: box.width, height: box.height }
     result.bindFunctions?.(root.querySelector('div')!)
@@ -298,6 +314,9 @@ watch([() => props.source, () => props.dark, () => props.config, () => props.app
 watch(() => props.viewer, (value) => {
   if (!value)
     close()
+})
+watch(labels, () => {
+  syncSvgAccessibleName(svgHost.value?.shadowRoot?.querySelector('svg') ?? null)
 })
 onBeforeUnmount(() => {
   mounted = false

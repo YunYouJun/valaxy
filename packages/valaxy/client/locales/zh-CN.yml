@@ -41,6 +41,8 @@ post:
   author_note: 作者旁注
   author_note_preview: 预览作者旁注
   decrypt: 解密
+  decrypt_password: 输入密码
+  decrypt_error: 密码错误，请重试。
   posted: 发表于
   edited: 更新于
   created: 创建时间
