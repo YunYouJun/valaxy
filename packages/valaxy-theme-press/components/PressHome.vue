@@ -1,5 +1,11 @@
+<script setup lang="ts">
+import { provide } from 'vue'
+
+provide('valaxy-has-main', true)
+</script>
+
 <template>
-  <div class="press-home">
+  <main id="valaxy-main-content" tabindex="-1" class="press-home">
     <slot name="home-hero-before" />
     <PressHomeHero />
     <slot name="home-hero-after" />
@@ -11,7 +17,7 @@
     <slot>
       <RouterView />
     </slot>
-  </div>
+  </main>
 </template>
 
 <style scoped>

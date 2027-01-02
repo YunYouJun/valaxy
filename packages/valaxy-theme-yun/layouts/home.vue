@@ -35,7 +35,7 @@ const showNotice = computed(() => {
 
 <template>
   <YunLayoutWrapper :no-margin="!isPage">
-    <div class="yun-home-layout w-full flex flex-col items-center pb-4">
+    <main id="valaxy-main-content" tabindex="-1" class="yun-home-layout w-full flex flex-col items-center pb-4">
       <template v-if="themeConfig.banner?.enable">
         <template v-if="!isPage">
           <div class="w-full">
@@ -84,7 +84,7 @@ const showNotice = computed(() => {
       <slot>
         <RouterView />
       </slot>
-    </div>
+    </main>
   </YunLayoutWrapper>
 </template>
 

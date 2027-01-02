@@ -144,6 +144,7 @@ onUnmounted(() => {
           @open-auto-focus.prevent="focusSearchInput"
           @close-auto-focus="onCloseAutoFocus"
         >
+          <!-- eslint-disable-next-line vue-a11y/click-events-have-key-events -- backdrop click dismissal; modal closes on Escape -->
           <div
             class="yun-popup yun-search-popup yun-local-search flex-center pointer-events-auto" flex="col"
             justify="start"

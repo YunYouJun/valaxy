@@ -154,6 +154,7 @@ function onLinesKeydown(event: KeyboardEvent) {
 
 <template>
   <div class="choose-compare">
+    <!-- eslint-disable-next-line vue-a11y/interactive-supports-focus -- roving tabindex is managed on child tab buttons -->
     <div
       class="choose-compare-tabs"
       role="tablist"
@@ -271,6 +272,7 @@ function onLinesKeydown(event: KeyboardEvent) {
     >
       <details class="choose-compare-disclosure">
         <summary>{{ facetSummaryText }}</summary>
+        <!-- eslint-disable-next-line vue-a11y/interactive-supports-focus -- roving tabindex is managed on child radio buttons -->
         <div
           class="choose-compare-facets"
           role="radiogroup"

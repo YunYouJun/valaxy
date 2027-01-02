@@ -193,6 +193,7 @@ function getSidebarRootItemClasses(groupIndex: number, itemIndex = 0, isSection 
     @mount-auto-focus.prevent
     @unmount-auto-focus.prevent
   >
+    <!-- eslint-disable-next-line vue-a11y/click-events-have-key-events -- delegates clicks from focusable child links -->
     <aside
       ref="sidebarElement"
       class="press-sidebar" :class="{ open }"

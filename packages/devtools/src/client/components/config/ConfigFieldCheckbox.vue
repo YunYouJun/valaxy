@@ -26,6 +26,7 @@ async function toggle() {
       :model-value="modelValue ?? false"
       @update:model-value="toggle"
     />
+    <!-- eslint-disable-next-line vue-a11y/click-events-have-key-events -- pre-existing devtools checkbox label -->
     <label class="text-sm font-medium cursor-pointer" @click="toggle">{{ label }}</label>
     <VDTooltip v-if="description" :content="description" side="right">
       <div class="i-ri:information-line text-xs op-40 cursor-help" />

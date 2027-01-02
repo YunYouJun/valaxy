@@ -63,6 +63,7 @@ const tags = computed(() => {
 </script>
 
 <template>
+  <!-- eslint-disable-next-line vue-a11y/click-events-have-key-events -- pre-existing devtools list item -->
   <li
     class="group border-b border-mute cursor-pointer transition-colors px-3"
     :class="[

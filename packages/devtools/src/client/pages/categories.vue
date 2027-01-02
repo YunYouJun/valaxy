@@ -131,6 +131,7 @@ function getCategoryLabel() {
               :key="name"
             >
               <!-- Root level category -->
+              <!-- eslint-disable-next-line vue-a11y/click-events-have-key-events -- pre-existing devtools tree row -->
               <div
                 class="flex items-center gap-2 px-3 py-1.5 text-sm cursor-pointer border-b border-mute transition-colors"
                 :class="isSelected([name]) ? 'bg-active  color-active ' : 'hover:bg-hover '"
@@ -142,6 +143,7 @@ function getCategoryLabel() {
               </div>
 
               <!-- Child categories -->
+              <!-- eslint-disable-next-line vue-a11y/click-events-have-key-events -- pre-existing devtools tree row -->
               <div
                 v-for="[childName, childNode] in node.children"
                 :key="childName"

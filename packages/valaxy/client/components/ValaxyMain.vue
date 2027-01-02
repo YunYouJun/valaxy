@@ -8,7 +8,7 @@ defineProps<{
 </script>
 
 <template>
-  <main>
+  <main id="valaxy-main-content" tabindex="-1">
     <slot name="main-content">
       <ValaxyMd :frontmatter="frontmatter">
         <slot name="main-content-md" />

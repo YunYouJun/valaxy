@@ -97,7 +97,7 @@ watch(
 </script>
 
 <template>
-  <div
+  <header
     ref="navMenuRef"
     class="yun-nav-menu is-nimbo-nav z-$yun-z-nav-menu fixed bg-transparent"
     :class="{
@@ -111,7 +111,7 @@ watch(
     @animationend="onNavAnimationEnd"
   >
     <!--  -->
-    <div class="inline-flex justify-start items-center flex-1 gap-1">
+    <nav class="inline-flex justify-start items-center flex-1 gap-1" :aria-label="t('accessibility.primary_nav')">
       <ValaxyHamburger
         :active="yunApp.fullscreenMenu.isOpen"
         class="menu-btn sidebar-toggle yun-action-btn leading-4 lg:hidden!"
@@ -133,7 +133,7 @@ watch(
           :label="$t(item.text)"
         />
       </div>
-    </div>
+    </nav>
 
     <div class="flex flex-1 flex-center">
       <YunNavMenuTitle />
@@ -163,7 +163,7 @@ watch(
       <YunToggleDark transition />
       <YunSearchTrigger v-if="siteConfig.search.enable" />
     </div>
-  </div>
+  </header>
 </template>
 
 <style lang="scss" scoped>

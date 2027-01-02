@@ -106,6 +106,7 @@ const tagArr = computed(() => [...tags.value].sort())
               :title="key"
               :count="tag.count"
               :style="getTagStyle(tag.count)"
+              :aria-pressed="curTag === key.toString()"
               @click="displayTag(key.toString())"
             />
           </div>

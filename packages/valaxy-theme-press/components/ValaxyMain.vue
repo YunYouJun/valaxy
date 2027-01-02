@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import type { PageData, Post } from 'valaxy'
 import { onClickHref, scrollTo, useFrontmatter, useLayout, useSidebar, useSiteConfig, useValaxyI18n } from 'valaxy'
-import { computed, nextTick, onMounted, onUnmounted } from 'vue'
+import { computed, inject, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { targetPadding } from '../client'
 import { useThemeConfig } from '../composables'
@@ -18,6 +18,8 @@ const frontmatter = useFrontmatter()
 const { hasSidebar } = useSidebar()
 const isHome = useLayout('home')
 const layout = useLayout()
+const hasParentMain = inject<boolean>('valaxy-has-main', false)
+const isNestedMain = computed(() => isHome.value || layout.value === 'post' || hasParentMain)
 
 const { $tO } = useValaxyI18n()
 const $title = computed(() => $tO(frontmatter.value.title))
@@ -56,7 +58,10 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <main
+  <component
+    :is="isNestedMain ? 'div' : 'main'"
+    :id="isNestedMain ? undefined : 'valaxy-main-content'"
+    :tabindex="isNestedMain ? undefined : -1"
     class="press-main flex" :class="{
       'has-sidebar': hasSidebar && layout !== 'post',
       'press-api-document': frontmatter.api === true,
@@ -115,7 +120,7 @@ onUnmounted(() => {
         </slot>
       </div>
     </div>
-  </main>
+  </component>
 </template>
 
 <style lang="scss" scoped>

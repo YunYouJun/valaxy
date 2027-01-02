@@ -14,8 +14,8 @@ test.describe('docs feature', () => {
   test('partial content encryption', async ({ page }) => {
     await page.goto('/examples/partial-content-encryption')
     // Wait for Vue component to render
-    await page.waitForSelector('div.decrypt-password-container', { state: 'visible' })
+    await page.waitForSelector('form.decrypt-password-container', { state: 'visible' })
     // Expect a decrypt password container
-    await expect(page.locator('div.decrypt-password-container')).toBeVisible()
+    await expect(page.locator('form.decrypt-password-container')).toBeVisible()
   })
 })

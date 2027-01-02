@@ -18,6 +18,7 @@ function onSelectCollection(col: ClientCollectionData) {
   <Splitpanes :horizontal="narrow" class="h-full">
     <Pane min-size="20" size="33">
       <div class="h-full overflow-auto">
+        <!-- eslint-disable-next-line vue-a11y/click-events-have-key-events -- pre-existing devtools list row -->
         <div
           v-for="col in collectionList"
           :key="col.key"

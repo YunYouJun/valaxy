@@ -109,6 +109,7 @@
     "bumpp": "catalog:",
     "cross-env": "catalog:",
     "eslint": "catalog:",
+    "eslint-plugin-vuejs-accessibility": "catalog:",
     "execa": "catalog:",
     "https-localhost": "catalog:",
     "husky": "catalog:",

@@ -123,6 +123,7 @@ catalog:
   ejs: ^7.0.2
   escape-html: ^1.0.3
   eslint: ^10.17.0
+  eslint-plugin-vuejs-accessibility: ^2.6.3
   execa: ^10.2.1
   feed: ^6.0.0
   fs-extra: ^11.4.1

@@ -86,6 +86,7 @@ function selectPost(post: typeof sortedPosts.value[number]) {
 
                 <!-- Posts -->
                 <ul class="flex flex-col gap-0.5">
+                  <!-- eslint-disable-next-line vue-a11y/click-events-have-key-events -- pre-existing devtools list item -->
                   <li
                     v-for="post in monthGroup.posts"
                     :key="post.routePath"

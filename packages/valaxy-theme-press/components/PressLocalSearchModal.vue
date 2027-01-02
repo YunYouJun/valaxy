@@ -146,6 +146,7 @@ onUnmounted(() => {
           @open-auto-focus.prevent="focusSearchInput"
           @close-auto-focus="onCloseAutoFocus"
         >
+          <!-- eslint-disable-next-line vue-a11y/click-events-have-key-events -- backdrop click dismissal; modal closes on Escape -->
           <div
             class="press-search-modal"
             aria-modal="true"
