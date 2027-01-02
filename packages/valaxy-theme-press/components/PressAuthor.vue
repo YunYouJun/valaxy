@@ -33,7 +33,7 @@ defineProps<{
             <dt class="sr-only">
               Name
             </dt>
-            <dd class="text-gray-900">
+            <dd class="press-author-name">
               {{ frontmatter.author }}
             </dd>
             <dt v-if="frontmatter.twitter" class="sr-only">
@@ -53,3 +53,9 @@ defineProps<{
     </dd>
   </dl>
 </template>
+
+<style lang="scss" scoped>
+.press-author-name {
+  color: var(--va-c-text-1);
+}
+</style>
