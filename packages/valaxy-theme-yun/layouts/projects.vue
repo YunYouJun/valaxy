@@ -8,7 +8,7 @@ const fm = useFrontmatter()
 
 <template>
   <YunLayoutWrapper>
-    <div flex="~ col" class="w-full">
+    <main id="valaxy-main-content" tabindex="-1" flex="~ col" class="w-full">
       <YunProjects />
       <!-- <YunLayoutLeft /> -->
       <!-- <RouterView /> -->
@@ -18,6 +18,6 @@ const fm = useFrontmatter()
         v-if="siteConfig.comment.enable && fm.comment !== false"
         class="max-w-4xl m-auto"
       />
-    </div>
+    </main>
   </YunLayoutWrapper>
 </template>

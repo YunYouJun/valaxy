@@ -64,6 +64,7 @@ function hidePill(event: Event) {
   <nav
     ref="navRef"
     class="site-nav has-hover-pill"
+    :aria-label="t('menu.posts')"
     text-xl
     @pointerover="movePill"
     @focusin="movePill"

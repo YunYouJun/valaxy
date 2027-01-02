@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Post } from 'valaxy'
 import type { ThemeConfig } from '../types'
-import { computed } from 'vue'
+import { computed, inject } from 'vue'
 import { resolvePostType } from '../utils/postType'
 
 const props = defineProps<{
@@ -10,12 +10,16 @@ const props = defineProps<{
   theme: Pick<ThemeConfig, 'types' | 'prose'>
 }>()
 
+const hasParentMain = inject<boolean>('valaxy-has-main', false)
 const postType = computed(() => resolvePostType(props.theme.types, props.frontmatter.type))
 const prosePreset = computed(() => props.frontmatter.prose || props.theme.prose)
 </script>
 
 <template>
-  <main
+  <component
+    :is="hasParentMain ? 'div' : 'main'"
+    :id="hasParentMain ? undefined : 'valaxy-main-content'"
+    :tabindex="hasParentMain ? undefined : -1"
     class="yun-main lt-md:w-full" flex="~ center"
   >
     <slot name="main">
@@ -57,7 +61,7 @@ const prosePreset = computed(() => props.frontmatter.prose || props.theme.prose)
         <slot name="footer" />
       </div>
     </slot>
-  </main>
+  </component>
 </template>
 
 <style lang="scss">

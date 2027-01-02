@@ -21,47 +21,53 @@ const isHomePage = computed(() => route.meta.layout === 'home')
 </script>
 
 <template>
-  <div class="yun-strato-nav-left fixed left-0 top-0 h-$yun-nav-height flex items-center gap-1" z="$yun-z-left-sidebar-menu">
-    <ValaxyHamburger
-      v-if="isHomePage"
-      :active="yunApp.leftSidebar.isOpen"
-      class="menu-btn sidebar-toggle yun-action-btn leading-4"
-      @click="yunApp.leftSidebar.toggle()"
-    />
-    <template v-else>
+  <header class="yun-strato-header">
+    <nav
+      class="yun-strato-nav-left fixed left-0 top-0 h-$yun-nav-height flex items-center gap-1"
+      z="$yun-z-left-sidebar-menu"
+      :aria-label="t('accessibility.primary_nav')"
+    >
       <ValaxyHamburger
+        v-if="isHomePage"
         :active="yunApp.leftSidebar.isOpen"
-        class="menu-btn sidebar-toggle yun-action-btn leading-4 md:hidden!"
+        class="menu-btn sidebar-toggle yun-action-btn leading-4"
         @click="yunApp.leftSidebar.toggle()"
       />
-      <YunNavMenuItem class="hidden md:inline-flex" icon="i-ri-home-4-line" to="/" :label="t('menu.home')" />
-    </template>
-  </div>
+      <template v-else>
+        <ValaxyHamburger
+          :active="yunApp.leftSidebar.isOpen"
+          class="menu-btn sidebar-toggle yun-action-btn leading-4 md:hidden!"
+          @click="yunApp.leftSidebar.toggle()"
+        />
+        <YunNavMenuItem class="hidden md:inline-flex" icon="i-ri-home-4-line" to="/" :label="t('menu.home')" />
+      </template>
+    </nav>
 
-  <div
-    class="yun-nav-menu z-$yun-z-nav-menu fixed w-full flex justify-between items-center top-0"
-    :class="{
-      'is-home-nav': isHomePage,
-      'play': playAnimation,
-      'is-glass': themeConfig.navbar?.glass === 'always',
-    }"
-  >
-    <!--  -->
-    <div class="inline-flex justify-start items-center flex-1" />
+    <div
+      class="yun-nav-menu z-$yun-z-nav-menu fixed w-full flex justify-between items-center top-0"
+      :class="{
+        'is-home-nav': isHomePage,
+        'play': playAnimation,
+        'is-glass': themeConfig.navbar?.glass === 'always',
+      }"
+    >
+      <!--  -->
+      <div class="inline-flex justify-start items-center flex-1" />
 
-    <div class="flex flex-1 flex-center">
-      <YunNavMenuTitle />
+      <div class="flex flex-1 flex-center">
+        <YunNavMenuTitle />
+      </div>
+
+      <div class="inline-flex flex-1 justify-end items-center gap-1">
+        <YunToggleLocale
+          v-if="app.showToggleLocale"
+          class="hidden sm:inline-flex"
+        />
+        <YunToggleDark transition />
+        <YunSearchTrigger v-if="siteConfig.search.enable" />
+      </div>
     </div>
-
-    <div class="inline-flex flex-1 justify-end items-center gap-1">
-      <YunToggleLocale
-        v-if="app.showToggleLocale"
-        class="hidden sm:inline-flex"
-      />
-      <YunToggleDark transition />
-      <YunSearchTrigger v-if="siteConfig.search.enable" />
-    </div>
-  </div>
+  </header>
 </template>
 
 <style lang="scss" scoped>

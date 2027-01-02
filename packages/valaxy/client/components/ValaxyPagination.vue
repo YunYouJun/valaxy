@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 const props = defineProps<{
   /**
@@ -17,6 +18,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits(['pageChange'])
+const { t } = useI18n()
 
 const totalPages = computed(() => Math.ceil(props.total / props.pageSize))
 
@@ -48,7 +50,7 @@ function jumpTo(page: number) {
 
 <template>
   <ClientOnly>
-    <nav class="pagination">
+    <nav class="pagination" :aria-label="t('accessibility.pagination')">
       <RouterLink v-if="curPage !== 1" class="page-number" :to="jumpTo(curPage - 1)" aria-label="prev">
         <div i-ri-arrow-left-s-line />
       </RouterLink>

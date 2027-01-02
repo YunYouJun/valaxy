@@ -2,6 +2,7 @@
 import { useLayout, useValaxyApp } from '../composables'
 
 import ValaxyAddons from './ValaxyAddons.vue'
+import ValaxySkipLink from './ValaxySkipLink.vue'
 // @ts-expect-error virtual module
 import ValaxyThemeApp from '/@valaxyjs/ThemeAppVue'
 // @ts-expect-error virtual module
@@ -19,6 +20,7 @@ if (layout.value !== 'empty') {
 
 <template>
   <template v-if="layout !== 'empty'">
+    <ValaxySkipLink />
     <ValaxyThemeApp />
     <ValaxyAddons />
     <ValaxyUserApp />
