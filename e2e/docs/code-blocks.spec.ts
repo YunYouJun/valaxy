@@ -38,3 +38,60 @@ test.describe('code blocks should not contain [object Promise]', () => {
     })
   }
 })
+
+test.describe('code block keyboard accessibility', () => {
+  test('overflowing code block is keyboard focusable, scrollable with ArrowRight, and shows a visible focus indicator', async ({ page }) => {
+    await page.goto('/guide/markdown')
+    await page.waitForSelector('article', { state: 'visible' })
+
+    // Find an overflowing code block with a preceding copy button so Tab moves directly to <pre>
+    const overflowingIndex = await page.evaluate(() => {
+      const blocks = Array.from(document.querySelectorAll<HTMLElement>('article div[class*="language-"]'))
+      return blocks.findIndex((block) => {
+        const copyBtn = block.querySelector<HTMLButtonElement>(':scope > button.copy')
+        const pre = block.querySelector<HTMLElement>(':scope > pre.vp-code')
+        if (!copyBtn || !pre)
+          return false
+        const rect = pre.getBoundingClientRect()
+        return rect.width > 0 && rect.height > 0 && pre.scrollWidth > pre.clientWidth
+      })
+    })
+
+    expect(overflowingIndex, 'Expected at least one overflowing code block on /guide/markdown').toBeGreaterThanOrEqual(0)
+
+    const block = page.locator('article div[class*="language-"]').nth(overflowingIndex)
+    const copyButton = block.locator(':scope > button.copy')
+    const pre = block.locator(':scope > pre.vp-code')
+
+    await expect(pre).toHaveAttribute('tabindex', '0')
+
+    await pre.scrollIntoViewIfNeeded()
+    await copyButton.focus()
+    await page.keyboard.press('Tab')
+
+    await expect(pre).toBeFocused()
+
+    const focusStyle = await pre.evaluate((el) => {
+      const style = window.getComputedStyle(el)
+      return {
+        matchesFocusVisible: el.matches(':focus-visible'),
+        outlineStyle: style.outlineStyle,
+        outlineWidth: Number.parseFloat(style.outlineWidth),
+        outlineOffset: style.outlineOffset,
+        scrollLeft: el.scrollLeft,
+        scrollWidth: el.scrollWidth,
+        clientWidth: el.clientWidth,
+      }
+    })
+
+    expect(focusStyle.matchesFocusVisible).toBe(true)
+    expect(focusStyle.outlineStyle).not.toBe('none')
+    expect(focusStyle.outlineWidth).toBeGreaterThanOrEqual(2)
+    expect(focusStyle.outlineOffset).toBe('-2px')
+    expect(focusStyle.scrollWidth).toBeGreaterThan(focusStyle.clientWidth)
+    expect(focusStyle.scrollLeft).toBe(0)
+
+    await page.keyboard.press('ArrowRight')
+    await expect.poll(async () => pre.evaluate(el => el.scrollLeft)).toBeGreaterThan(0)
+  })
+})

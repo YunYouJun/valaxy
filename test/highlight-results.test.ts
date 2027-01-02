@@ -35,3 +35,47 @@ it('keeps custom transformer side effects uncached by default', async () => {
   }
   finally { dispose() }
 })
+
+it('preserves tabindex="0" on <pre> and allows userTransformers to override it', async () => {
+  const [renderDefault, disposeDefault] = await highlight('github-light', {})
+  try {
+    const html = await renderDefault('const value = 1', 'ts', '')
+    expect(html).toMatch(/<pre[^>]*\stabindex="0"/)
+    expect(html).not.toMatch(/<pre[^>]*\sstyle=/)
+    expect(html).not.toMatch(/<pre[^>]*\srole="region"/)
+    expect(html).not.toMatch(/<pre[^>]*\saria-label=/)
+  }
+  finally { disposeDefault() }
+
+  const [renderCustom, disposeCustom] = await highlight('github-light', {
+    codeTransformers: [
+      {
+        name: 'test:override-tabindex',
+        pre(node) {
+          node.properties.tabindex = '-1'
+        },
+      },
+    ],
+  })
+  try {
+    const html = await renderCustom('const value = 1', 'ts', '')
+    expect(html).toMatch(/<pre[^>]*\stabindex="-1"/)
+  }
+  finally { disposeCustom() }
+
+  const [renderRemoved, disposeRemoved] = await highlight('github-light', {
+    codeTransformers: [
+      {
+        name: 'test:remove-tabindex',
+        pre(node) {
+          delete node.properties.tabindex
+        },
+      },
+    ],
+  })
+  try {
+    const html = await renderRemoved('const value = 1', 'ts', '')
+    expect(html).not.toMatch(/<pre[^>]*\stabindex=/)
+  }
+  finally { disposeRemoved() }
+})

@@ -32,6 +32,11 @@
     border-radius: var(--va-card-border-radius, 0.5rem);
     background-color: var(--va-code-block-bg, var(--va-md-code-bg, var(--va-md-default-code-bg)));
 
+    &:focus-visible {
+      outline: 2px solid var(--va-c-link, var(--va-c-brand-1));
+      outline-offset: -2px;
+    }
+
     > code {
       display: block;
       padding: 0;
