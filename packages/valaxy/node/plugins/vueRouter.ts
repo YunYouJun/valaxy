@@ -351,6 +351,12 @@ export async function createRouterOptions(valaxyApp: ValaxyNode, base?: Markdown
         })
       }
 
+      if (!route.meta.frontmatter) {
+        route.addToMeta({
+          frontmatter: {},
+        })
+      }
+
       const extendRouteTimer = countPerformanceTime()
       await valaxyApp.hooks.callHook('vue-router:extendRoute', route)
       const extendDuration = extendRouteTimer()

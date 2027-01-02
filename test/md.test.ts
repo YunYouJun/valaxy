@@ -156,6 +156,7 @@ it('injects page data into the existing TypeScript setup block', async () => {
   const { descriptor, errors } = parse(code, { filename: relativePath })
   expect(errors).toEqual([])
   expect(descriptor.scriptSetup?.lang).toBe('ts')
+  expect(descriptor.scriptSetup?.content).toContain('mergeFrontmatterDefaults(__valaxyConfig?.value?.siteConfig?.frontmatter, __routeFrontmatter)')
   expect(descriptor.scriptSetup?.content).toContain('provide(\'valaxy:frontmatter\', $frontmatter)')
   expect(descriptor.scriptSetup?.content).toContain('const title: string = "Hello"')
 })

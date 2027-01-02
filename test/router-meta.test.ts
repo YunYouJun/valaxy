@@ -33,7 +33,40 @@ describe('route metadata refresh', () => {
 
     expect(route.meta.layout).toBe('release')
     expect(route.meta.releasePage).toBe(true)
-    expect(route.meta.frontmatter).toBeUndefined()
+    expect(route.meta.frontmatter).toEqual({})
+    expect(route.meta.frontmatter).not.toHaveProperty('stale')
+  })
+
+  it('provides an initialized route.meta.frontmatter object to vue-router:extendRoute hooks on non-markdown routes', async () => {
+    const options = await resolveOptions({ userRoot: fixtureFolder.userRoot })
+    let hookFrontmatter: Record<string, unknown> | undefined
+    const app = {
+      options,
+      hooks: {
+        callHook: vi.fn((name: string, route: { meta: { frontmatter?: Record<string, unknown> } }) => {
+          if (name === 'vue-router:extendRoute') {
+            hookFrontmatter = route.meta.frontmatter
+            if (hookFrontmatter)
+              hookFrontmatter.git_log = { path: 'pages/release/index.vue' }
+          }
+        }),
+      },
+    } as unknown as ValaxyNode
+    const plugin = await createRouterPlugin(app) as unknown as { extendRoute: (value: typeof route) => Promise<void> }
+    const route = {
+      fullPath: '/release/',
+      children: [],
+      components: new Map([['default', '/pages/release/index.vue']]),
+      meta: {} as Record<string, unknown>,
+      addToMeta(meta: Record<string, unknown>) {
+        Object.assign(this.meta, meta)
+      },
+    }
+
+    await plugin.extendRoute(route)
+
+    expect(hookFrontmatter).toBeDefined()
+    expect(route.meta.frontmatter).toEqual({ git_log: { path: 'pages/release/index.vue' } })
   })
 })
 
