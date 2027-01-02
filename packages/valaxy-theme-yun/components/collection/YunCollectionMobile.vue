@@ -59,6 +59,7 @@ function onNavClick(event: MouseEvent) {
         :close-label="t('theme.closeMenu')"
         @close="close(true)"
       />
+      <!-- eslint-disable-next-line vue-a11y/click-events-have-key-events -- delegates clicks from focusable child links -->
       <div class="yun-collection-mobile-content" @click="onNavClick">
         <YunCollectionSidebar />
       </div>

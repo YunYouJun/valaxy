@@ -317,6 +317,7 @@ onBeforeUnmount(() => {
         {{ labels.expand }}
       </button>
     </figcaption>
+    <!-- eslint-disable-next-line vue-a11y/click-events-have-key-events -- keyboard users open viewer via the expand button above -->
     <div ref="preview" class="diagram-preview" :style="previewHeight ? { height: `${previewHeight}px` } : undefined" @click="openFromPreview">
       <p v-if="loading && !svg" class="diagram-status" role="status">
         {{ labels.loading }}
@@ -333,6 +334,7 @@ onBeforeUnmount(() => {
     <div v-if="svg && viewer" class="diagram-caption">
       {{ labels.caption }}
     </div>
+    <!-- eslint-disable-next-line vue-a11y/click-events-have-key-events -- native dialog handles Escape key dismissal -->
     <dialog ref="dialog" class="diagram-dialog" :aria-labelledby="`${uid}-title`" :aria-describedby="`${uid}-help`" @cancel.prevent="close" @close="restorePage" @click.self="close">
       <header class="diagram-viewer-toolbar">
         <span :id="`${uid}-title`" class="diagram-viewer-title">{{ labels.title }}</span>

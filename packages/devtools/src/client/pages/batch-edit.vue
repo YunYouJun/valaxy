@@ -257,6 +257,7 @@ function getFmValue(post: ClientPageData, key: string): string {
         </div>
 
         <ul v-if="postList.posts.length > 0" class="flex-1 overflow-auto" flex="~ col gap-0">
+          <!-- eslint-disable-next-line vue-a11y/click-events-have-key-events -- pre-existing devtools list item -->
           <li
             v-for="post in postList.posts" :key="post.filePath"
             class="flex items-center gap-2 text-sm cursor-pointer px-3 py-1.5 border-b border-mute transition-colors"

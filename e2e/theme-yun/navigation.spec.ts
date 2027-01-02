@@ -109,7 +109,7 @@ test('hides responsive menu buttons at their desktop breakpoints', async ({ page
 
   const fixture = page.getByTestId('strato-nav-fixture')
   await expect(fixture.getByRole('button', { name: 'mobile navigation' })).toBeHidden()
-  await expect(fixture.locator('a[href="/"]')).toBeVisible()
+  await expect(fixture.locator('a.yun-nav-menu-item[href="/"]')).toBeVisible()
 })
 
 test('hides Nimbo home icon on mobile homepage while keeping it on subpages and desktop', async ({ page }) => {
@@ -119,7 +119,7 @@ test('hides Nimbo home icon on mobile homepage while keeping it on subpages and 
   await page.goto('/', { waitUntil: 'domcontentloaded' })
   await waitForHydration(page)
   const navMenu = page.locator('.yun-nav-menu')
-  const homeLink = navMenu.locator('a[href="/"]')
+  const homeLink = navMenu.locator('a.yun-nav-menu-item[href="/"]')
   await expect(navMenu).toBeVisible()
   await expect(homeLink).toBeHidden()
 

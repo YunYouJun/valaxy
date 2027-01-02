@@ -10,7 +10,7 @@ defineProps<{
 </script>
 
 <template>
-  <LightGallery class="va-photo-list">
+  <LightGallery class="va-photo-list" :settings="{ selector: '.va-photo-trigger' }">
     <VAPhoto v-for="photo in photos" :key="photo.src" :photo="photo" />
   </LightGallery>
 </template>

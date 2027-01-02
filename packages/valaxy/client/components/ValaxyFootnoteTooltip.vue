@@ -61,6 +61,7 @@ onBeforeUnmount(cancelClose)
 <template>
   <PopoverRoot :open="open" :modal="false" @update:open="updateOpen">
     <span class="va-footnote" :data-footnote-kind="kind">
+      <!-- eslint-disable-next-line vue-a11y/click-events-have-key-events -- delegates clicks from slotted footnote anchor -->
       <span @pointerenter="preview" @pointerleave="scheduleClose" @click="followFootnote">
         <slot />
       </span>
