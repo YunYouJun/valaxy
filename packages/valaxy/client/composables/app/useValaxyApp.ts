@@ -1,7 +1,9 @@
 import type { RouteRecordNormalized } from 'vue-router'
+import type { PageData } from '../../../types'
+import type { ValaxyData } from '../../app/data'
 import { defineArticle, defineBreadcrumb, definePerson, defineWebPage, defineWebSite, useSchemaOrg } from '@unhead/schema-org/vue'
 import { useSeoMeta } from '@unhead/vue'
-import { computed } from 'vue'
+import { computed, hasInjectionContext, inject } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { buildBreadcrumbItems, isGeneratedPaginationPath, publicAuthor, schemaDate, schemaNodeId } from '../../../shared/seo'
@@ -10,6 +12,7 @@ import { useFrontmatter, useLocale, useValaxyHead, useValaxyI18n } from '../../c
 import { useTimezone } from '../../composables/global'
 import { useSiteConfig, useValaxyConfig } from '../../config'
 import { useRouterStore } from '../../stores/router'
+import { dataSymbol } from '../../symbols'
 import { useLayout } from '../../utils/layouts'
 import { resolveSocialSameAs } from '../../utils/seo'
 import { usePageSeo } from './usePageSeo'
@@ -30,6 +33,9 @@ export function useValaxyApp() {
   const { $t, $tO } = useValaxyI18n()
 
   const route = useRoute()
+  const data = (hasInjectionContext() && dataSymbol)
+    ? inject<ValaxyData | undefined>(dataSymbol, undefined)
+    : undefined
   const routerStore = useRouterStore()
   const layout = useLayout()
   const { toggleLocale } = useLocale()
@@ -76,7 +82,12 @@ export function useValaxyApp() {
     twitterTitle: seoTitle,
   })
 
-  const articleDescription = computed(() => asText($tO(fm.value.description)) || asText(route.meta.seoDescription))
+  const articleDescription = computed(() => {
+    const pageData = data?.page.value ?? (route as unknown as { data?: PageData }).data
+    return asText($tO(fm.value.description))
+      || asText(pageData?.seoDescription)
+      || asText(route.meta.seoDescription)
+  })
   const staticRouteMap = computed(() => {
     const map = new Map<string, RouteRecordNormalized>()
     for (const record of routerStore.routes) {

@@ -16,6 +16,10 @@ export interface PageData {
   title: string
   titleTemplate?: string
   description: string
+  /**
+   * Plain-text summary generated at build time when the page has no explicit frontmatter description.
+   */
+  seoDescription?: string
   headers: Header[]
   frontmatter: Post
   lastUpdated?: number

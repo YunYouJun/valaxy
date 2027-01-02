@@ -110,7 +110,10 @@ export function createContentService(app: ValaxyNode, settings: ContentServiceOp
             aliases: route.alias || [],
             files: [...route.components.values()].map(file => resolve(file)),
             layout: typeof route.meta.layout === 'string' || route.meta.layout === false ? route.meta.layout : undefined,
-            frontmatter: (route.meta.frontmatter || {}) as Record<string, unknown>,
+            frontmatter: {
+              ...config.siteConfig.frontmatter,
+              ...(route.meta.frontmatter || {}),
+            } as Record<string, unknown>,
           })
         }
       },

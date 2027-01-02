@@ -64,7 +64,11 @@ function flattenRoutes(routes: any[]): any[] {
 
 // filter children recursive
 function filterDraft(routes: any[]) {
-  return omitProductionDraftRoutes(routes, valaxyConfig.value.siteConfig.publishing?.drafts)
+  return omitProductionDraftRoutes(
+    routes,
+    valaxyConfig.value.siteConfig.publishing?.drafts,
+    Boolean(valaxyConfig.value.siteConfig.frontmatter?.draft),
+  )
 }
 
 /**
@@ -165,7 +169,7 @@ export function createValaxyApp(options: CreateValaxyAppOptions = {}): ValaxySSG
   }
 
   // app-level provide
-  const data = initData(router)
+  const data = initData(router, valaxyConfig)
   app.provide(dataSymbol, data)
   app.provide(valaxyConfigSymbol, valaxyConfig)
 

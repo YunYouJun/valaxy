@@ -28,6 +28,13 @@ export const templateConfig: VirtualModuleTemplate = {
     }
 
     const { devtools, siteConfig, theme, themeConfig, runtimeConfig } = options.config
+    const sanitizedFrontmatter = siteConfig.frontmatter
+      ? Object.fromEntries(Object.entries(siteConfig.frontmatter).filter(([key]) => key !== 'password' && key !== 'gallery_password'))
+      : siteConfig.frontmatter
+    const publicSiteConfig = {
+      ...siteConfig,
+      frontmatter: sanitizedFrontmatter,
+    }
     const clientRuntime = {
       ...runtimeConfig,
       redirects,
@@ -36,10 +43,10 @@ export const templateConfig: VirtualModuleTemplate = {
     } satisfies RuntimeConfig
     // Keep Node-side configuration and addon resolution metadata out of production bundles.
     const config = options.mode === 'dev'
-      ? { ...options.config, runtimeConfig: clientRuntime }
+      ? { ...options.config, siteConfig: publicSiteConfig, runtimeConfig: clientRuntime }
       : {
         devtools,
-        siteConfig,
+        siteConfig: publicSiteConfig,
         theme,
         themeConfig,
         runtimeConfig: {

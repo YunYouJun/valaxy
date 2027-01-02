@@ -296,7 +296,19 @@ export interface ValaxyExtendConfig {
   /**
    * @see https://router.vuejs.org/file-based-routing/
    */
-  router?: Parameters<typeof Router>[0]
+  router?: Parameters<typeof Router>[0] & {
+    /**
+     * Extra frontmatter keys to omit from serialized `route.meta.frontmatter`.
+     * Full frontmatter remains available inside each page's lazy Markdown chunk.
+     */
+    excludeFrontmatterKeys?: string[]
+    /**
+     * Frontmatter keys to keep in serialized `route.meta.frontmatter` even if
+     * they are in the default page-only exclusion list. Sensitive keys
+     * (`password`, `gallery_password`, encrypted payloads) are always excluded.
+     */
+    includeFrontmatterKeys?: string[]
+  }
   /**
    * @see https://unocss.dev/config/
    */
