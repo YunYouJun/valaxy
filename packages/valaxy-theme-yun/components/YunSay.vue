@@ -137,7 +137,7 @@ watch(
 
 <template>
   <div v-if="themeConfig.say?.enable" class="say">
-    <span v-if="sayContent" class="say-content animate-fade-in animate-iteration-1">{{ sayContent }}</span>
+    <span v-if="sayContent" class="say-content">{{ sayContent }}</span>
     <span v-if="sayAuthor" class="say-author"> {{ sayAuthor }}</span>
     <span v-if="sayFrom" class="say-from">{{ sayFrom }}</span>
   </div>
@@ -145,7 +145,7 @@ watch(
 
 <style lang="scss">
 .say {
-  color: var(--yun-say-color, var(--va-c-text));
+  color: var(--yun-say-color, var(--va-c-text-1, var(--va-c-text)));
   display: block;
   text-align: center;
   font-family: var(--va-font-serif);

@@ -29,7 +29,7 @@ import { snippetPlugin } from './plugins/markdown-it/snippet'
 import { mermaidMigrationPlugin } from './plugins/mermaidMigration'
 import { setupAnchors, setupEmojiAndFootnotes, setupFigures, setupPageMetadata, setupToc } from './portable'
 
-export const defaultCodeTheme = { light: 'github-light', dark: 'github-dark' } as const as ThemeOptions
+export const defaultCodeTheme = { light: 'github-light-high-contrast', dark: 'github-dark-high-contrast' } as const as ThemeOptions
 
 // These plugins only use markdown-it's stable structural plugin interface.
 // Their published declarations target markdown-it, while Valaxy's runtime uses

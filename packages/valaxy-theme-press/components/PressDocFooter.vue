@@ -93,7 +93,7 @@ const control = usePrevNext()
   font-size: 14px;
   font-weight: 500;
   line-height: 20px;
-  color: var(--va-c-primary);
+  color: var(--pr-c-brand, var(--va-c-brand-1));
   transition: color var(--va-transition-duration);
 }
 </style>

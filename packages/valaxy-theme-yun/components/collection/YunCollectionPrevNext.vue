@@ -35,16 +35,16 @@ const nextResolved = computed(() => {
         :href="prevResolved.href"
         target="_blank"
         rel="noopener noreferrer"
-        class="prev inline-flex items-center gap-1 op-70 hover:op-100 transition"
+        class="prev inline-flex items-center gap-1 transition"
       >
         <div i-ri-arrow-left-line />
         <span>{{ prev.title || prev.key }}</span>
-        <span class="i-ri-external-link-line text-xs op-50" />
+        <span class="i-ri-external-link-line text-xs" />
       </a>
       <RouterLink
         v-else
         :to="prevResolved.href"
-        class="prev inline-flex items-center gap-1 op-70 hover:op-100 transition"
+        class="prev inline-flex items-center gap-1 transition"
       >
         <div i-ri-arrow-left-line />
         <span>{{ prev.title || prev.key }}</span>
@@ -58,16 +58,16 @@ const nextResolved = computed(() => {
         :href="nextResolved.href"
         target="_blank"
         rel="noopener noreferrer"
-        class="next inline-flex items-center gap-1 op-70 hover:op-100 transition"
+        class="next inline-flex items-center gap-1 transition"
       >
         <span>{{ next.title || next.key }}</span>
-        <span class="i-ri-external-link-line text-xs op-50" />
+        <span class="i-ri-external-link-line text-xs" />
         <div i-ri-arrow-right-line />
       </a>
       <RouterLink
         v-else
         :to="nextResolved.href"
-        class="next inline-flex items-center gap-1 op-70 hover:op-100 transition"
+        class="next inline-flex items-center gap-1 transition"
       >
         <span>{{ next.title || next.key }}</span>
         <div i-ri-arrow-right-line />

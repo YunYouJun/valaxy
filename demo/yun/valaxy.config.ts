@@ -46,9 +46,9 @@ export default defineValaxyConfig<ThemeConfig>({
     // theme: 'material-theme-palenight',
     theme: {
       // light: 'material-theme-lighter',
-      light: 'github-light',
+      light: 'github-light-high-contrast',
       // dark: 'material-theme-darker',
-      dark: 'github-dark',
+      dark: 'github-dark-high-contrast',
     },
 
     blocks: {

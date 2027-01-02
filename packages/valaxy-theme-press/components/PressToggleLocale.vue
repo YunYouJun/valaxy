@@ -106,14 +106,10 @@ const { hasLocales, availableLocales, currentLocale, currentLocaleKey, getLocale
   padding: 0 12px;
   font-size: 12px;
   font-weight: 700;
-  color: rgb(60 60 60 / 0.5);
+  color: var(--va-c-text-2);
   line-height: 28px;
   white-space: nowrap;
   text-transform: uppercase;
-}
-
-.dark .press-locale-menu-label {
-  color: rgb(235 235 235 / 0.5);
 }
 
 .press-locale-menu-item {
