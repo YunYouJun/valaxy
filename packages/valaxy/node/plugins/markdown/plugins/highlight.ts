@@ -102,7 +102,7 @@ export async function highlight(
     {
       name: 'valaxy:clean-up',
       pre(node) {
-        delete node.properties.tabindex
+        node.properties.tabindex ??= '0'
         delete node.properties.style
       },
     },
